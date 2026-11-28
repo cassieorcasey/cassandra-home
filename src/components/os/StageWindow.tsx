@@ -160,22 +160,25 @@ function StageWindowView({ win, placement, focused, split, target, morph, mobile
     setLive(null);
   };
 
-  // ---- isi iframe "menyusul": selama ukuran jendela beranimasi atau diseret, iframe dipaku di ukuran
-  // terbesar yang dilewati (dipotong / ada ruang kosong) dan baru menyesuaikan sekali di akhir. Mengubah
-  // ukuran iframe tiap frame memaksa app di dalamnya me-layout ulang puluhan kali per detik.
-  // Ukuran iframe terakhir yang sudah menyesuaikan; paku diturunkan dari situ (tanpa setState saat render):
-  //  - diseret (garis pembatas / sudut): iframe tetap di ukuran settle, tidak berubah per gerakan;
-  //  - beranimasi ke ukuran baru: iframe di ukuran terbesar antara settle dan tujuan, sekali.
+  // ---- ukuran isi iframe:
+  //  - diseret (garis pembatas / sudut): iframe ikut ukuran jendela secara live, seperti jendela native;
+  //  - beranimasi ke ukuran baru (grid berubah, perbesar): iframe dipaku di ukuran terbesar antara ukuran
+  //    terakhir dan tujuan, lalu menyesuaikan sekali di akhir (tidak me-layout ulang app tiap frame).
   const [settled, setSettled] = useState({ w: target.w, h: target.h });
   const curW = live ? live.w : target.w;
   const curH = live ? live.h : target.h;
   const holding = instant || !!live;
   const pin =
-    reduced || !placed || (!holding && settled.w === curW && settled.h === curH)
+    reduced || !placed || holding || (settled.w === curW && settled.h === curH)
       ? null
-      : holding
-        ? settled
-        : { w: Math.max(settled.w, curW), h: Math.max(settled.h, curH) };
+      : { w: Math.max(settled.w, curW), h: Math.max(settled.h, curH) };
+  // selesai menyeret: ukuran terakhir sudah tampil live, jadi itulah ukuran settle. Disesuaikan saat render
+  // (sekali per lepas, bukan per frame), jadi tidak ada frame berpaku di antaranya.
+  const [wasHolding, setWasHolding] = useState(holding);
+  if (wasHolding !== holding) {
+    setWasHolding(holding);
+    if (!holding && (settled.w !== curW || settled.h !== curH)) setSettled({ w: curW, h: curH });
+  }
   const unpin = () => {
     if (!holding && (settled.w !== curW || settled.h !== curH)) setSettled({ w: curW, h: curH });
   };
