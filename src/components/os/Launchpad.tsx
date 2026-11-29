@@ -1,11 +1,12 @@
 import { motion } from 'motion/react';
-import { Fragment, memo } from 'react';
+import { Fragment, memo, useCallback, useEffect, useRef, useState } from 'react';
 import { apps } from '../../config/apps.config';
 import { WINDOW_MORPH } from '../../config/motion';
 import type { AppId } from '../../types/os';
 import { RotatingGreeting } from '../ui/RotatingGreeting';
 import { Squiggle } from '../ui/Squiggle';
 import { SpaceCard } from './SpaceCard';
+import { ToolsGate } from './ToolsGate';
 
 /**
  * Keadaan Launchpad di belakang jendela:
@@ -93,6 +94,19 @@ function LaunchpadView({ dim, barShown, running, reduced, onLaunch, registerTile
   const hidden = dim !== 'none';
   // fitur unggulan di depan, sisanya mengikuti urutan registri
   const ordered = [...apps.filter((a) => a.featured), ...apps.filter((a) => !a.featured)];
+  // tab Tools = pintu ke desktop Tools (/tools/), lewat dialog pengalihan
+  const [gate, setGate] = useState(false);
+  const toolsTab = useRef<HTMLButtonElement>(null);
+  const closeGate = useCallback(() => {
+    setGate(false);
+    toolsTab.current?.focus();
+  }, []);
+  // kembali dari Tools lewat tombol Back: halaman dipulihkan dari bfcache lengkap dengan dialognya
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => e.persisted && setGate(false);
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, []);
 
   return (
     <motion.main
@@ -126,6 +140,16 @@ function LaunchpadView({ dim, barShown, running, reduced, onLaunch, registerTile
         <p className="prompt" lang="en">
           <Split text={PROMPT} delay={420} />
         </p>
+
+        <div className="home-tabs enter" role="group" aria-label="Bagian" lang="en" style={{ '--d': '420ms' } as React.CSSProperties}>
+          <button type="button" aria-pressed="true" className="home-tab is-active">
+            Apps
+          </button>
+          <button ref={toolsTab} type="button" className="home-tab" aria-haspopup="dialog" onClick={() => setGate(true)}>
+            Tools
+          </button>
+        </div>
+        {gate && <ToolsGate reduced={reduced} onClose={closeGate} />}
 
         <section className="quick-apps" aria-labelledby="quick-apps-label" lang="en">
           <p id="quick-apps-label" className="quick-apps-label enter" style={{ '--d': '420ms' } as React.CSSProperties}>

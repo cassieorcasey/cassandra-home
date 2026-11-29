@@ -365,6 +365,17 @@ body {
   --tile-tint: rgba(239, 221, 234, 0.62);
   --tile-glow: rgba(239, 221, 234, 0.42);
 }
+/* project di desktop Tools (/tools/): ikon garis SVG, swatch mint seperti Subset */
+.app-tile[data-app='localkey'] {
+  --mark: 0.56;
+  --tile-tint: rgba(212, 253, 235, 0.65);
+  --tile-glow: rgba(212, 253, 235, 0.45);
+}
+.app-tile svg {
+  display: block;
+  width: calc(var(--tile) * var(--mark, 0.56));
+  height: calc(var(--tile) * var(--mark, 0.56));
+}
 @media (prefers-reduced-transparency: reduce) {
   .app-tile {
     background-color: #fff;
@@ -386,6 +397,150 @@ body {
   }
   .app-card:hover .app-tile {
     transform: none;
+  }
+}
+
+/* ---- tab Apps | Tools (pintu ke desktop Tools) ---- */
+.home-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 18px;
+}
+.home-tab {
+  min-height: 40px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 1px solid var(--card-border);
+  background: transparent;
+  color: var(--ink-2);
+  font: 700 14px var(--font-body);
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.home-tab:hover {
+  color: var(--ink);
+  background: var(--surface-card);
+}
+.home-tab.is-active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+  cursor: default;
+}
+.home-tab:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* ---- dialog pengalihan ke Tools (di atas bar 40, di bawah Spotlight 100) ---- */
+.gate-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 380px);
+  justify-content: center;
+  padding: 20px;
+  background: rgba(43, 37, 44, 0.2);
+}
+.gate {
+  width: 100%;
+  padding: 22px 22px 14px;
+  border-radius: 24px;
+  background: var(--surface);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+.gate-title {
+  margin: 0;
+  font: 700 18px var(--font-display);
+}
+.gate-text {
+  margin: 8px 0 16px;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.gate-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.gate-wave {
+  /* SVG punya lebar bawaan 300 px: tanpa min-width 0 ia mendorong dialog keluar layar ponsel */
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 18px;
+  overflow: visible;
+}
+.gate-wave path {
+  fill: none;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.gate-wave-track {
+  stroke: var(--card-border);
+}
+.gate-wave-fill {
+  stroke: var(--brand-m, var(--ink-2));
+}
+.gate-count {
+  min-width: 2ch;
+  font: 700 13px var(--font-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.gate-go {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 0;
+  background: var(--ink);
+  color: var(--surface);
+  cursor: pointer;
+}
+.gate-later {
+  display: block;
+  margin: 12px auto 0;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: 600 14px var(--font-body);
+  cursor: pointer;
+}
+.gate-go:focus-visible,
+.gate-later:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-tab {
+    transition: none;
+  }
+}
+@media (prefers-contrast: more) {
+  .home-tab,
+  .gate {
+    border-color: var(--ink-2);
+  }
+}
+@media (forced-colors: active) {
+  .home-tab,
+  .gate {
+    border: 1px solid CanvasText;
+  }
+  .home-tab.is-active {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
   }
 }
 

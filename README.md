@@ -13,17 +13,22 @@ Live: https://cassieorcasey.github.io/cassandra-home/
 - **Atur posisi** (desktop): seret header jendela, jendela mengikuti kursor; lepas di atas jendela lain untuk bertukar tempat, atau tahan di tepi layar sebentar untuk memindahkannya ke layar sebelah. Klik jendela (atau di dalam aplikasinya) untuk memfokusnya; tombol ⤢ membuat jendela itu memenuhi layar sementara.
 - **Multitask Bar**: pil di bawah layar berisi tab aplikasi yang sedang berjalan, seperti tab browser. Satu halaman bar = satu layar; geser ke kiri/kanan (atau shift + roda) untuk halaman berikutnya. Gulir ke bawah (tarik ke atas di layar sentuh) untuk baris kedua berisi semua aplikasi. Saat aplikasi dibuka dari kartu, ikonnya terbang ke tab barunya bersamaan dengan jendela yang tumbuh. Klik tab untuk berpindah; klik tab yang aktif untuk mengecilkannya. Iframe tidak pernah dimuat ulang saat berpindah.
 - **Ponsel**: swipe header ke bawah untuk mengecilkan jendela itu ke tab, ke samping untuk pindah layar (kedua jendela ikut bergeser).
+- **Tools** (`/tools/`): tab **Tools** di bawah pertanyaan Home membuka dialog yang menghitung mundur 3 detik lalu membawa ke desktop kedua: jam besar yang berjalan (klik tanggal untuk berganti WIB/WITA/WIT) dan folder **Projects** berisi project buatan sendiri. Detail project (versi, perintah instal per platform, unduh ZIP, demo) dan README-nya dibaca langsung dari GitHub. Saat ini berisi LocalKey.
 - **Spotlight** (`⌘/Ctrl + K`): cari aplikasi berdasarkan nama atau fungsi.
 - `Esc` (atau tombol −) mengecilkan jendela yang difokus ke tab-nya tanpa menutup sesi; tombol × menutup sesi dan jendela pulang ke kartunya.
 - Dukungan reduced motion (morph diganti crossfade 120 ms), reduced transparency, increased contrast, dan forced colors.
 
 ## Stack
 
-React 19, TypeScript, Vite, `motion`. Deploy otomatis ke GitHub Pages lewat GitHub Actions setiap push ke `main`.
+React 19, TypeScript, Vite (dua halaman: `index.html` dan `tools/index.html`), `motion`, `marked` + `dompurify` untuk README di Tools. Deploy otomatis ke GitHub Pages lewat GitHub Actions setiap push ke `main`.
 
 ## Menambah aplikasi
 
 Daftarkan di `src/config/apps.config.ts` dan taruh ikon tanpa latar di `public/icons/<id>-mark.webp`. Aplikasi di `cassieorcasey.github.io/<repo>/` berbagi origin dengan halaman ini, jadi sesi login dan pintasan keyboard (`Esc`, `⌘/Ctrl + K`) bekerja di dalam iframe. Bila aplikasi sendiri memakai `Esc` (mis. menutup dialog) dan memanggil `preventDefault()`, jendelanya tidak ikut dikecilkan.
+
+## Menambah project di Tools
+
+Tambahkan satu entri di `src/tools/projects.ts` (repo, branch, versi, perintah instal, URL demo bila ada) dan blok swatch `.app-tile[data-app='<id>']` di `src/styles/globals.css`. README diambil dari `raw.githubusercontent.com/<repo>/<branch>/README.md` setiap detail dibuka.
 
 ## Menjalankan lokal
 

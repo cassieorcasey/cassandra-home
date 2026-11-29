@@ -1,16 +1,6 @@
 import { motion } from 'motion/react';
 import { useId } from 'react';
-
-const HALVES = 8; // empat gelombang penuh, seperti referensi
-const HALF = 294 / HALVES;
-
-/** Gelombang dari x = 3 sampai tepat 297, diam setelah tergambar. */
-function wavePath() {
-  let d = `M 3 9 Q ${3 + HALF / 2} 3 ${3 + HALF} 9`;
-  for (let k = 2; k <= HALVES; k++) d += ` T ${+(3 + k * HALF).toFixed(2)} 9`;
-  return d;
-}
-const D = wavePath();
+import { WAVE_D } from '../../lib/wave';
 
 /**
  * Garis bergelombang di bawah kata "cassandra".
@@ -29,7 +19,7 @@ export function Squiggle({ reduced }: { reduced: boolean }) {
         </linearGradient>
       </defs>
       <motion.path
-        d={D}
+        d={WAVE_D}
         stroke={`url(#${id}-g)`}
         strokeWidth="6"
         fill="none"

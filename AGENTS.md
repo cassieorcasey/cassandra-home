@@ -1,11 +1,11 @@
 # AGENTS.md: cassandra-home (cassandra.suite)
 
-Peluncur bergaya OS untuk lima web app (Lemma, Synthesis, Conway, Subset, Wishy) yang dibuka sebagai jendela iframe. React 19 + TypeScript 7 + Vite 8 + `motion` 14. Dideploy ke GitHub Pages lewat `.github/workflows` (Node 22, `npm ci`, `npm run build`) di base `/cassandra-home/`. Acuan kebenaran adalah kode di `src/`; `docs/superpowers/` hanya riwayat desain.
+Peluncur bergaya OS untuk lima web app (Lemma, Synthesis, Conway, Subset, Wishy) yang dibuka sebagai jendela iframe, plus desktop kedua **Tools** (`/tools/`) untuk project pribadi. React 19 + TypeScript 7 + Vite 8 + `motion` 14. Dideploy ke GitHub Pages lewat `.github/workflows` (Node 22, `npm ci`, `npm run build`) di base `/cassandra-home/`. Acuan kebenaran adalah kode di `src/`; `docs/superpowers/` hanya riwayat desain.
 
 ## Perintah dan verifikasi (wajib lolos sebelum menyatakan selesai)
 
 - `npm ci`, `npm run dev`, `npm run preview` (selalu di path `/cassandra-home/`).
-- `npm test`: Vitest, `src/lib/*.test.ts` + `src/hooks/*.test.ts`.
+- `npm test`: Vitest, `src/lib/*.test.ts` + `src/hooks/*.test.ts` + `src/tools/*.test.ts`.
 - `npm run lint`: oxlint, target **0 error dan 0 warning** (`react/rules-of-hooks` = error; `react/set-state-in-effect` muncul sebagai warning dan tetap harus nol).
 - `npm run build` = `tsc -b && vite build`. `npx vite build` saja bukan bukti: CI gagal di `tsc`.
 - Aturan compiler yang memengaruhi cara menulis kode (`tsconfig.app.json`):
@@ -32,6 +32,7 @@ Peluncur bergaya OS untuk lima web app (Lemma, Synthesis, Conway, Subset, Wishy)
   - `stage/IconFlight.tsx`: ikon terbang dari kartu ke tab.
 
   Lapisan ini tidak menyimpan aturan geometri sendiri; semuanya memanggil fungsi murni di atas.
+- **Desktop Tools** adalah halaman Vite kedua (`tools/index.html` → `src/tools/main.tsx`, `build.rolldownOptions.input` di `vite.config.ts`). Halaman ini tidak memuat App, window manager, atau iframe. Logika murninya ada di `src/tools/clock.ts`, `projects.ts` dan `readme.ts` (diuji Vitest). UI-nya: `ToolsDesktop`, `Clock`, `ProjectsPanel`, `ProjectDetail`, `Readme`. Pintunya `os/ToolsGate.tsx`, dipasang di Launchpad.
 - Garis pembatas split (`.split-line` di App, `splitLines` + `clampRatio`, `MIN_SPLIT` 320×200) dan resize tepi/sudut jendela tunggal (`resizeRect`, `.rz-e/w/s/se/sw`, `MIN_WIN` 360×260, `setCustomSize`) adalah perilaku yang berlaku sekarang, walaupun spec lama menyebutnya "bukan tujuan".
 
 ## 1. Geometri JS ↔ CSS (ubah kedua sisi bersamaan)
@@ -74,7 +75,10 @@ Tepi `.taskbar` dibuat dengan `box-shadow: 0 0 0 1px`, **bukan** `border`. Borde
 | 35 | `.edge-sensor`, `.screen-arrow` |
 | 40 | `.taskbar-slot` (Multitask Bar) |
 | 45 | `.icon-flight` |
+| 90 | `.gate-backdrop` (dialog Tools, portal ke body) |
 | 100 | `.spotlight-backdrop` |
+
+Halaman Tools punya tumpukan sendiri: `.tools-wallpaper` 0 · `.tools-desktop` 10 · `.tools-home` 20 · `.pp-backdrop` 50.
 
 Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang menutupi bar, dan jangan di 25–35 bila bisa menghalangi proxy morph atau sensor.
 
@@ -103,6 +107,12 @@ Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang men
 4. `src/styles/globals.css`: `--swatch-<id>` dan blok `.app-tile[data-app='<id>']` (`--mark`, `--tile-tint`, `--tile-glow`). Warna ditanyakan ke pengguna, jangan dikarang.
 5. Baris peluncur bar memuat semua app dengan lebar `n·44 + (n−1)·14 + 20`. Untuk 7 app atau lebih (412 px), bar melebihi ponsel 390, jadi perlu keputusan desain dulu.
 6. Perbarui daftar app di README, cek Home di tiga lebar, lalu jalankan ketiga perintah verifikasi.
+
+## Menambah project di Tools
+
+1. `src/tools/projects.ts`: tambahkan id ke union `Project['id']` dan entrinya (`repo`, `branch`, `version`, `language`, `format`, `demoUrl` atau `null`, `install.windows` / `install.unix` yang disalin dari README project). Perbarui tes di `projects.test.ts`.
+2. `src/styles/globals.css`: blok `.app-tile[data-app='<id>']` (warna ditanyakan ke pengguna). Ikonnya SVG garis di `ProjectTile`.
+3. README dibaca saat detail dibuka dari `raw.githubusercontent.com` dan disanitasi DOMPurify. Tautan relatif diubah oleh `absolutize`; jangan memasukkan HTML README tanpa melewati `render()`.
 
 ## Konvensi bahasa
 
