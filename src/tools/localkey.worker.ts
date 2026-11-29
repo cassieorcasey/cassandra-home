@@ -34,7 +34,9 @@ async function load() {
     import(/* @vite-ignore */ `${PYODIDE_URL}pyodide.mjs`) as Promise<{ loadPyodide(o: { indexURL: string }): Promise<Pyodide> }>,
     Promise.all(
       CORE_FILES.map(async (name) => {
-        const res = await fetch(CORE_URL + name);
+        // selalu periksa ulang ke server (Pages memberi max-age=600): inti yang baru terbit
+        // langsung terpakai, dan berkas inti tidak tercampur antarversi; tak berubah = 304
+        const res = await fetch(CORE_URL + name, { cache: 'no-cache' });
         if (!res.ok) throw new Error(`missing ${name}`);
         return [name, await res.text()] as const;
       }),
