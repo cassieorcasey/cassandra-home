@@ -552,6 +552,34 @@
   align-items: center;
   justify-content: space-between;
 }
+.lk-lang {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--card-border);
+  background: var(--surface);
+}
+.lk-lang button {
+  min-width: 36px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font: 700 12px var(--font-body);
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.lk-lang button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--surface);
+}
+.lk-lang button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
 .lk-len-num {
   width: 64px;
   height: 32px;
@@ -1134,6 +1162,7 @@
     animation: none;
   }
   .lk-copy,
+  .lk-lang button,
   .lk-chip span,
   .lk-switch span::before,
   .lk-go {
@@ -1188,6 +1217,12 @@
   }
 }
 @media (forced-colors: active) {
+  .lk-lang button[aria-pressed='true'],
+  .lk-chip input:checked + span {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
   .tools-folder-card,
   .tools-home,
   .tool-window,

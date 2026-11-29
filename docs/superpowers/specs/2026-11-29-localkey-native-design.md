@@ -83,3 +83,12 @@ Perilaku tampilan:
   - animasi buka tetap mulus selama Python dimuat;
   - reduced motion.
 - Diperbarui: tes lama yang memeriksa iframe LocalKey, serta AGENTS.md dan README.
+
+## Revisi 1: pilihan bahasa EN/ID
+
+Atas permintaan pengguna, tombol EN/ID dari demo dihadirkan lagi.
+
+- Bentuknya pil kecil `EN | ID` di kanan atas kartu, sejajar dengan label Password.
+- Bahasa awal mengikuti bahasa browser (`pickLang`, sama dengan `pickLanguage` demo). Pilihan diingat di `localStorage` (`tools.localkey.lang`).
+- Teks Indonesia diambil dari `web/i18n.js` LocalKey. Ada tiga tambahan buatan saya: "Jenis karakter", "Memuat Python…" dan "Coba lagi".
+- Hanya isi LocalKey yang berganti bahasa. Judul jendela dan bagian Tools lain tetap bahasa Inggris.

@@ -44,3 +44,65 @@ export const clampLength = (n: number) => (Number.isFinite(n) ? Math.min(LENGTH_
 const STRENGTH: Record<string, Strength> = { lemah: 'weak', cukup: 'fair', kuat: 'strong' };
 /** Label kekuatan dari entropy.strength_label (bahasa Indonesia) ke teks UI. */
 export const strengthEn = (label: string): Strength => STRENGTH[label] ?? 'weak';
+
+// ---- bahasa: EN/ID, teks Indonesia diambil dari web/i18n.js demo LocalKey ----
+export type Lang = 'en' | 'id';
+
+/** Sama dengan pickLanguage demo: browser berbahasa Indonesia → ID, selain itu EN. */
+export const pickLang = (navLang: string | undefined): Lang => (navLang?.toLowerCase().startsWith('id') ? 'id' : 'en');
+
+const EN = {
+  password: 'Password',
+  length: 'Length',
+  characters: 'Characters',
+  lowercase: 'a-z',
+  uppercase: 'A-Z',
+  digits: '0-9',
+  symbols: 'Symbols',
+  avoid: 'Avoid look-alikes (0 O o 1 l I |)',
+  requireEach: 'At least one of each type',
+  generate: 'Generate',
+  copy: 'Copy',
+  copied: 'Copied',
+  entropy: 'Entropy',
+  bits: 'bits',
+  weak: 'weak',
+  fair: 'fair',
+  strong: 'strong',
+  loading: 'Loading Python…',
+  idle: 'Python runs right here, in your browser.',
+  loadFailed: "Couldn't load Python. Check your connection.",
+  tryAgain: 'Try again',
+  noClass: 'Select at least one character type.',
+  lengthTooShort: 'Length must be at least the number of selected types.',
+  other: 'Something went wrong. Try other settings.',
+};
+export const STRINGS: Record<Lang, typeof EN> = {
+  en: EN,
+  id: {
+    password: 'Password',
+    length: 'Panjang',
+    characters: 'Jenis karakter',
+    lowercase: 'a-z',
+    uppercase: 'A-Z',
+    digits: '0-9',
+    symbols: 'Simbol',
+    avoid: 'Hindari karakter mirip (0 O o 1 l I |)',
+    requireEach: 'Minimal satu dari tiap jenis yang dipilih',
+    generate: 'Buat',
+    copy: 'Salin',
+    copied: 'Tersalin',
+    entropy: 'Entropi',
+    bits: 'bit',
+    weak: 'lemah',
+    fair: 'cukup',
+    strong: 'kuat',
+    loading: 'Memuat Python…',
+    idle: 'Python berjalan di sini, di browser Anda.',
+    loadFailed: 'Runtime Python gagal dimuat. Periksa koneksi Anda.',
+    tryAgain: 'Coba lagi',
+    noClass: 'Pilih minimal satu jenis karakter.',
+    lengthTooShort: 'Panjang minimal sama dengan jumlah jenis yang dipilih.',
+    other: 'Terjadi kesalahan. Coba pengaturan lain.',
+  },
+};

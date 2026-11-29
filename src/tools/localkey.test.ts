@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CORE_FILES, CORE_URL, DEFAULTS, PYODIDE_URL, clampLength, strengthEn, validate } from './localkey';
+import { CORE_FILES, CORE_URL, DEFAULTS, PYODIDE_URL, STRINGS, clampLength, pickLang, strengthEn, validate } from './localkey';
 
 describe('localkey options', () => {
   it('defaults match the web demo', () => {
@@ -30,5 +30,24 @@ describe('localkey options', () => {
     expect(PYODIDE_URL).toBe('https://cdn.jsdelivr.net/pyodide/v314.0.8/full/');
     expect(CORE_URL).toBe('https://cassieorcasey.github.io/localkey/py/localkey/');
     expect(CORE_FILES).toEqual(['__init__.py', 'entropy.py', 'generators.py']);
+  });
+});
+
+describe('localkey language', () => {
+  it('picks Indonesian only for an id browser language', () => {
+    expect(pickLang('id-ID')).toBe('id');
+    expect(pickLang('ID')).toBe('id');
+    expect(pickLang('en-US')).toBe('en');
+    expect(pickLang(undefined)).toBe('en');
+  });
+  it('has the same keys in English and Indonesian', () => {
+    expect(Object.keys(STRINGS.id).sort()).toEqual(Object.keys(STRINGS.en).sort());
+  });
+  it('uses the wording of the LocalKey web demo', () => {
+    expect(STRINGS.id.length).toBe('Panjang');
+    expect(STRINGS.id.generate).toBe('Buat');
+    expect(STRINGS.id.strong).toBe('kuat');
+    expect(STRINGS.id.noClass).toBe('Pilih minimal satu jenis karakter.');
+    expect(STRINGS.en.avoid).toBe('Avoid look-alikes (0 O o 1 l I |)');
   });
 });

@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { clampLength, DEFAULTS, LENGTH_MAX, LENGTH_MIN, validate, type KeyResult, type Options } from './localkey';
+import { clampLength, DEFAULTS, LENGTH_MAX, LENGTH_MIN, pickLang, STRINGS, validate, type KeyResult, type Lang, type Options } from './localkey';
 import { engineStatus, ensureEngine, generateKey, retryEngine, subscribeEngine } from './localkeyEngine';
 
-const CHIPS = [
-  ['lowercase', 'a-z'],
-  ['uppercase', 'A-Z'],
-  ['digits', '0-9'],
-  ['symbols', 'Symbols'],
-] as const;
-const ERRORS = {
-  noClass: 'Select at least one character type.',
-  lengthTooShort: 'Length must be at least the number of selected types.',
-  other: 'Something went wrong. Try other settings.',
-};
+const CHIPS = ['lowercase', 'uppercase', 'digits', 'symbols'] as const;
+const LANG_KEY = 'tools.localkey.lang';
+
+/** Pilihan bahasa tersimpan; bila belum ada, ikuti bahasa browser seperti demo LocalKey. */
+function savedLang(): Lang {
+  try {
+    const l = localStorage.getItem(LANG_KEY);
+    if (l === 'en' || l === 'id') return l;
+  } catch {
+    /* penyimpanan diblokir: pakai bahasa browser */
+  }
+  return pickLang(navigator.language);
+}
 
 /**
  * LocalKey sebagai tool native di jendela Tools (gaya tool cutefish). Password dibuat oleh
@@ -26,6 +28,16 @@ export function LocalKeyTool() {
   const [nonce, setNonce] = useState(0);
   const [out, setOut] = useState<{ result: KeyResult | null; failed: boolean }>({ result: null, failed: false });
   const [copied, setCopied] = useState(false);
+  const [lang, setLangState] = useState(savedLang);
+  const t = STRINGS[lang];
+  const setLang = (l: Lang) => {
+    setLangState(l);
+    try {
+      localStorage.setItem(LANG_KEY, l);
+    } catch {
+      /* tidak tersimpan: tetap berlaku untuk kunjungan ini */
+    }
+  };
   const latest = useRef(0);
 
   useEffect(() => ensureEngine(), []);
@@ -54,7 +66,7 @@ export function LocalKeyTool() {
   };
 
   const ok = !invalid && !out.failed && !!out.result && status === 'ready';
-  const value = status === 'failed' ? '' : ok ? out.result!.value : invalid ? '' : 'Loading Python…';
+  const value = status === 'failed' ? '' : ok ? out.result!.value : invalid ? '' : t.loading;
   const copy = async () => {
     if (!ok) return;
     try {
@@ -69,20 +81,29 @@ export function LocalKeyTool() {
     <div className="lk-scroll">
       <form
         className="lk"
-        lang="en"
+        lang={lang}
         onSubmit={(e) => {
           e.preventDefault();
           setNonce((n) => n + 1);
         }}
       >
-        <span className="lk-label" id="lk-out-label">
-          Password
-        </span>
+        <div className="lk-row">
+          <span className="lk-label" id="lk-out-label">
+            {t.password}
+          </span>
+          <div className="lk-lang" role="group" aria-label="Bahasa">
+            {(['en', 'id'] as const).map((l) => (
+              <button key={l} type="button" aria-pressed={lang === l} lang={l} onClick={() => setLang(l)}>
+                {l.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className={status === 'loading' && !invalid ? 'lk-out is-loading' : 'lk-out'}>
           <output className="lk-value" aria-labelledby="lk-out-label" aria-live="polite">
             {value}
           </output>
-          <button type="button" className="lk-copy" onClick={copy} disabled={!ok} data-copied={copied || undefined} aria-label={copied ? 'Tersalin' : 'Salin password'} title={copied ? 'Tersalin' : 'Salin'}>
+          <button type="button" className="lk-copy" onClick={copy} disabled={!ok} data-copied={copied || undefined} aria-label={copied ? 'Tersalin' : 'Salin password'} title={copied ? t.copied : t.copy}>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
               {copied ? (
                 <path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -97,30 +118,30 @@ export function LocalKeyTool() {
         </div>
         {status === 'failed' ? (
           <p className="lk-status lk-error">
-            Couldn&apos;t load Python. Check your connection.{' '}
+            {t.loadFailed}{' '}
             <button type="button" className="lk-retry" onClick={retryEngine}>
-              Try again
+              {t.tryAgain}
             </button>
           </p>
         ) : invalid || out.failed ? (
           <p className="lk-status lk-error" role="alert">
-            {ERRORS[invalid ?? 'other']}
+            {t[invalid ?? 'other']}
           </p>
         ) : (
           <p className="lk-status lk-meter">
             {ok ? (
               <>
-                Entropy <b>{out.result!.entropyBits.toFixed(1)}</b> bits · <span className={`lk-strength is-${out.result!.strength}`}>{out.result!.strength}</span>
+                {t.entropy} <b>{out.result!.entropyBits.toFixed(1)}</b> {t.bits} · <span className={`lk-strength is-${out.result!.strength}`}>{t[out.result!.strength]}</span>
               </>
             ) : (
-              'Python runs right here, in your browser.'
+              t.idle
             )}
           </p>
         )}
 
         <div className="lk-row">
           <label className="lk-label" htmlFor="lk-len">
-            Length
+            {t.length}
           </label>
           <input
             className="lk-len-num"
@@ -152,29 +173,29 @@ export function LocalKeyTool() {
         />
 
         <fieldset className="lk-chips">
-          <legend className="lk-label">Characters</legend>
-          {CHIPS.map(([k, label]) => (
+          <legend className="lk-label">{t.characters}</legend>
+          {CHIPS.map((k) => (
             <label key={k} className="lk-chip">
               <input type="checkbox" name={k} checked={opts[k]} onChange={(e) => set(k, e.target.checked)} />
-              <span>{label}</span>
+              <span>{t[k]}</span>
             </label>
           ))}
         </fieldset>
 
         <label className="lk-switch">
           <input type="checkbox" role="switch" checked={opts.excludeAmbiguous} onChange={(e) => set('excludeAmbiguous', e.target.checked)} />
-          <span>Avoid look-alikes (0 O o 1 l I |)</span>
+          <span>{t.avoid}</span>
         </label>
         <label className="lk-switch">
           <input type="checkbox" role="switch" checked={opts.requireEach} onChange={(e) => set('requireEach', e.target.checked)} />
-          <span>At least one of each type</span>
+          <span>{t.requireEach}</span>
         </label>
 
         <button type="submit" className="lk-go" disabled={!!invalid || status !== 'ready'}>
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
             <path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v4.5h-4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          Generate
+          {t.generate}
         </button>
       </form>
     </div>
