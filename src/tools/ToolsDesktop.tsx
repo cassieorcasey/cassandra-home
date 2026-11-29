@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { MOBILE_MAX } from '../hooks/useViewport';
 import { clearExitOnRestore, leaveTo } from '../lib/leave';
 import { Clock } from './Clock';
+import { CalculatorTool } from './CalculatorTool';
 import { LocalKeyTool } from './LocalKeyTool';
 import { FolderModal } from './FolderModal';
 import { FADE } from './motion';
@@ -204,7 +205,11 @@ export function ToolsDesktop() {
   useEffect(() => {
     if (wasFolder.current && !folder && winId) {
       if (picked.current === null) document.querySelector<HTMLElement>('.dock-item[data-folder="tools"]')?.focus({ preventScroll: true });
-      else if (picked.current === winId) document.querySelector<HTMLElement>(`.tool-window[data-win="${winId}"] .tw-close`)?.focus({ preventScroll: true });
+      else if (picked.current === winId) {
+        // Calculator: kembali ke kolom masukannya; tool lain: tombol tutup
+        const target = winId === 'calculator' ? '.calc-input' : '.tw-close';
+        document.querySelector<HTMLElement>(`.tool-window[data-win="${winId}"] ${target}`)?.focus({ preventScroll: true });
+      }
     }
     if (!folder) picked.current = null;
     wasFolder.current = !!folder;
@@ -362,9 +367,9 @@ function ToolWindowFor({
   }
   const tool = runnableById(win.id);
   return (
-    <ToolWindow id={tool.id} title={tool.name} {...common}>
+    <ToolWindow id={tool.id} title={tool.name} {...common} focusClose={tool.id !== 'calculator'}>
       {/* tool native seperti di desktop cutefish (bukan iframe web app) */}
-      <LocalKeyTool />
+      {tool.id === 'calculator' ? <CalculatorTool /> : <LocalKeyTool />}
     </ToolWindow>
   );
 }

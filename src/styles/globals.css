@@ -368,6 +368,12 @@ body {
   --tile-tint: rgba(212, 253, 235, 0.65);
   --tile-glow: rgba(212, 253, 235, 0.45);
 }
+/* Calculator di folder Tools: mint seperti LocalKey (pilihan pengguna) */
+.app-tile[data-app='calculator'] {
+  --mark: 0.56;
+  --tile-tint: rgba(212, 253, 235, 0.65);
+  --tile-glow: rgba(212, 253, 235, 0.45);
+}
 .app-tile svg {
   display: block;
   width: calc(var(--tile) * var(--mark, 0.56));
