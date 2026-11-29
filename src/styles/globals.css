@@ -609,6 +609,22 @@ body {
   font: 600 14px var(--font-body);
   cursor: pointer;
 }
+/* dialog Tools terbuka: seluruh Home mundur seperti .hero cutefish (body.has-overlay):
+   scale 0.94 + sudut 28px, 400 ms kurva emphasized; latar di belakangnya --rose */
+#root {
+  transition:
+    transform 400ms cubic-bezier(0.2, 0, 0, 1),
+    border-radius 400ms cubic-bezier(0.2, 0, 0, 1);
+}
+body.has-gate {
+  background: var(--rose);
+}
+body.has-gate #root {
+  /* transform menjadikan #root kotak acuan lapisan fixed di dalamnya, jadi overflow ikut memotong sudutnya */
+  overflow: hidden;
+  transform: scale(0.94);
+  border-radius: 28px;
+}
 .gate-go:focus-visible,
 .gate-later:focus-visible {
   outline: 2px solid var(--ink);
@@ -625,6 +641,12 @@ body {
   .gate-backdrop,
   .gate {
     animation: none;
+  }
+  #root,
+  body.has-gate #root {
+    transition: none;
+    transform: none;
+    border-radius: 0;
   }
 }
 

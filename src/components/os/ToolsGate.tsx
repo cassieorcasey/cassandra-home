@@ -41,6 +41,14 @@ export function ToolsGate({ reduced, onClose }: { reduced: boolean; onClose: () 
     requestCloseRef.current = requestClose;
   });
 
+  // Home di belakang dialog mundur (body.has-gate) dan kembali begitu dialog mulai menutup, seperti
+  // has-overlay cutefish; saat pindah ke Tools class tetap terpasang sampai halaman berganti
+  useEffect(() => {
+    if (closing) return;
+    document.body.classList.add('has-gate');
+    return () => document.body.classList.remove('has-gate');
+  }, [closing]);
+
   useEffect(() => {
     if (!closing) return;
     const t = window.setTimeout(onClose, CLOSE_FALLBACK_MS);
