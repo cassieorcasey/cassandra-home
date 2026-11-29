@@ -1,0 +1,117 @@
+# AGENTS.md: cassandra-home (cassandra.suite)
+
+Peluncur bergaya OS untuk lima web app (Lemma, Synthesis, Conway, Subset, Wishy) yang dibuka sebagai jendela iframe. React 19 + TypeScript 7 + Vite 8 + `motion` 14. Dideploy ke GitHub Pages lewat `.github/workflows` (Node 22, `npm ci`, `npm run build`) di base `/cassandra-home/`. Acuan kebenaran adalah kode di `src/`; `docs/superpowers/` hanya riwayat desain.
+
+## Perintah dan verifikasi (wajib lolos sebelum menyatakan selesai)
+
+- `npm ci`, `npm run dev`, `npm run preview` (selalu di path `/cassandra-home/`).
+- `npm test`: Vitest, `src/lib/*.test.ts` + `src/hooks/*.test.ts`.
+- `npm run lint`: oxlint, target **0 error dan 0 warning** (`react/rules-of-hooks` = error; `react/set-state-in-effect` muncul sebagai warning dan tetap harus nol).
+- `npm run build` = `tsc -b && vite build`. `npx vite build` saja bukan bukti: CI gagal di `tsc`.
+- Aturan compiler yang memengaruhi cara menulis kode (`tsconfig.app.json`):
+  - `verbatimModuleSyntax`: tipe diimpor dengan `import type` atau `type` inline (`import { stageRect, type Viewport }`).
+  - `erasableSyntaxOnly`: dilarang `enum`, `namespace`, dan parameter property di constructor. Pakai union string + objek `as const`.
+  - `noUnusedLocals` / `noUnusedParameters`: variabel/parameter tak terpakai menggagalkan build. Hapus; parameter posisi yang wajib ada (callback) boleh diawali `_`.
+- Aset `public/` dirujuk lewat `import.meta.env.BASE_URL` (contoh di `AppTile.tsx`), tidak dengan path absolut.
+- Interaksi (morph, bar, seret, resize, ganti layar) tidak dicakup Vitest. Periksa manual di `npm run preview` pada 1440×900, 768 dan 390, sekali dengan reduced motion.
+
+## Pembagian lapisan
+
+- **Logika murni, tanpa React, wajib diuji Vitest:**
+  - `lib/screens.ts`: `gridCells`, `splitLines`, `clampRatio`, `screenLayout`, `screenFrame`, `resizeRect`, `MIN_WIN`.
+  - `lib/taskbar.ts`: halaman bar dan `tabSlotRect`.
+  - `hooks/useViewport.ts`: `stageRect`, `BAR_RESERVED`, `MOBILE_MAX`.
+  - `reducer` di `hooks/useWindowManager.ts`.
+
+  Aturan baru untuk geometri atau state masuk ke sini beserta tesnya.
+- **Orkestrasi dan animasi:**
+  - `App.tsx`: menurunkan layar, sel dan rasio; mengurus gestur, sensor, keyboard, dan aksi stabil.
+  - `os/StageWindow.tsx`: jendela, seret header, handle `.rz-*`, pin iframe.
+  - `os/TaskBar.tsx`: Multitask Bar.
+  - `stage/FlightLayer.tsx` + `hooks/useMorph.ts`: Tile-to-Window Morph.
+  - `stage/IconFlight.tsx`: ikon terbang dari kartu ke tab.
+
+  Lapisan ini tidak menyimpan aturan geometri sendiri; semuanya memanggil fungsi murni di atas.
+- Garis pembatas split (`.split-line` di App, `splitLines` + `clampRatio`, `MIN_SPLIT` 320×200) dan resize tepi/sudut jendela tunggal (`resizeRect`, `.rz-e/w/s/se/sw`, `MIN_WIN` 360×260, `setCustomSize`) adalah perilaku yang berlaku sekarang, walaupun spec lama menyebutnya "bukan tujuan".
+
+## 1. Geometri JS ↔ CSS (ubah kedua sisi bersamaan)
+
+`tabSlotRect` **menghitung** posisi tab, tidak membacanya dari DOM, supaya morph minimize dan IconFlight bisa berangkat selagi bar masih beranimasi. Kalau CSS berubah sendirian, morph meleset tanpa ada tes yang gagal.
+
+| taskbar.ts / TS | CSS |
+|---|---|
+| `BAR_H = 64` | `taskbar.css`: `height: 64px` (`.taskbar` dan baris di dalamnya) |
+| `TB_ICON = 44`, `TB_GAP = 14`, `TB_RADIUS = 13` | ikon tab/launch `44px`, `gap: 14px`, `border-radius: 13px`, `margin-left: -14px` |
+| `BAR_PAD = 10`, `BAR_BOTTOM = 12`, `DOTS_W = 15` | `.taskbar` `padding: 0 10px`; `.taskbar-slot` `bottom: calc(12px + env(safe-area-inset-bottom))`; titik 5 px + jarak 10 |
+| `BAR_RESERVED = BAR_H + 24` = 88 (useViewport.ts) | `.launchpad.has-bar { --bar-space: 88px; padding-bottom: calc(88px + 24px + …) }` |
+| `MOBILE_MAX = 767` | `@media (max-width: 767px)`. Batas 639 hanya ada di CSS. |
+| `HEADER_H = 48`, `EDGE = 2` (StageWindow.tsx) | `.window-header { height: 48px }`, `.stage-window { border: 1px }` (2 × 1 px) |
+
+Tepi `.taskbar` dibuat dengan `box-shadow: 0 0 0 1px`, **bukan** `border`. Border 1 px menggeser isi pil sehingga ikon tidak lagi berada di posisi yang dihitung `tabSlotRect`. Sensor tepi `.edge-sensor` 72 px harus sama dengan komentar dan logikanya di App.
+
+## 2. Stabilitas DOM dan sesi iframe
+
+- Jendela dirender dari `[...state.wins].sort((a, b) => a.session - b.session)`, **bukan** urutan tab. `reorder` (tukar posisi) dan pindah layar mengubah urutan tab. Kalau node DOM ikut berpindah, pointer capture jendela yang sedang diseret putus.
+- `key={`${win.id}-${win.session}`}`: `session` naik setiap app dibuka dari keadaan tertutup, jadi membuka ulang saat morph tutup masih berjalan selalu memasang iframe baru. Iframe sendiri ber-`key={win.nonce}`, dan hanya Refresh yang menaikkannya.
+- Sesi hanya berakhir lewat `close`, setelah morph `landed`. Minimize, `placement` `'offscreen'`/`'hidden'`, dan intip tetap memasang iframe. Jangan menambah render bersyarat di jalur itu.
+- Pin iframe (`settled`/`pin` di StageWindow):
+  - Saat beranimasi pegas (grid berubah, perbesar), iframe dipaku di `max(settled, tujuan)` dan menyesuaikan sekali lewat `onAnimationComplete`, dengan cadangan `PIN_SETTLE_MS = 700`.
+  - Saat diseret (`instant` atau `live`), tidak dipaku: iframe ikut live.
+  - `settled` disinkronkan saat render begitu seretan selesai, bukan di effect.
+- `StageWindow = memo(StageWindowView, propsEqual)`, dengan rect dibandingkan per nilai. **Prop baru wajib ditambahkan ke `propsEqual`.**
+- `wm` (aksi stabil via `actionsRef`) dan callback lewat `useStable` menjaga identitas props, sehingga render App tidak merender ulang semua jendela.
+- Geometri tidak disimpan di reducer; tes menolak `setRect`. Hanya ada satu `flight`. `settle()` menuntaskan flight app lain, sedangkan flight app yang sama dilanjutkan dari `morph.current()`. `focus` tidak menyentuh flight.
+
+## 3. Susunan z-index
+
+| z | Lapisan |
+|---|---|
+| 0 | `.wallpaper` |
+| 10 | `.launchpad` (Home) |
+| 25 | `.flight-layer`, proxy morph (portal), di bawah jendela |
+| 30 | `.stage-track`, berisi semua jendela; z di dalamnya: lain 20, tampil 30, fokus+perbesar/morph 31, diseret 33; `.rz` 5–6 |
+| 32 | `.split-line` (di luar track) |
+| 35 | `.edge-sensor`, `.screen-arrow` |
+| 40 | `.taskbar-slot` (Multitask Bar) |
+| 45 | `.icon-flight` |
+| 100 | `.spotlight-backdrop` |
+
+Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang menutupi bar, dan jangan di 25–35 bila bisa menghalangi proxy morph atau sensor.
+
+## 4. Kontrak perilaku
+
+- Satu app = satu jendela = satu tab. Satu halaman bar = satu layar, dengan kapasitas `screenCapacity(mobile)`: 4 di desktop/tablet, 2 di ponsel. Layar adalah potongan urutan tab.
+- `Esc` hanya memperkecil jendela terfokus (atau jendela asal iframe) ke tabnya, dan tidak pernah mengakhiri sesi. Bila Spotlight terbuka, Esc menutup Spotlight. Bridge iframe satu origin (`attachBridge`) mengabaikan `keydown` yang `defaultPrevented`.
+- `Ctrl/Cmd+K` membuka Spotlight. `Ctrl+←/→` ganti layar, diabaikan di kolom teks.
+- Sensor tepi aktif seketika, tetapi diam `SENSOR_SETTLE_MS = 450` setelah ganti layar atau seretan dilepas. `lostpointercapture` hanya ditangani bila `e.target === e.currentTarget`.
+- Side Stage Strip dan state `deck` sudah **dihapus permanen**. Tes `state has no deck` menjaganya. Jangan dihadirkan lagi.
+
+## 5. Performa dan aksesibilitas
+
+- Morph hanya menganimasikan `clip-path` (`inset(… round r)` dari satu progres `t`), `transform` dan `opacity`. Tidak ada width/height/top/left per frame.
+- `pointermove` digabung ke satu `requestAnimationFrame` (pola `splitPending`/`splitRaf`), bukan setState per event.
+- `prefers-reduced-motion`: `MotionConfig reducedMotion="user"` + `useReducedMotion()`. Jendela cukup crossfade `WINDOW_MORPH.reducedFadeMs` (120 ms), tanpa flight dan tanpa IconFlight. Setiap animasi baru butuh cabang JS **dan** `@media (prefers-reduced-motion: reduce)`.
+- Permukaan baru mengikuti blok `prefers-reduced-transparency`, `prefers-contrast: more` dan `forced-colors: active` yang sudah ada di `globals.css`.
+- `data-perf="lite"` dipasang probe `main.tsx` sekitar 60 frame setelah render pertama, bila median frame > 24 ms. Baca lewat `usePerfLite()`, jangan dibaca sekali. Lite mematikan grain wallpaper, blur `.glass`, animasi huruf `.ch`, IconFlight dan rotasi sapaan; morph jendela tetap jalan. Efek dekoratif baru yang mahal ikut dimatikan di lite.
+- Tujuan fokus: minimize → tab di bar; menutup app terakhir → kartunya (`focusEl`). Baris bar yang tak tampil diberi `inert` + `aria-hidden`. Iframe wajib `title={app.name}`.
+
+## Menambah aplikasi baru
+
+1. `src/types/os.ts`: tambahkan id ke union `AppId`.
+2. `src/config/apps.config.ts`: isi `id`, `name`, `tagline`, `category`, `url` dan `embedMode`. Pakai origin `cassieorcasey.github.io` agar bridge keyboard/fokus berfungsi; pakai `'preview-card'` bila situs menolak di-frame. `featured` menentukan urutan di Home.
+3. `public/icons/<id>-mark.webp` (dipakai `AppTile`), plus `<id>.webp` seperti app lain.
+4. `src/styles/globals.css`: `--swatch-<id>` dan blok `.app-tile[data-app='<id>']` (`--mark`, `--tile-tint`, `--tile-glow`). Warna ditanyakan ke pengguna, jangan dikarang.
+5. Baris peluncur bar memuat semua app dengan lebar `n·44 + (n−1)·14 + 20`. Untuk 7 app atau lebih (412 px), bar melebihi ponsel 390, jadi perlu keputusan desain dulu.
+6. Perbarui daftar app di README, cek Home di tiga lebar, lalu jalankan ketiga perintah verifikasi.
+
+## Konvensi bahasa
+
+Komentar kode, `aria-label`, `title`, teks `sr-only` dan pesan UI ditulis dalam bahasa Indonesia (contoh: "Perkecil ke bar", "Muat ulang"). Nama tes Vitest berbahasa Inggris, mengikuti yang ada. Warna, teks dan susunan Home tidak diubah tanpa diminta.
+
+## Git: commit & push
+
+- Sebelum commit & push ke repo GitHub ini, **selalu tanya dulu** ke pengguna: mau commit & push sendiri, atau Claude yang melakukannya.
+- Bila Claude yang melakukannya, **tanya lagi isi pesan commit-nya** sebelum menjalankan `git commit`.
+- Jangan commit atau push tanpa kedua konfirmasi di atas.
+- Bila Claude yang commit & push, commit harus tercatat atas `cassieorcasey <sheishirorakki@gmail.com>` (author dan committer). Atur dulu `git config user.name "cassieorcasey"` dan `git config user.email "sheishirorakki@gmail.com"` sebelum commit, lalu periksa dengan `git log -1 --format='%an <%ae> | %cn <%ce>'`.
+- Identitas ini sudah diverifikasi lewat API GitHub terkait ke akun `cassieorcasey` (id 217584528), contohnya commit logo `d2e5a5f` "Add Rail monogram favicon". Setelah push, periksa lewat API GitHub (`get_commit`) bahwa `author.login` = `cassieorcasey`.
