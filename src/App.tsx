@@ -215,7 +215,8 @@ export default function App() {
     const list = tabs.filter((x) => x !== id);
     const rest = [...layout(Math.min(screen, pageCount(list.length, K) - 1), list).keys()];
     const next = state.activeId === id ? (rest[0] ?? null) : state.activeId;
-    const tile = wm.getTileRect(id);
+    // menutup app terakhir menurunkan bar & menggeser Home: ukur kartu di posisi barunya
+    const tile = wm.getTileRect(id, list.length > 0);
     const flight = shown && !reduced ? { from: snap(cellOf(id)), to: tile ?? centerFallback(), fade: !tile } : null;
     wm.close(id, flight, next);
     if (!rest.length) focusEl(`.app-card[data-app="${id}"]`);
