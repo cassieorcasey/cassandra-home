@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ProjectTile } from './ProjectTile';
 import { Readme } from './Readme';
 import { repoUrl, zipUrl, type Project } from './projects';
+import { isRunnable, type Runnable } from './tools';
 import type { Rect } from './windows';
 
 type Platform = 'web' | 'windows' | 'unix';
@@ -44,9 +45,11 @@ export function ProjectDetail({
   project: Project;
   onBack: () => void;
   /** jalankan tool di jendela desktop; `from` = kotak tombol (asal animasi tumbuh) */
-  onRun: (id: Project['id'], from: Rect) => void;
+  onRun: (id: Runnable['id'], from: Rect) => void;
 }) {
-  const [platform, setPlatform] = useState<Platform>(project.demoUrl ? 'web' : 'unix');
+  // tool yang ada di folder Tools bisa dijalankan di sini walau tanpa demo web sendiri
+  const runId = isRunnable(project.id) ? project.id : null;
+  const [platform, setPlatform] = useState<Platform>(runId || project.demoUrl ? 'web' : 'unix');
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const backRef = useRef<HTMLButtonElement>(null);
   useEffect(() => backRef.current?.focus(), []);
@@ -115,21 +118,25 @@ export function ProjectDetail({
       </div>
       <div className="pd-panel" id="pd-panel" role="tabpanel" aria-labelledby={`pd-tab-${platform}`}>
         {platform === 'web' ? (
-          project.demoUrl ? (
+          runId || project.demoUrl ? (
             <div className="pd-run-row">
-              <button
-                type="button"
-                className="pd-btn is-primary pd-run"
-                onClick={(e) => {
-                  const r = e.currentTarget.getBoundingClientRect();
-                  onRun(project.id, { x: r.left, y: r.top, w: r.width, h: r.height });
-                }}
-              >
-                Run it here
-              </button>
-              <a className="pd-newtab" href={project.demoUrl} target="_blank" rel="noopener">
-                Open in a new tab ↗
-              </a>
+              {runId && (
+                <button
+                  type="button"
+                  className="pd-btn is-primary pd-run"
+                  onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    onRun(runId, { x: r.left, y: r.top, w: r.width, h: r.height });
+                  }}
+                >
+                  Run it here
+                </button>
+              )}
+              {project.demoUrl && (
+                <a className="pd-newtab" href={project.demoUrl} target="_blank" rel="noopener">
+                  Open in a new tab ↗
+                </a>
+              )}
             </div>
           ) : (
             <p className="pd-note">No web demo yet.</p>

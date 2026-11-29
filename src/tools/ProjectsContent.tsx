@@ -4,12 +4,13 @@ import { ProjectDetail } from './ProjectDetail';
 import { ProjectTile } from './ProjectTile';
 import { FADE } from './motion';
 import { projects, searchProjects, type Project } from './projects';
+import type { Runnable } from './tools';
 import type { Rect } from './windows';
 
 const SLIDE = { duration: 0.24, ease: [0.22, 1, 0.36, 1] } as const;
 
 /** Isi jendela Projects: katalog (cari, unggulan, daftar) ↔ detail, bergeser seperti halaman. */
-export function ProjectsContent({ reduced, onRun }: { reduced: boolean; onRun: (id: Project['id'], from: Rect) => void }) {
+export function ProjectsContent({ reduced, onRun }: { reduced: boolean; onRun: (id: Runnable['id'], from: Rect) => void }) {
   const [q, setQ] = useState('');
   const [current, setCurrent] = useState<Project | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);

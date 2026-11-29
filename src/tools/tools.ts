@@ -23,3 +23,6 @@ export const runnables: readonly Runnable[] = [
 ];
 
 export const runnableById = (id: Runnable['id']) => runnables.find((r) => r.id === id)!;
+
+/** Project yang juga ada di folder Tools: detailnya menampilkan "Run it here". */
+export const isRunnable = (id: string): id is Runnable['id'] => runnables.some((r) => r.id === id);

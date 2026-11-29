@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { projects, readmeUrl, repoUrl, searchProjects, zipUrl } from './projects';
+import { isRunnable } from './tools';
 
 const names = (q: string) => searchProjects(projects, q).map((p) => p.name);
 
@@ -17,4 +18,25 @@ test('LocalKey links point at its repo on main', () => {
   expect(readmeUrl(lk)).toBe('https://raw.githubusercontent.com/cassieorcasey/localkey/main/README.md');
   expect(zipUrl(lk)).toBe('https://github.com/cassieorcasey/localkey/archive/refs/heads/main.zip');
   expect(repoUrl(lk)).toBe('https://github.com/cassieorcasey/localkey');
+});
+
+test('search finds the calculator by name or tagline', () => {
+  expect(names('calc')).toEqual(['Calculator']);
+  expect(names('parser')).toEqual(['Calculator']);
+});
+
+test('Calculator links point at its repo on main, with no separate web demo', () => {
+  const c = projects.find((p) => p.id === 'calculator')!;
+  expect(readmeUrl(c)).toBe('https://raw.githubusercontent.com/cassieorcasey/calculator/main/README.md');
+  expect(zipUrl(c)).toBe('https://github.com/cassieorcasey/calculator/archive/refs/heads/main.zip');
+  expect(c.demoUrl).toBeNull();
+  expect(c.install.unix).toContain("pip install -e .");
+  expect(c.install.windows).toContain('.venv\\Scripts\\Activate.ps1');
+});
+
+test('projects that are also Tools can run here', () => {
+  expect(isRunnable('localkey')).toBe(true);
+  expect(isRunnable('calculator')).toBe(true);
+  expect(isRunnable('nope')).toBe(false);
+  for (const p of projects) expect(isRunnable(p.id)).toBe(true);
 });
