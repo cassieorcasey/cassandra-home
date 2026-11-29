@@ -58,6 +58,11 @@ export function CalculatorTool() {
   const caretNext = useRef<number | null>(null);
   const latest = useRef(0);
   const entrySeq = useRef(0);
+  // teks terkini untuk jawaban yang tiba belakangan (disinkronkan setiap commit)
+  const textNow = useRef(text);
+  useLayoutEffect(() => {
+    textNow.current = text;
+  });
 
   useEffect(() => ensureCalcEngine(), []);
   // fokus awal di kolom masukan (jendela tidak memfokus tombol tutup untuk tool ini)
@@ -112,7 +117,8 @@ export function CalculatorTool() {
           caretNext.current = 0;
           return '';
         });
-      } else {
+      } else if (textNow.current === submitted) {
+        // teks yang sudah diedit selagi menunggu tidak ditandai dengan galat milik teks lama
         setError(r.code);
       }
     });

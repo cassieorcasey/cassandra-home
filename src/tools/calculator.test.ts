@@ -50,6 +50,7 @@ describe('calculator keypad', () => {
     expect(toInput('-3')).toBe('(-3)');
     expect(toInput('1e20')).toBe('(1×10^20)');
     expect(toInput('1e-07')).toBe('(1×10^-7)');
+    expect(toInput('1e-7')).toBe('(1×10^-7)');
     expect(toInput('-2.5e-12')).toBe('(-2.5×10^-12)');
   });
   it('labels every key in Indonesian for screen readers', () => {
