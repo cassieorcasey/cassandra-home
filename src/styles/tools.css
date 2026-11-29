@@ -315,11 +315,56 @@
 
 
 /* ---- jendela (tumbuh dari ikon) ---- */
+/* lapisan zona (windows-stage cutefish): digeser translateX(−zona × shift) lewat style inline;
+   transform-nya juga menjadi acuan posisi .tool-window (fixed) sehingga jendela ikut bergeser */
 .tools-stage {
   position: fixed;
   inset: 0;
   z-index: 30;
   pointer-events: none;
+  will-change: transform;
+}
+/* tombol panah ponsel untuk berpindah zona (stage-nav-btn cutefish): pil 34×52, 6 px dari tepi */
+.tools-zone-nav {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  pointer-events: none;
+}
+.tools-zone-btn {
+  position: fixed;
+  top: calc(50% - 46px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transform: translateY(-50%);
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+.tools-zone-btn:active {
+  transform: translateY(-50%) scale(0.92);
+  background: var(--lilac);
+}
+.tools-zone-btn.is-left {
+  left: 6px;
+}
+.tools-zone-btn.is-right {
+  right: 6px;
+}
+.tools-zone-btn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 .tool-window {
   position: fixed;
@@ -1432,6 +1477,7 @@
   .lk-chip span,
   .lk-switch span::before,
   .lk-go,
+  .tools-zone-btn,
   .calc-key,
   .calc-last button,
   .calc-angle,
@@ -1515,7 +1561,8 @@
   .pp-search,
   .pd-tabs,
   .pd-btn,
-  .calc-key {
+  .calc-key,
+  .tools-zone-btn {
     border: 1px solid CanvasText;
   }
   .pd-tabs button.is-active {

@@ -12,7 +12,7 @@ import { ProjectsContent } from './ProjectsContent';
 import { ToolWindow } from './ToolWindow';
 import { runnableById, runnables, type Runnable } from './tools';
 import { Wallpaper } from './Wallpaper';
-import { capacity, clockShift, DOCK_SPACE, layoutWindows, windowRect, type Insets, type Rect } from './windows';
+import { clockShift, compactZones, DOCK_SPACE, layoutZones, windowRect, zoneForNew, type Insets, type Rect } from './windows';
 
 type Folder = 'projects' | 'tools';
 type Win = { kind: 'projects' } | { kind: 'app'; id: Runnable['id'] };
@@ -49,9 +49,25 @@ interface PlacedWin {
   z: number;
   /** hasil seret/resize (desktop) */
   custom: Rect | null;
+  /** zona (layar) jendela ini; jendela melebihi kapasitas pindah ke zona di kanan seperti cutefish */
+  zone: number;
   frozen?: Rect;
 }
 type Layout = { vp: { w: number; h: number; insets: Insets }; mobile: boolean };
+/** jendela terpasang + zona yang sedang dilihat, diubah bersama supaya selalu konsisten */
+interface Desk {
+  ws: PlacedWin[];
+  cur: number;
+}
+
+/** Zona jendela yang masih terbuka dirapatkan (compactZones cutefish) dan ditulis kembali ke datanya. */
+function normalize(d: Desk, mobile: boolean, follow?: number): Desk {
+  const live = d.ws.filter((w) => !w.closing);
+  const followIdx = follow === undefined ? undefined : live.findIndex((w) => w.key === follow);
+  const z = compactZones(live.map((w) => w.zone), d.cur, mobile, followIdx !== undefined && followIdx >= 0 ? followIdx : undefined);
+  const byKey = new Map(live.map((w, i) => [w.key, z.zones[i]] as const));
+  return { ws: d.ws.map((w) => (byKey.has(w.key) ? { ...w, zone: byKey.get(w.key)! } : w)), cur: z.current };
+}
 
 const sizeOf = (w: Win) => (w.kind === 'app' ? runnableById(w.id).size : PROJECTS_SIZE);
 
@@ -59,19 +75,21 @@ const sizeOf = (w: Win) => (w.kind === 'app' ? runnableById(w.id).size : PROJECT
  * Kotak setiap jendela, murni dari data: yang menutup memakai kotak bekunya; yang terbuka memakai
  * hasil seret/resize (desktop) atau tata letak otomatis cutefish menurut urutan buka.
  */
-function placeWins(ws: PlacedWin[], { vp, mobile }: Layout): Map<number, Rect> {
+function placeWins(ws: PlacedWin[], { vp, mobile }: Layout): { rects: Map<number, Rect>; shift: number } {
   const open = ws.filter((w) => !w.closing);
-  const auto = layoutWindows(vp, open.map((w) => sizeOf(w.win)), mobile, vp.insets);
+  const zones = compactZones(open.map((w) => w.zone), 0, mobile).zones;
+  const { rects: auto, shift } = layoutZones(vp, open.map((w) => sizeOf(w.win)), zones, mobile, vp.insets);
   const out = new Map<number, Rect>();
-  open.forEach((w, i) => out.set(w.key, (!mobile && w.custom) || auto[i]));
+  // hasil seret/resize hanya berlaku selama semuanya muat di satu zona (cutefish melepas customBounds lainnya)
+  open.forEach((w, i) => out.set(w.key, (!mobile && shift === 0 && w.custom) || auto[i]));
   // cadangan untuk jendela menutup tanpa kotak beku: kotak tunggalnya sendiri (tidak pernah undefined)
   for (const w of ws) if (w.closing) out.set(w.key, w.frozen ?? windowRect(vp, sizeOf(w.win), mobile, vp.insets));
-  return out;
+  return { rects: out, shift };
 }
 
 /** Jendela `key` mulai menutup: kotaknya dibekukan di posisi terakhir supaya tidak ikut bergeser. */
 function shut(ws: PlacedWin[], key: number, layout: Layout): PlacedWin[] {
-  const rects = placeWins(ws, layout);
+  const { rects } = placeWins(ws, layout);
   return ws.map((w) => (w.key === key && !w.closing ? { ...w, closing: true, frozen: rects.get(w.key) } : w));
 }
 
@@ -106,7 +124,9 @@ export function ToolsDesktop() {
   const mobile = vp.w <= MOBILE_MAX;
   // jendela terpasang, urut buka (urutan DOM tetap: seretan tidak putus saat urutan tumpuk berubah);
   // `z` = urutan tumpuk, `custom` = kotak hasil seret/resize, yang menutup tetap terpasang sampai onExited
-  const [wins, setWins] = useState<PlacedWin[]>([]);
+  const [desk, setDesk] = useState<Desk>({ ws: [], cur: 0 });
+  const wins = desk.ws;
+  const setWins = useCallback((f: (ws: PlacedWin[]) => PlacedWin[]) => setDesk((d) => ({ ...d, ws: f(d.ws) })), []);
   // dibaca updater setWins: tata letak saat jendela mulai menutup (disinkronkan setiap commit)
   const layout = useRef<Layout>({ vp, mobile });
   useLayoutEffect(() => {
@@ -125,34 +145,90 @@ export function ToolsDesktop() {
   const picked = useRef<Runnable['id'] | null>(null);
 
   const sameWin = (a: Win, b: Win) => a.kind === b.kind && (a.kind === 'projects' || (b.kind === 'app' && a.id === b.id));
+  // tombol Back ponsel menutup jendela terdepan (ensureHistoryGuard + popstate cutefish)
+  const historyGuard = useRef(false);
+  const ignorePop = useRef(false);
+  const fromPop = useRef(false);
+  const liveKeys = useRef<number[]>([]);
+  useLayoutEffect(() => {
+    liveKeys.current = wins.filter((w) => !w.closing).map((w) => w.key);
+  });
+  const ensureHistoryGuard = useCallback(() => {
+    if (!layout.current.mobile || historyGuard.current) return;
+    try {
+      window.history.pushState({ toolsWindow: true }, '');
+      historyGuard.current = true;
+    } catch {
+      /* history diblokir: Back tetap meninggalkan halaman */
+    }
+  }, []);
+
   const openWin = useCallback(
     (next: Win, origin: Rect | null) => {
-      setWins((ws) => {
+      setDesk((d0) => {
         const z = ++zSeq.current;
-        const same = ws.find((w) => !w.closing && sameWin(w.win, next));
-        if (same) return ws.map((w) => (w === same ? { ...w, z } : w)); // sudah terbuka: cukup maju ke depan
-        // multitask seperti cutefish; layar penuh (4 desktop, 2 ponsel): jendela tertua menutup
-        const open = ws.filter((w) => !w.closing);
-        const kept = open.length >= capacity(layout.current.mobile) ? shut(ws, open[0].key, layout.current) : ws;
-        return [...kept, { key: ++seq.current, win: next, origin, closing: false, z, custom: null }];
+        const same = d0.ws.find((w) => !w.closing && sameWin(w.win, next));
+        // sudah terbuka: maju ke depan dan pindah ke zonanya
+        if (same) {
+          const d = normalize(d0, layout.current.mobile, same.key);
+          return { ...d, ws: d.ws.map((w) => (w.key === same.key ? { ...w, z } : w)) };
+        }
+        // multitask seperti cutefish: zona yang penuh (4 desktop, 2 ponsel) diteruskan ke zona di kanan;
+        // tampilan tetap di zona sekarang, jendela baru mengintip di tepi
+        const d = normalize(d0, layout.current.mobile);
+        const live = d.ws.filter((w) => !w.closing);
+        const zone = zoneForNew(live.map((w) => w.zone), d.cur, layout.current.mobile);
+        return { ws: [...d.ws, { key: ++seq.current, win: next, origin, closing: false, z, custom: null, zone }], cur: live.length ? d.cur : 0 };
       });
+      ensureHistoryGuard();
     },
-    [],
+    [ensureHistoryGuard],
   );
-  const closeWin = useCallback((key: number) => setWins((ws) => shut(ws, key, layout.current)), []);
+  const closeWin = useCallback((key: number) => {
+    // jendela terakhir ditutup bukan lewat Back: buang entri history penjaganya
+    const remaining = liveKeys.current.filter((k) => k !== key).length;
+    if (remaining === 0 && historyGuard.current && !fromPop.current) {
+      historyGuard.current = false;
+      ignorePop.current = true;
+      window.history.back();
+    }
+    setDesk((d) => normalize({ ...d, ws: shut(d.ws, key, layout.current) }, layout.current.mobile));
+  }, []);
+  const goToZone = useCallback((zone: number) => setDesk((d) => ({ ...normalize(d, layout.current.mobile), cur: zone })), []);
   const toFront = useCallback(
     (key: number) =>
-      setWins((ws) => {
-        const top = Math.max(0, ...ws.map((w) => w.z));
-        const me = ws.find((w) => w.key === key);
-        if (!me || me.z === top) return ws;
+      setDesk((d0) => {
+        // ketuk jendela di zona lain: pindah ke zonanya (pointerdown cutefish)
+        const d = normalize(d0, layout.current.mobile, key);
+        const top = Math.max(0, ...d.ws.map((w) => w.z));
+        const me = d.ws.find((w) => w.key === key);
+        if (!me) return d0;
+        if (me.z === top) return d.cur === d0.cur ? d0 : d;
         const z = ++zSeq.current;
-        return ws.map((w) => (w.key === key ? { ...w, z } : w));
+        return { ...d, ws: d.ws.map((w) => (w.key === key ? { ...w, z } : w)) };
       }),
     [],
   );
-  const setBounds = useCallback((key: number, r: Rect) => setWins((ws) => ws.map((w) => (w.key === key ? { ...w, custom: r } : w))), []);
-  const winExited = useCallback((key: number) => setWins((ws) => ws.filter((w) => w.key !== key)), []);
+
+  useEffect(() => {
+    const onPop = () => {
+      if (ignorePop.current) {
+        ignorePop.current = false;
+        return;
+      }
+      const keys = liveKeys.current;
+      if (!keys.length) return;
+      historyGuard.current = false;
+      fromPop.current = true;
+      closeWin(keys[keys.length - 1]); // jendela yang terakhir dibuka
+      fromPop.current = false;
+      if (keys.length > 1) ensureHistoryGuard();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [closeWin, ensureHistoryGuard]);
+  const setBounds = useCallback((key: number, r: Rect) => setWins((ws) => ws.map((w) => (w.key === key ? { ...w, custom: r } : w))), [setWins]);
+  const winExited = useCallback((key: number) => setWins((ws) => ws.filter((w) => w.key !== key)), [setWins]);
   const closeFolder = useCallback(
     (mode: 'card' | 'fade' = 'card') => setFolder((f) => (f && !f.closing ? { ...f, closing: mode } : f)),
     [],
@@ -215,7 +291,10 @@ export function ToolsDesktop() {
     wasFolder.current = !!folder;
   }, [folder, winId]);
 
-  const rects = placeWins(wins, { vp, mobile });
+  const { rects, shift } = placeWins(wins, { vp, mobile });
+  // zona yang dilihat dihitung ulang setiap render: kapasitas berubah saat layar diputar/diubah ukurannya
+  const zoneView = compactZones(live.map((w) => w.zone), desk.cur, mobile);
+  const stageX = zoneView.current * shift;
 
   // jam turun ke tengah ruang di atas dock selama ada jendela (setClockCentered cutefish)
   const desktopRef = useRef<HTMLElement>(null);
@@ -269,13 +348,17 @@ export function ToolsDesktop() {
       </main>
 
       {/* lapisan jendela z 30: urutan tumpuk antarjendela tinggal di dalamnya, di atas folder yang turun (z 25) */}
-      <div className="tools-stage">
+      <div
+        className="tools-stage"
+        style={{ transform: `translateX(${-stageX}px)`, transition: reduced ? 'none' : 'transform 420ms cubic-bezier(0.16, 1, 0.3, 1)' }}
+      >
       {wins.map((w) => (
         <ToolWindowFor
           key={w.key}
           win={w.win}
           rect={rects.get(w.key)!}
           origin={w.origin}
+          stageX={stageX}
           reduced={reduced}
           inert={folderBlocking}
           closing={w.closing}
@@ -290,6 +373,26 @@ export function ToolsDesktop() {
         />
       ))}
       </div>
+
+      {/* tombol panah ponsel untuk berpindah zona (stage-nav-btn cutefish), di atas jendela, di bawah dock */}
+      {mobile && zoneView.max > 0 && (
+        <div className="tools-zone-nav" inert={folderBlocking}>
+          {zoneView.current > 0 && (
+            <button type="button" className="tools-zone-btn is-left" onClick={() => goToZone(zoneView.current - 1)} aria-label="Geser ke kiri" title="Geser ke kiri">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+                <path d="m15 6-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          )}
+          {zoneView.current < zoneView.max && (
+            <button type="button" className="tools-zone-btn is-right" onClick={() => goToZone(zoneView.current + 1)} aria-label="Geser ke kanan" title="Geser ke kanan">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+                <path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          )}
+        </div>
+      )}
 
       <AnimatePresence>
         {win && (
@@ -330,6 +433,7 @@ function ToolWindowFor({
   win,
   rect,
   origin,
+  stageX,
   reduced,
   inert,
   closing,
@@ -350,6 +454,7 @@ function ToolWindowFor({
   win: Win;
   rect: Rect;
   origin: Rect | null;
+  stageX: number;
   reduced: boolean;
   inert: boolean;
   closing: boolean;
@@ -357,7 +462,7 @@ function ToolWindowFor({
   onExited: () => void;
   onRun: (id: Runnable['id'], from: Rect) => void;
 }) {
-  const common = { rect, origin, reduced, inert, closing, z, vp, movable, onFront, onBounds, onClose, onExited };
+  const common = { rect, origin, stageX, reduced, inert, closing, z, vp, movable, onFront, onBounds, onClose, onExited };
   if (win.kind === 'projects') {
     return (
       <ToolWindow id="projects" title="Projects" {...common} focusClose={false}>

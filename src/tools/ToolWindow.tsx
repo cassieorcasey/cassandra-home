@@ -21,8 +21,10 @@ interface Props {
   title: string;
   /** kotak akhir jendela (windowRect) */
   rect: Rect;
-  /** kotak ikon asal; jendela tumbuh dari sini */
+  /** kotak ikon asal (koordinat layar); jendela tumbuh dari sini */
   origin: Rect | null;
+  /** pergeseran lapisan zona saat jendela dipasang: `rect` berada di koordinat lapisan, `origin` di layar */
+  stageX: number;
   reduced: boolean;
   inert: boolean;
   /** induk sudah menutup jendela ini: jalankan animasi tutup lalu `onExited` */
@@ -43,7 +45,7 @@ interface Props {
   children: React.ReactNode;
 }
 
-export function ToolWindow({ id, title, rect, origin, reduced, inert, closing, onClose, onExited, focusClose = true, z, vp, movable, onFront, onBounds, children }: Props) {
+export function ToolWindow({ id, title, rect, origin, stageX, reduced, inert, closing, onClose, onExited, focusClose = true, z, vp, movable, onFront, onBounds, children }: Props) {
   const elRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const exitedRef = useRef(onExited);
@@ -64,7 +66,7 @@ export function ToolWindow({ id, title, rect, origin, reduced, inert, closing, o
     el.style.transformOrigin = '0 0';
     const a = el.animate(
       [
-        { opacity: 0.2, transform: `translate(${origin.x - rect.x}px, ${origin.y - rect.y}px) scale(${sx}, ${sy})` },
+        { opacity: 0.2, transform: `translate(${origin.x + stageX - rect.x}px, ${origin.y - rect.y}px) scale(${sx}, ${sy})` },
         { opacity: 1, transform: 'translate(0px, 0px) scale(1, 1)' },
       ],
       { duration: WIN_OPEN_MS, easing: WIN_EASE },

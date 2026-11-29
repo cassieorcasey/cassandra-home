@@ -78,3 +78,23 @@ meminta **ubah ukuran** (tepi/sudut).
 Vitest untuk geometri; tes browser: dua jendela berdampingan, geser bertahan setelah jendela
 lain dibuka/ditutup, ubah ukuran minimum, jam di tengah, Esc menutup yang paling depan,
 reduced motion, ponsel 2 jendela atas–bawah.
+
+## Revisi 1: zona seperti cutefish, termasuk ponsel (29 Nov 2026)
+
+Pengguna meminta multitask dibawa ke ponsel, sama persis dengan cutefish (`core/window-manager.js` dan `styles/window-manager.css` di cutefish.my.id).
+
+Penyebab sebelumnya: dengan tiga tool, ponsel (kapasitas 2) menutup jendela terlama saat jendela ketiga dibuka. Bagian "Bukan tujuan" tentang zona di atas kini sudah dikerjakan.
+
+Perilaku baru (angka dari kode cutefish):
+
+- **Zona:** jendela yang melebihi kapasitas (2 ponsel, 4 desktop) masuk ke zona di kanan; tidak ada yang ditutup. Tampilan tetap di zona sekarang, sehingga jendela baru mengintip di tepi (`openApp`).
+- **Rantai zona:** intip 24 px (ponsel) / 54 px (desktop), `shift = lebar − 2·intip − celah`. Zona 0 selebar `lebar − intip − celah − tepi`, zona berikutnya `lebar − 2·intip − 2·celah`. Pergeseran 420 ms `cubic-bezier(0.16, 1, 0.3, 1)`.
+- **Ponsel:** tepi 10, celah 10, sisa 8 di atas dock (sebelumnya 8/8); dua jendela per zona atas–bawah dengan dua separuh sama tinggi.
+- **Tombol panah ponsel** (`stage-nav-btn`): pil 34×52, `top: calc(50% − 46px)`, 6 px dari tepi, hanya bila ada zona di sisinya.
+- **Ketuk jendela di zona lain** = pindah ke zonanya. **Buka tool yang sudah terbuka** = maju ke depan dan pindah ke zonanya.
+- **Menutup jendela merapatkan zona** (`compactZones`): zona kosong hilang, tampilan pindah ke zona terdekat di kirinya.
+- **Ponsel: tombol Back menutup jendela yang terakhir dibuka** (`ensureHistoryGuard` + `popstate`).
+- **Ponsel: tetap tanpa seret atau ubah ukuran**, sama dengan cutefish.
+
+Bukan tujuan: perpindahan zona khusus desktop (sensor tepi saat kursor mendekat, geser dua jari, seret ke tepi). Kapasitas desktop 4 dan Tools baru punya 3 jendela, jadi zona kedua belum pernah muncul di desktop; perhitungan zonanya sudah memakai angka desktop cutefish.
+
