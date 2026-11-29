@@ -1,5 +1,5 @@
 /* ============ Desktop Tools (/tools/) ============
-   z-index: wallpaper 0 · desktop 10 · tombol Home 20 · panel Projects 50 */
+   z-index: wallpaper 0 · desktop 10 · tombol Home 20 · jendela 30 · dock 40 · modal folder 50 */
 
 /* warna wallpaper diturunkan dari palet Nebula Ore (globals.css), tanpa warna baru */
 :root {
@@ -9,6 +9,16 @@
   --tw-hill-3: var(--rose);
   --tw-hill-2: var(--lilac);
   --tw-hill-1: color-mix(in srgb, var(--quartz) 55%, var(--lilac));
+}
+
+/* probe safe area: dibaca ToolsDesktop untuk windowRect */
+#tools-safe {
+  position: fixed;
+  width: 0;
+  height: 0;
+  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+  pointer-events: none;
+  visibility: hidden;
 }
 
 .tools-wallpaper {
@@ -58,7 +68,7 @@
 .tools-home:focus-visible,
 .tools-folder:focus-visible .tools-folder-card,
 .tools-clock-date:focus-visible,
-.pp :focus-visible {
+.tool-window :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
@@ -72,6 +82,46 @@
   align-items: center;
   gap: clamp(28px, 6vh, 56px);
   padding: calc(clamp(40px, 10vh, 96px) + env(safe-area-inset-top, 0px)) 20px 48px;
+}
+
+/* ---- masuk pertama kali: jam lalu folder, bertahap ---- */
+@keyframes tools-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+}
+.tools-clock {
+  animation: tools-in 520ms cubic-bezier(0.22, 1, 0.36, 1) 60ms backwards;
+}
+.tools-folder {
+  animation: tools-in 520ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.tools-folder:nth-child(1) {
+  animation-delay: 180ms;
+}
+.tools-folder:nth-child(2) {
+  animation-delay: 240ms;
+}
+
+/* ---- ada jendela: jam turun ke belakang jendela, folder pindah ke dock (seperti cutefish) ---- */
+.tools-clock {
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tools-folders {
+  transition:
+    opacity 220ms ease,
+    visibility 0s linear 0s;
+}
+.tools-desktop.has-window .tools-clock {
+  transform: translateY(min(28vh, 240px));
+}
+.tools-desktop.has-window .tools-folders {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 180ms ease,
+    visibility 0s linear 180ms;
 }
 
 /* ---- jam ---- */
@@ -114,6 +164,21 @@
 }
 
 /* ---- folder ---- */
+.tools-folder-card > svg {
+  width: 56px;
+  height: 56px;
+}
+.folder-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 44px);
+  gap: 10px;
+}
+.folder-slot {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px dashed var(--card-border);
+}
 .tools-folders {
   display: flex;
   flex-wrap: wrap;
@@ -152,61 +217,11 @@
   font: 700 14px/1.2 var(--font-body);
 }
 
-/* ---- panel Projects ---- */
-.pp-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: rgba(43, 37, 44, 0.18);
-}
-.pp {
-  width: min(620px, 100%);
-  height: min(760px, calc(100dvh - 48px));
-  display: flex;
-  flex-direction: column;
-  border-radius: 28px;
-  background: var(--surface);
-  border: 1px solid var(--card-border);
-  box-shadow: var(--shadow-lg);
-  overflow: hidden;
-  color: var(--ink);
-  font-family: var(--font-body);
-}
-.pp-head {
-  flex: none;
-  display: grid;
-  grid-template-columns: 44px 1fr 44px;
-  align-items: center;
-  padding: 10px 12px;
-}
-.pp-title {
-  grid-column: 2;
-  justify-self: center;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: var(--surface-card);
-  border: 1px solid var(--card-border);
-  font-weight: 700;
-  font-size: 14px;
-}
-.pp-close {
-  grid-column: 3;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: 0;
-  background: var(--surface-card);
-  color: var(--ink);
-  font-size: 22px;
-  line-height: 1;
-  cursor: pointer;
-}
+/* ---- isi jendela Projects ---- */
 .pp-body {
-  flex: 1;
+  height: 100%;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 4px 20px 24px;
   overscroll-behavior: contain;
 }
@@ -295,6 +310,239 @@
   color: var(--ink);
   font: 700 14px var(--font-body);
   cursor: pointer;
+}
+
+
+/* ---- jendela (tumbuh dari ikon) ---- */
+.tool-window {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+  background: var(--surface);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-body);
+  will-change: transform, opacity;
+}
+.tw-head {
+  flex: none;
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  padding: 10px 12px;
+}
+.tw-title {
+  grid-column: 2;
+  justify-self: center;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--surface-card);
+  border: 1px solid var(--card-border);
+  font-weight: 700;
+  font-size: 14px;
+}
+.tw-close,
+.fm-close {
+  grid-column: 3;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--surface-card);
+  color: var(--ink);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.tw-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ---- tool yang berjalan (iframe) ---- */
+.app-frame,
+.app-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.app-frame iframe.is-loading {
+  opacity: 0;
+}
+.frame-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  color: var(--ink-2);
+  font-weight: 600;
+  text-align: center;
+}
+.frame-wait p {
+  margin: 0;
+}
+.frame-wait .app-tile {
+  animation: frame-breathe 1.4s ease-in-out infinite;
+}
+@keyframes frame-breathe {
+  50% {
+    transform: scale(0.94);
+    opacity: 0.7;
+  }
+}
+
+/* ---- modal folder Tools ---- */
+.fm-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(43, 37, 44, 0.18);
+}
+.folder-modal {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  border-radius: 28px;
+  background: var(--surface);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  overflow: hidden;
+}
+.fm-head {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  padding: 14px 12px 8px;
+}
+.fm-title {
+  grid-column: 2;
+  justify-self: center;
+  margin: 0;
+  font: 700 18px var(--font-display);
+}
+.fm-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 14px 14px;
+  display: grid;
+  gap: 8px;
+}
+.fm-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  border: 1px solid var(--card-border);
+  background: var(--surface-card);
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+.fm-item:hover {
+  transform: scale(1.015);
+}
+.fm-item:active {
+  transform: scale(0.98);
+}
+.fm-item-text {
+  flex: 1;
+  min-width: 0;
+}
+.fm-item-name {
+  display: block;
+  font-weight: 700;
+  font-size: 16px;
+}
+.fm-item-tagline {
+  display: block;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.fm-chev {
+  font-size: 22px;
+  color: var(--ink-3);
+}
+
+/* ---- dock (saat ada jendela) ---- */
+.tools-dock {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  translate: -50% 0;
+  display: flex;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 24px;
+  background: var(--surface-card);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--shadow-mauve);
+}
+.dock-item {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.dock-item .tools-folder-card {
+  width: 48px;
+  border-radius: 14px;
+  box-shadow: none;
+}
+.dock-item .tools-folder-card > svg {
+  width: 26px;
+  height: 26px;
+}
+.dock-item .folder-grid {
+  grid-template-columns: repeat(2, 16px);
+  gap: 4px;
+}
+.dock-item .folder-grid .app-tile,
+.dock-item .folder-slot {
+  --tile: 16px !important;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+}
+.dock-item .tools-folder-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.dock-item:focus-visible .tools-folder-card,
+.fm-item:focus-visible,
+.tw-close:focus-visible,
+.fm-close:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.pd-run-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.pd-newtab {
+  color: var(--ink-2);
+  font-weight: 700;
+  font-size: 14px;
 }
 
 /* ---- detail ---- */
@@ -511,12 +759,8 @@
 
 /* ---- ponsel ---- */
 @media (max-width: 767px) {
-  .pp-backdrop {
-    padding: calc(8px + env(safe-area-inset-top, 0px)) 8px calc(8px + env(safe-area-inset-bottom, 0px));
-  }
-  .pp {
-    height: 100%;
-    border-radius: 24px;
+  .tool-window {
+    border-radius: 20px;
   }
   .pd-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -533,8 +777,26 @@
 /* ---- mode gerak, kontras, warna paksa ---- */
 @media (prefers-reduced-motion: reduce) {
   .tools-home,
-  .tools-folder-card {
+  .tools-folder-card,
+  .fm-item,
+  .tools-clock {
     transition: none;
+  }
+  .tools-clock,
+  .tools-folder,
+  .frame-wait .app-tile {
+    animation: none;
+  }
+  .tools-folders,
+  .tools-desktop.has-window .tools-folders {
+    transition: none;
+  }
+  .tools-desktop.has-window .tools-clock {
+    transform: none;
+  }
+  .fm-item:hover,
+  .fm-item:active {
+    transform: none;
   }
   .tools-home:hover,
   .tools-folder:hover .tools-folder-card,
@@ -550,8 +812,11 @@
   .pd-facts div,
   .pd-btn,
   .pd-tabs,
-  .pp-title,
-  .pp-close {
+  .tw-title,
+  .tw-close,
+  .fm-close,
+  .fm-item,
+  .tools-dock {
     background: var(--surface);
   }
   .pd-btn.is-primary {
@@ -560,7 +825,10 @@
 }
 @media (prefers-contrast: more) {
   .tools-folder-card,
-  .pp,
+  .tool-window,
+  .folder-modal,
+  .tools-dock,
+  .fm-item,
   .pp-item,
   .pd-facts div,
   .pd-btn {
@@ -570,7 +838,10 @@
 @media (forced-colors: active) {
   .tools-folder-card,
   .tools-home,
-  .pp,
+  .tool-window,
+  .folder-modal,
+  .tools-dock,
+  .fm-item,
   .pp-item,
   .pp-search,
   .pd-tabs,

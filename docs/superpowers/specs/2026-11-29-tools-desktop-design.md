@@ -132,3 +132,38 @@ Saya memilih A karena alamatnya asli, bundelnya ringan, dan komponennya tetap be
 
 - Ukuran persis wallpaper SVG, jarak dan tipografi di dalam panel, selama mengikuti token yang ada.
 - Bentuk ikon folder `</>` dan ikon kunci (garis, bukan salinan ikon cutefish).
+
+## Revisi 1 (2026-11-29, disetujui; nama folder "Tools" dipilih pengguna): animasi seperti cutefish + LocalKey berjalan di halaman
+
+Permintaan pengguna: UX dianimasikan seperti cutefish, dan LocalKey **langsung bisa dicoba** di
+halaman Tools. Panel Projects boleh tetap sebagai perkenalan.
+
+Diamati dari `cutefish.my.id/home` (`core/window-manager.js`, `core/folder-modal.js`):
+- Jendela app tumbuh dari ikonnya: mulai di kotak ikon (translate + scale, opacity 0.2) ke ukuran
+  akhir, ±300 ms `cubic-bezier(0.16, 1, 0.3, 1)`. Tutup: `scale(0.85)` + pudar, 220 ms.
+- Saat ada jendela terbuka, ikon desktop pindah ke **dock** kecil di bawah layar dan jam turun ke
+  belakang jendela (`translateY`, 420 ms `cubic-bezier(0.22, 1, 0.36, 1)`). Tutup jendela = kembali.
+- Folder dibuka dengan morph dari kartu folder (360 ms, `cubic-bezier(0.22, 1, 0.36, 1)`), tutup 270 ms.
+- App berjalan di dalam jendela sebagai iframe (`.app-window-body iframe`).
+- Folder **Alight Motion Tools**: kartu folder berisi grid 2×2 ikon mini. Dipencet, modal folder
+  tumbuh dari kartunya dan berisi daftar tool (ikon, nama, deskripsi, ›). Memilih satu tool
+  menutup modal, lalu jendela tool tumbuh dari ikon kecilnya (50 px → ±420×360, ukuran per app)
+  dan tool-nya **langsung berjalan** (mis. `apps/ae-to-am-beatmark/index.html`).
+
+Perubahan:
+1. Desktop mendapat folder kedua, **Tools**, di samping Projects, meniru Alight Motion Tools.
+   Kartunya menampilkan ikon mini isinya, dan modalnya berisi daftar tool yang bisa langsung
+   dijalankan. Saat ini isinya LocalKey. Memilih LocalKey membuka jendela **LocalKey** berisi web
+   demo yang benar-benar berjalan (`cassieorcasey.github.io/localkey/`, iframe satu origin), tumbuh
+   dari ikonnya, dengan placeholder selama Pyodide memuat.
+2. Di detail Projects, tab Web berisi tombol **Run it here**, yang membuka jendela LocalKey yang sama
+   (panel Projects ditutup dulu). "Open in new tab" tetap ada sebagai tautan kecil.
+3. Panel Projects juga menjadi jendela dengan animasi yang sama: tumbuh dari kartu folder.
+4. Animasi:
+   - jendela buka/tutup seperti di atas;
+   - dock muncul dan jam turun saat ada jendela;
+   - pergantian katalog ↔ detail di panel bergeser;
+   - masuk pertama kali, jam dan ikon muncul bertahap.
+5. Satu jendela sekaligus. Membuka jendela lain menutup yang sedang terbuka.
+6. Ponsel: jendela penuh layar (tepi 8 px) dan dock tetap di bawah.
+7. Reduced motion: semua animasi diganti fade 120 ms. Lite: tanpa blur.

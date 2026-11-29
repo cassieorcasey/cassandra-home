@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ProjectTile } from './ProjectTile';
 import { Readme } from './Readme';
 import { repoUrl, zipUrl, type Project } from './projects';
+import type { Rect } from './windows';
 
 type Platform = 'web' | 'windows' | 'unix';
 const PLATFORMS: { id: Platform; label: string }[] = [
@@ -35,7 +36,16 @@ function CopyBlock({ text }: { text: string }) {
 }
 
 /** Halaman detail project di panel Projects. */
-export function ProjectDetail({ project, onBack }: { project: Project; onBack: () => void }) {
+export function ProjectDetail({
+  project,
+  onBack,
+  onRun,
+}: {
+  project: Project;
+  onBack: () => void;
+  /** jalankan tool di jendela desktop; `from` = kotak tombol (asal animasi tumbuh) */
+  onRun: (id: Project['id'], from: Rect) => void;
+}) {
   const [platform, setPlatform] = useState<Platform>(project.demoUrl ? 'web' : 'unix');
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const backRef = useRef<HTMLButtonElement>(null);
@@ -106,9 +116,21 @@ export function ProjectDetail({ project, onBack }: { project: Project; onBack: (
       <div className="pd-panel" id="pd-panel" role="tabpanel" aria-labelledby={`pd-tab-${platform}`}>
         {platform === 'web' ? (
           project.demoUrl ? (
-            <a className="pd-btn is-primary" href={project.demoUrl} target="_blank" rel="noopener">
-              Try the demo ↗
-            </a>
+            <div className="pd-run-row">
+              <button
+                type="button"
+                className="pd-btn is-primary pd-run"
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  onRun(project.id, { x: r.left, y: r.top, w: r.width, h: r.height });
+                }}
+              >
+                Run it here
+              </button>
+              <a className="pd-newtab" href={project.demoUrl} target="_blank" rel="noopener">
+                Open in a new tab ↗
+              </a>
+            </div>
           ) : (
             <p className="pd-note">No web demo yet.</p>
           )

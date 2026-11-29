@@ -32,7 +32,7 @@ Peluncur bergaya OS untuk lima web app (Lemma, Synthesis, Conway, Subset, Wishy)
   - `stage/IconFlight.tsx`: ikon terbang dari kartu ke tab.
 
   Lapisan ini tidak menyimpan aturan geometri sendiri; semuanya memanggil fungsi murni di atas.
-- **Desktop Tools** adalah halaman Vite kedua (`tools/index.html` → `src/tools/main.tsx`, `build.rolldownOptions.input` di `vite.config.ts`). Halaman ini tidak memuat App, window manager, atau iframe. Logika murninya ada di `src/tools/clock.ts`, `projects.ts` dan `readme.ts` (diuji Vitest). UI-nya: `ToolsDesktop`, `Clock`, `ProjectsPanel`, `ProjectDetail`, `Readme`. Pintunya `os/ToolsGate.tsx`, dipasang di Launchpad.
+- **Desktop Tools** adalah halaman Vite kedua (`tools/index.html` → `src/tools/main.tsx`, `build.rolldownOptions.input` di `vite.config.ts`). Halaman ini tidak memuat App, window manager, maupun iframe kelima app; satu-satunya iframe adalah tool di folder Tools (`AppFrame`). Logika murninya ada di `src/tools/clock.ts`, `projects.ts`, `readme.ts` dan `windows.ts` (`windowRect`, `growFrom`; diuji Vitest). UI-nya: `ToolsDesktop` (state jendela/folder, Esc berlapis, dock), `ToolWindow` (tumbuh dari ikon), `FolderModal`, `AppFrame` (tool berjalan di iframe), `ProjectsContent`, `ProjectDetail`, `Readme`. Kurva animasinya ada di `src/tools/motion.ts`, diambil dari cutefish. Pintunya `os/ToolsGate.tsx`, dipasang di Launchpad.
 - Garis pembatas split (`.split-line` di App, `splitLines` + `clampRatio`, `MIN_SPLIT` 320×200) dan resize tepi/sudut jendela tunggal (`resizeRect`, `.rz-e/w/s/se/sw`, `MIN_WIN` 360×260, `setCustomSize`) adalah perilaku yang berlaku sekarang, walaupun spec lama menyebutnya "bukan tujuan".
 
 ## 1. Geometri JS ↔ CSS (ubah kedua sisi bersamaan)
@@ -78,7 +78,7 @@ Tepi `.taskbar` dibuat dengan `box-shadow: 0 0 0 1px`, **bukan** `border`. Borde
 | 90 | `.gate-backdrop` (dialog Tools, portal ke body) |
 | 100 | `.spotlight-backdrop` |
 
-Halaman Tools punya tumpukan sendiri: `.tools-wallpaper` 0 · `.tools-desktop` 10 · `.tools-home` 20 · `.pp-backdrop` 50.
+Halaman Tools punya tumpukan sendiri: `.tools-wallpaper` 0 · `.tools-desktop` 10 · `.tools-home` 20 · `.tool-window` 30 · `.tools-dock` 40 · `.fm-scrim`/`.folder-modal` 50.
 
 Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang menutupi bar, dan jangan di 25–35 bila bisa menghalangi proxy morph atau sensor.
 
@@ -109,6 +109,8 @@ Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang men
 6. Perbarui daftar app di README, cek Home di tiga lebar, lalu jalankan ketiga perintah verifikasi.
 
 ## Menambah project di Tools
+
+- Folder **Projects** berisi perkenalan (detail + README). Folder **Tools** berisi tool yang langsung berjalan di jendela; daftarnya ada di `runnables` (`src/tools/tools.ts`: `url` satu origin dan `size` jendela). Tool yang juga punya demo ditautkan dari detail lewat "Run it here".
 
 1. `src/tools/projects.ts`: tambahkan id ke union `Project['id']` dan entrinya (`repo`, `branch`, `version`, `language`, `format`, `demoUrl` atau `null`, `install.windows` / `install.unix` yang disalin dari README project). Perbarui tes di `projects.test.ts`.
 2. `src/styles/globals.css`: blok `.app-tile[data-app='<id>']` (warna ditanyakan ke pengguna). Ikonnya SVG garis di `ProjectTile`.
