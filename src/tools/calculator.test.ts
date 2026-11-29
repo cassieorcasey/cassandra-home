@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CORE_FILES, CORE_URL, KEYS, MAX_INPUT, MESSAGES, deleteBack, insertKey, insertText, parseAngle, toInput } from './calculator';
+import { CORE_FILES, CORE_URL, KEYS, MAX_INPUT, MESSAGES, deleteBack, insertKey, insertText, parseAngle, toInput, fullInput } from './calculator';
 
 describe('calculator keypad', () => {
   it('wraps functions and puts the caret inside', () => {
@@ -33,7 +33,10 @@ describe('calculator keypad', () => {
     expect(deleteBack('root(,)', 5, 5)).toEqual({ text: '', caret: 0 });
     expect(deleteBack('2+sin()', 6, 6)).toEqual({ text: '2+', caret: 2 });
     expect(deleteBack('(', 1, 1)).toEqual({ text: '', caret: 0 });
-    expect(deleteBack('()/()', 1, 1)).toEqual({ text: '/()', caret: 0 });
+    expect(deleteBack('()/()', 1, 1)).toEqual({ text: '', caret: 0 });
+    expect(deleteBack('2+()/()', 3, 3)).toEqual({ text: '2+', caret: 2 });
+    // pecahan yang sudah berisi: hanya kurung bukanya yang terhapus
+    expect(deleteBack('(1)/(2)', 1, 1)).toEqual({ text: '1)/(2)', caret: 0 });
     // fungsi yang sudah berisi: kurung tutupnya tetap
     expect(deleteBack('sin(30)', 4, 4)).toEqual({ text: '30)', caret: 0 });
   });
@@ -52,6 +55,13 @@ describe('calculator keypad', () => {
     expect(toInput('1e-07')).toBe('(1×10^-7)');
     expect(toInput('1e-7')).toBe('(1×10^-7)');
     expect(toInput('-2.5e-12')).toBe('(-2.5×10^-12)');
+  });
+  it('turns a full-precision answer into input the parser reads back exactly', () => {
+    expect(fullInput(1 / 3)).toBe('0.3333333333333333');
+    expect(fullInput(42)).toBe('42');
+    expect(fullInput(-0.5)).toBe('(-0.5)');
+    expect(fullInput(1e21)).toBe('(1×10^21)');
+    expect(fullInput(1e-7)).toBe('(1×10^-7)');
   });
   it('labels every key in Indonesian for screen readers', () => {
     for (const k of Object.values(KEYS)) expect(k.aria.length).toBeGreaterThan(0);

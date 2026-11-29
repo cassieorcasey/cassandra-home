@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ANGLE_KEY, KEYS, MAX_INPUT, MESSAGES, deleteBack, insertKey, insertText, parseAngle, toInput, type Angle, type CalcErrorCode, type Edit, type KeyId } from './calculator';
+import { ANGLE_KEY, KEYS, MAX_INPUT, MESSAGES, deleteBack, fullInput, insertKey, insertText, parseAngle, type Angle, type CalcErrorCode, type Edit, type KeyId } from './calculator';
 import { calcEngineStatus, ensureCalcEngine, evaluateExpr, retryCalcEngine, subscribeCalcEngine } from './calculatorEngine';
 
 type Action = KeyId | 'left' | 'right' | 'back' | 'enter';
@@ -8,6 +8,8 @@ interface Entry {
   key: number;
   expr: string;
   display: string;
+  /** nilai penuh; yang disisipkan saat hasil diklik */
+  value: number;
 }
 
 const HISTORY_MAX = 50;
@@ -108,7 +110,7 @@ export function CalculatorTool() {
     evaluateExpr(submitted, angle === 'deg', ans).then((r) => {
       if (id !== latest.current) return;
       if (r.ok) {
-        setHistory((h) => [...h, { key: ++entrySeq.current, expr: submitted, display: r.display }].slice(-HISTORY_MAX));
+        setHistory((h) => [...h, { key: ++entrySeq.current, expr: submitted, display: r.display, value: r.value }].slice(-HISTORY_MAX));
         setAns(r.value);
         setError(null);
         // yang diketik selagi menunggu jawaban tidak dihapus
@@ -144,9 +146,9 @@ export function CalculatorTool() {
     inputRef.current?.focus();
   };
 
-  const insertResult = (display: string) => {
+  const insertResult = (value: number) => {
     const [s, e] = selection();
-    apply(insertText(text, s, e, toInput(display)));
+    apply(insertText(text, s, e, fullInput(value)));
     inputRef.current?.focus();
   };
 
@@ -202,7 +204,7 @@ export function CalculatorTool() {
             history.map((h) => (
               <li key={h.key} className="calc-entry">
                 <span className="calc-expr">{h.expr}</span>
-                <button type="button" className="calc-result" onClick={() => insertResult(h.display)} aria-label={`Sisipkan ${h.display}`} title="Sisipkan ke masukan">
+                <button type="button" className="calc-result" onClick={() => insertResult(h.value)} aria-label={`Sisipkan ${h.display}`} title="Sisipkan ke masukan">
                   = {h.display}
                 </button>
               </li>

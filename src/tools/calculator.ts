@@ -111,6 +111,9 @@ export function toInput(display: string): string {
   return display.startsWith('-') ? `(${display})` : display;
 }
 
+/** Nilai penuh sebuah jawaban (bukan 12 digit tampilan) sebagai masukan, mis. untuk riwayat. */
+export const fullInput = (value: number): string => toInput(String(value));
+
 function insertPair(text: string, caret: number, selEnd: number, before: string, after: string): Edit {
   const a = Math.min(caret, selEnd);
   const b = Math.max(caret, selEnd);
@@ -130,9 +133,9 @@ export function deleteBack(text: string, caret: number, selEnd: number): Edit {
   if (a === 0) return { text, caret: 0 };
   const m = FN_OPEN.exec(text.slice(0, a));
   const from = m ? m.index : a - 1;
-  // fungsi/kurung yang masih kosong hilang seluruhnya, termasuk `)` atau `,)` sisa tombolnya
+  // fungsi/kurung yang masih kosong hilang seluruhnya, termasuk `)`, `,)` atau `)/()` sisa tombolnya
   const opens = !!m || text[a - 1] === '(';
-  const rest = opens ? /^,?\)/.exec(text.slice(a)) : null;
+  const rest = opens ? /^(?:\)\/\(\)|,?\))/.exec(text.slice(a)) : null;
   const to = a + (rest ? rest[0].length : 0);
   return { text: text.slice(0, from) + text.slice(to), caret: from };
 }
