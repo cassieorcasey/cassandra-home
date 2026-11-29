@@ -16,6 +16,8 @@ const CLOSE_MS = 270;
 const SPRING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const CLOSE_EASE = 'cubic-bezier(0.32, 0.08, 0.24, 1)';
 const FADE_MS = 120;
+/** tool dipilih: modal memudar di tempat sementara jendela tool tumbuh */
+const FADE_OUT_MS = 200;
 /** Sedikit lebih lama dari animasi buka; reduced motion: sesudah fade 120 ms. */
 const OPEN_GUARD_MS = 400;
 const OPEN_GUARD_REDUCED_MS = 150;
@@ -46,8 +48,12 @@ interface Props {
   originEl: HTMLElement | null;
   rect: Rect;
   reduced: boolean;
-  /** induk minta tutup: jalankan animasi tutup lalu `onExited` */
-  closing: boolean;
+  /**
+   * induk minta tutup, lalu `onExited` setelah animasi:
+   * - 'card': mengalir balik ke kartu folder (tutup biasa);
+   * - 'fade': memudar di tempat (tool dipilih: kartu folder sedang tersembunyi karena ada jendela).
+   */
+  closing: false | 'card' | 'fade';
   onPick: (id: Runnable['id'], from: Rect) => void;
   onRequestClose: () => void;
   onExited: () => void;
@@ -181,14 +187,25 @@ export function FolderModal({ title, items, originEl, rect, reduced, closing, on
     if (!closing) return;
     cancelAll();
     const p = parts();
+    let done = false;
     const finish = () => {
+      if (done) return;
+      done = true;
       showOrigin(true);
       exitedRef.current();
     };
+    // cadangan: bila thread utama sibuk (mis. Python tool sedang memuat), onfinish bisa telat; modal
+    // tetap dilepas, dan keadaan akhir animasinya sudah tak terlihat / menyatu dengan kartu
+    const fallback = window.setTimeout(finish, (closing === 'fade' ? FADE_OUT_MS : CLOSE_MS) + 250);
+    if (closing === 'fade' && !reduced) {
+      run(p.box, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.96)' }], { duration: FADE_OUT_MS, easing: CLOSE_EASE, fill: 'forwards' }).onfinish = finish;
+      run(scrimRef.current!, [{ opacity: 1 }, { opacity: 0 }], { duration: FADE_OUT_MS, easing: 'ease-out', fill: 'forwards' });
+      return () => window.clearTimeout(fallback);
+    }
     if (reduced || !p.card) {
       run(p.box, [{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, fill: 'forwards' });
       run(scrimRef.current!, [{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, fill: 'forwards' }).onfinish = finish;
-      return;
+      return () => window.clearTimeout(fallback);
     }
     const cardBox = p.card.getBoundingClientRect();
     animateRows(p, false, CLOSE_MS, CLOSE_EASE);
@@ -207,6 +224,7 @@ export function FolderModal({ title, items, originEl, rect, reduced, closing, on
       easing: CLOSE_EASE,
       fill: 'forwards',
     }).onfinish = finish;
+    return () => window.clearTimeout(fallback);
     // dijalankan sekali saat induk meminta tutup
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [closing]);

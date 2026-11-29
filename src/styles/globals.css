@@ -433,7 +433,43 @@ body {
   outline-offset: 3px;
 }
 
-/* ---- dialog pengalihan ke Tools (di atas bar 40, di bawah Spotlight 100) ---- */
+/* ---- dialog pengalihan ke Tools (di atas bar 40, di bawah Spotlight 100) ----
+   fade in & out meniru halaman depan cutefish: latar 200/250 ms, dialog memudar + membesar dari 0.94 */
+@keyframes gate-scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes gate-scrim-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes gate-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+}
+@keyframes gate-out {
+  to {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+}
+.gate-backdrop {
+  animation: gate-scrim-in 200ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+.gate-backdrop.is-closing {
+  animation: gate-scrim-out 250ms cubic-bezier(0.2, 0, 0, 1) both;
+  pointer-events: none;
+}
+.gate {
+  animation: gate-in 300ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+.gate.is-closing {
+  animation: gate-out 250ms cubic-bezier(0.2, 0, 0, 1) both;
+}
 .gate-backdrop {
   position: fixed;
   inset: 0;
@@ -524,6 +560,57 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .home-tab {
     transition: none;
+  }
+  .gate-backdrop,
+  .gate {
+    animation: none;
+  }
+}
+
+/* ---- perpindahan halaman Home ↔ Tools: fade ala cutefish ----
+   halaman lama memudar (body.page-is-exiting, 240 ms), lalu View Transition lintas dokumen:
+   lama 240 ms keluar, baru 280 ms masuk dari skala 1.015 */
+body {
+  transition:
+    opacity 240ms cubic-bezier(0.2, 0, 0, 1),
+    transform 240ms cubic-bezier(0.2, 0, 0, 1);
+}
+body.page-is-exiting {
+  opacity: 0 !important;
+  transform: scale(0.985);
+  pointer-events: none;
+}
+@view-transition {
+  navigation: auto;
+}
+::view-transition-old(root) {
+  animation: page-exit-fade 240ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+::view-transition-new(root) {
+  animation: page-enter-fade 280ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+@keyframes page-exit-fade {
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+@keyframes page-enter-fade {
+  from {
+    opacity: 0;
+    transform: scale(1.015);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+  body,
+  body.page-is-exiting {
+    transition: none;
+    opacity: 1;
+    transform: none;
   }
 }
 @media (prefers-contrast: more) {

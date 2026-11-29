@@ -1,9 +1,10 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { clearExitOnRestore, leaveTo } from '../lib/leave';
 import { AppFrame } from './AppFrame';
 import { Clock } from './Clock';
 import { FolderModal } from './FolderModal';
-import { FADE } from './motion';
+import { FADE, WIN_OPEN } from './motion';
 import { ProjectTile } from './ProjectTile';
 import { ProjectsContent } from './ProjectsContent';
 import { ToolWindow } from './ToolWindow';
@@ -15,6 +16,7 @@ type Folder = 'projects' | 'tools';
 type Win = { kind: 'projects' } | { kind: 'app'; id: Runnable['id'] };
 
 const PROJECTS_SIZE = { w: 620, h: 760 };
+const WIN_GROW_MS = WIN_OPEN.duration * 1000 + 50;
 const MOBILE_MAX = 767;
 
 /** Ukuran layar + safe area iPhone (dibaca dari elemen probe ber-padding env(safe-area-inset-*)). */
@@ -70,7 +72,7 @@ export function ToolsDesktop() {
   const [win, setWin] = useState<Win | null>(null);
   const [winOrigin, setWinOrigin] = useState<Rect | null>(null);
   // modal folder tetap terpasang selama animasi tutupnya (closing) lalu dilepas lewat onExited
-  const [folder, setFolder] = useState<{ originEl: HTMLElement; closing: boolean } | null>(null);
+  const [folder, setFolder] = useState<{ originEl: HTMLElement; closing: false | 'card' | 'fade' } | null>(null);
   // folder/ikon dock yang membuka lapisan: fokus kembali ke sini saat semua ditutup
   const returnTo = useRef<Folder | null>(null);
   // tool yang dipilih dari modal (null = modal ditutup tanpa memilih)
@@ -81,7 +83,10 @@ export function ToolsDesktop() {
     setWin(next);
   }, []);
   const closeWin = useCallback(() => setWin(null), []);
-  const closeFolder = useCallback(() => setFolder((f) => (f && !f.closing ? { ...f, closing: true } : f)), []);
+  const closeFolder = useCallback(
+    (mode: 'card' | 'fade' = 'card') => setFolder((f) => (f && !f.closing ? { ...f, closing: mode } : f)),
+    [],
+  );
   const folderExited = useCallback(() => setFolder(null), []);
 
   const openFolder = (kind: Folder, el: HTMLElement) => {
@@ -92,9 +97,11 @@ export function ToolsDesktop() {
 
   const pick = (id: Runnable['id'], from: Rect) => {
     picked.current = id;
-    closeFolder();
+    closeFolder('fade');
     openWin({ kind: 'app', id }, from);
   };
+
+  useEffect(() => clearExitOnRestore(), []);
 
   // Esc menutup lapisan teratas: modal folder dulu, baru jendela
   useEffect(() => {
@@ -151,7 +158,15 @@ export function ToolsDesktop() {
       <Wallpaper />
       <div id="tools-safe" aria-hidden />
       {/* di ponsel jendela menutupi tombol Home: jangan biarkan fokus mendarat di tombol yang tak terlihat */}
-      <a className="tools-home" href={import.meta.env.BASE_URL} inert={!!folder || (!!win && mobile)} aria-label="Kembali ke Home" title="Kembali ke Home">
+      <a
+        className="tools-home"
+        href={import.meta.env.BASE_URL}
+        onClick={(e) => {
+          // klik biasa: Tools memudar dulu seperti saat masuk; ctrl/cmd/tengah tetap buka tab baru
+          if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          leaveTo(import.meta.env.BASE_URL, reduced);
+        }} inert={!!folder || (!!win && mobile)} aria-label="Kembali ke Home" title="Kembali ke Home">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
           <path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
         </svg>
@@ -206,7 +221,7 @@ export function ToolsDesktop() {
           reduced={reduced}
           closing={folder.closing}
           onPick={pick}
-          onRequestClose={closeFolder}
+          onRequestClose={() => closeFolder('card')}
           onExited={folderExited}
         />
       )}
@@ -241,7 +256,8 @@ function ToolWindowFor({
   const tool = runnableById(win.id);
   return (
     <ToolWindow id={tool.id} title={tool.name} rect={rect} origin={origin} reduced={reduced} inert={inert} onClose={onClose}>
-      <AppFrame tool={tool} onEscape={onClose} />
+      {/* iframe dipasang setelah jendela selesai tumbuh: tool berat (Python) tidak merebut thread di tengah animasi */}
+      <AppFrame tool={tool} onEscape={onClose} mountAfterMs={reduced ? 0 : WIN_GROW_MS} />
     </ToolWindow>
   );
 }

@@ -1,11 +1,15 @@
 import { motion } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { leaveTo } from '../../lib/leave';
 import { WAVE_D } from '../../lib/wave';
 
 /** Lama hitung mundur sebelum pindah ke desktop Tools (cutefish memakai 5 dtk; kita 3). */
 export const GATE_SECONDS = 3;
 const TOOLS_URL = `${import.meta.env.BASE_URL}tools/`;
+/** Animasi keluar dialog (gate-out 250 ms) + sedikit cadangan bila animationend tak datang. */
+const CLOSE_FALLBACK_MS = 320;
+
 
 /**
  * Dialog pengalihan ke desktop Tools (meniru tab "cutefishaep" di cutefish.my.id): garis
@@ -14,9 +18,32 @@ const TOOLS_URL = `${import.meta.env.BASE_URL}tools/`;
  */
 export function ToolsGate({ reduced, onClose }: { reduced: boolean; onClose: () => void }) {
   const [left, setLeft] = useState(GATE_SECONDS);
+  // ditutup: dialog dan latar memudar keluar dulu (gate-out), baru induk melepasnya
+  const [closing, setClosing] = useState(false);
   const goRef = useRef<HTMLButtonElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
-  const go = () => window.location.assign(TOOLS_URL);
+  const leaving = useRef(false);
+  const go = useCallback(() => {
+    if (leaving.current) return;
+    leaving.current = true;
+    leaveTo(TOOLS_URL, reduced);
+  }, [reduced]);
+  const requestClose = () => {
+    if (leaving.current) return;
+    if (reduced) return onClose();
+    setClosing(true);
+  };
+  // handler keydown dipasang sekali; selalu memanggil versi terbaru requestClose
+  const requestCloseRef = useRef(requestClose);
+  useEffect(() => {
+    requestCloseRef.current = requestClose;
+  });
+
+  useEffect(() => {
+    if (!closing) return;
+    const t = window.setTimeout(onClose, CLOSE_FALLBACK_MS);
+    return () => window.clearTimeout(t);
+  }, [closing, onClose]);
 
   useEffect(() => {
     goRef.current?.focus();
@@ -29,7 +56,7 @@ export function ToolsGate({ reduced, onClose }: { reduced: boolean; onClose: () 
       if (e.key === 'Escape') {
         // Esc milik dialog ini: jangan sampai ikut memperkecil jendela (handler Esc di App)
         e.stopImmediatePropagation();
-        onClose();
+        requestCloseRef.current();
       } else if (e.key === 'Tab') {
         // modal: fokus berputar di dalam dialog (keluar = bisa membuka app lalu terbawa redirect)
         const f = [...(boxRef.current?.querySelectorAll<HTMLElement>('button') ?? [])];
@@ -40,7 +67,7 @@ export function ToolsGate({ reduced, onClose }: { reduced: boolean; onClose: () 
         f[n].focus();
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         // Spotlight dibuka di atas dialog: batalkan pengalihan supaya tidak pindah halaman diam-diam
-        onClose();
+        requestCloseRef.current();
       }
     };
     window.addEventListener('keydown', onKey, true);
@@ -51,18 +78,25 @@ export function ToolsGate({ reduced, onClose }: { reduced: boolean; onClose: () 
   }, [onClose]);
 
   useEffect(() => {
-    if (reduced) return;
+    if (reduced || closing) return;
     const tick = window.setInterval(() => setLeft((n) => Math.max(0, n - 1)), 1000);
     const done = window.setTimeout(go, GATE_SECONDS * 1000);
     return () => {
       window.clearInterval(tick);
       window.clearTimeout(done);
     };
-  }, [reduced]);
+  }, [reduced, closing, go]);
 
   return createPortal(
-    <div className="gate-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={boxRef} className="gate" role="dialog" aria-modal="true" aria-labelledby="gate-title" aria-describedby="gate-text" lang="en">
+    <div
+      className={closing ? 'gate-backdrop is-closing' : 'gate-backdrop'}
+      onPointerDown={(e) => e.target === e.currentTarget && requestClose()}
+    >
+      <div
+        ref={boxRef}
+        className={closing ? 'gate is-closing' : 'gate'}
+        onAnimationEnd={(e) => closing && e.target === e.currentTarget && onClose()}
+        role="dialog" aria-modal="true" aria-labelledby="gate-title" aria-describedby="gate-text" lang="en">
         <h2 id="gate-title" className="gate-title">
           Tools
         </h2>
@@ -93,7 +127,7 @@ export function ToolsGate({ reduced, onClose }: { reduced: boolean; onClose: () 
             </svg>
           </button>
         </div>
-        <button type="button" className="gate-later" onClick={onClose}>
+        <button type="button" className="gate-later" onClick={requestClose}>
           Not now
         </button>
       </div>

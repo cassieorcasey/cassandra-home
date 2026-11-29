@@ -180,3 +180,17 @@ Dari `core/folder-modal.js`:
   bergeser ke tempatnya, teks (skala 0.42) dan panah memudar masuk;
 - tutup 270 ms `cubic-bezier(0.32, 0.08, 0.24, 1)`: semuanya mengalir balik ke kartu, lalu kartu tampil lagi.
 Reduced motion: fade 120 ms.
+
+## Revisi 3 (2026-11-29): bug modal tertinggal + fade ala halaman depan cutefish
+
+- Bug (foto pengguna): setelah memilih LocalKey, modal folder tertinggal berbentuk kartu di tengah
+  layar. Penyebab: modal mengecil ke kartu folder yang sedang tersembunyi (ada jendela), dan
+  pelepasannya bergantung pada `onfinish`, yang tertunda saat Python tool memuat di thread yang sama.
+  Perbaikan: memilih tool memudarkan modal di tempat (200 ms, berakhir tak terlihat); batas waktu
+  cadangan melepas modal; iframe tool baru dipasang setelah jendela selesai tumbuh.
+- Fade in & out ala `cutefish.my.id` (landing.js + CSS):
+  - dialog: latar 200/250 ms; dialog memudar dan membesar dari 0.94 (keluar ke 0.96), 300/250 ms
+    `cubic-bezier(0.2, 0, 0, 1)`;
+  - pindah halaman: `body.page-is-exiting` (opacity 0, skala 0.985, 240 ms) lalu navigasi setelah
+    220 ms; View Transition lintas dokumen (lama 240 ms keluar, baru 280 ms masuk dari 1.015).
+    Berlaku Home → Tools dan Tools → Home.

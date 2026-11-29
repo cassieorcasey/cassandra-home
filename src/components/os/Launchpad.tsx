@@ -103,7 +103,11 @@ function LaunchpadView({ dim, barShown, running, reduced, onLaunch, registerTile
   }, []);
   // kembali dari Tools lewat tombol Back: halaman dipulihkan dari bfcache lengkap dengan dialognya
   useEffect(() => {
-    const onShow = (e: PageTransitionEvent) => e.persisted && setGate(false);
+    const onShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      setGate(false);
+      document.body.classList.remove('page-is-exiting'); // fade-out sebelum pindah tertinggal di bfcache
+    };
     window.addEventListener('pageshow', onShow);
     return () => window.removeEventListener('pageshow', onShow);
   }, []);

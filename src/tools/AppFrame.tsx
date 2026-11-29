@@ -6,8 +6,14 @@ import type { Runnable } from './tools';
 const SLOW_MS = 20000;
 
 /** Tool yang berjalan di dalam jendela (iframe satu origin), dengan placeholder selama memuat. */
-export function AppFrame({ tool, onEscape }: { tool: Runnable; onEscape: () => void }) {
+export function AppFrame({ tool, onEscape, mountAfterMs = 0 }: { tool: Runnable; onEscape: () => void; mountAfterMs?: number }) {
   const [loaded, setLoaded] = useState(false);
+  const [armed, setArmed] = useState(mountAfterMs === 0);
+  useEffect(() => {
+    if (armed) return;
+    const t = window.setTimeout(() => setArmed(true), mountAfterMs);
+    return () => window.clearTimeout(t);
+  }, [armed, mountAfterMs]);
   const onEscapeRef = useRef(onEscape);
   useEffect(() => {
     onEscapeRef.current = onEscape;
@@ -21,6 +27,7 @@ export function AppFrame({ tool, onEscape }: { tool: Runnable; onEscape: () => v
 
   return (
     <div className="app-frame" aria-busy={!loaded}>
+      {armed && (
       <iframe
         src={tool.url}
         title={tool.name}
@@ -38,6 +45,7 @@ export function AppFrame({ tool, onEscape }: { tool: Runnable; onEscape: () => v
         }}
         className={loaded ? undefined : 'is-loading'}
       />
+      )}
       {!loaded && (
         <div className="frame-wait" lang="en">
           <ProjectTile id={tool.id} size={72} />

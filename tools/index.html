@@ -15,6 +15,14 @@
       href="https://fonts.googleapis.com/css2?family=Syne:wght@400..700&display=swap"
     />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@300..800&display=swap" />
+    <!-- View Transition lintas halaman bisa dibatalkan browser; tangani promise-nya sebelum modul dimuat (pagereveal datang lebih dulu) -->
+    <script>
+      for (const t of ['pageswap', 'pagereveal'])
+        addEventListener(t, (e) => {
+          const v = e.viewTransition;
+          if (v) for (const p of [v.ready, v.finished, v.updateCallbackDone]) p && p.catch(() => {});
+        });
+    </script>
   </head>
   <body>
     <div id="root"></div>
