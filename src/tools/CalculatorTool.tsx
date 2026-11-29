@@ -1,17 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ANGLE_KEY, KEYS, MAX_INPUT, MESSAGES, deleteBack, fullInput, insertKey, insertText, parseAngle, type Angle, type CalcErrorCode, type Edit, type KeyId } from './calculator';
+import { ANGLE_KEY, KEYS, MAX_INPUT, MESSAGES, deleteBack, fullInput, insertKey, insertText, parseAngle, smartParen, type Angle, type CalcErrorCode, type Edit, type KeyId } from './calculator';
 import { calcEngineStatus, ensureCalcEngine, evaluateExpr, retryCalcEngine, subscribeCalcEngine } from './calculatorEngine';
 
-type Action = KeyId | 'back' | 'enter';
-type Tab = 'main' | 'functions';
-/** baris terakhir yang di-Enter; satu-satunya "riwayat" di tampilan minimal */
+type Action = KeyId | 'back' | 'enter' | 'clear' | 'paren';
+/** baris terakhir yang di-Enter; satu-satunya "riwayat" di tampilan ini */
 interface Last {
   expr: string;
   display: string;
   /** nilai penuh; yang disisipkan saat hasil diklik */
   value: number;
 }
-/** hasil langsung untuk teks dan satuan sudut tertentu (dipakai hanya bila keduanya masih sama) */
+/** hasil langsung untuk teks, sudut dan ans tertentu (dipakai hanya bila ketiganya masih sama) */
 interface Live {
   text: string;
   angle: Angle;
@@ -19,20 +18,19 @@ interface Live {
   display: string;
 }
 
-// susunan keypad seperti kalkulator ilmiah Desmos: kelompok kiri, angka, kanan
-const MAIN: Action[][] = [
-  ['square', 'power', 'abs', 'sqrt', 'root', 'pi', 'sin', 'cos', 'tan', 'lparen', 'rparen', 'comma'],
-  ['d7', 'd8', 'd9', 'divide', 'd4', 'd5', 'd6', 'times', 'd1', 'd2', 'd3', 'minus', 'd0', 'dot', 'ans', 'plus'],
-  ['percent', 'back', 'frac', 'enter'],
-];
-const FUNCTIONS: Action[][] = [
-  ['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'mean', 'stdev', 'stdevp', 'nPr', 'nCr', 'fact'],
-  ['power', 'sqrt', 'root', 'expE', 'abs', 'round', 'ln', 'log', 'back', 'e', 'pi', 'enter'],
-];
-const ACTIONS: Record<'back' | 'enter', { label: string; aria: string }> = {
+// keypad utama 4 kolom seperti kalkulator Pixel
+const MAIN: Action[] = ['clear', 'paren', 'percent', 'divide', 'd7', 'd8', 'd9', 'times', 'd4', 'd5', 'd6', 'minus', 'd1', 'd2', 'd3', 'plus', 'd0', 'dot', 'back', 'enter'];
+// baris ilmiah yang selalu tampil, lalu panel yang dibuka dengan ⌄ (semua fungsi lainnya)
+const SCI_ROW: Action[] = ['sqrt', 'pi', 'power', 'fact'];
+const SCI_PANEL: Action[] = ['sin', 'cos', 'tan', 'ln', 'log', 'asin', 'acos', 'atan', 'expE', 'e', 'abs', 'root', 'round', 'ans', 'comma', 'mean', 'stdev', 'stdevp', 'nPr', 'nCr'];
+const ACTIONS: Record<'back' | 'enter' | 'clear' | 'paren', { label: string; aria: string }> = {
   back: { label: '⌫', aria: 'Hapus' },
-  enter: { label: '↵', aria: 'Hitung' },
+  enter: { label: '=', aria: 'Hitung' },
+  clear: { label: 'AC', aria: 'Hapus semua' },
+  paren: { label: '()', aria: 'Kurung buka atau tutup' },
 };
+// label gaya Pixel untuk tombol yang di keypad Desmos berlabel lain
+const LABELS: Partial<Record<KeyId, string>> = { power: '^' };
 
 function savedAngle(): Angle {
   try {
@@ -42,12 +40,27 @@ function savedAngle(): Angle {
   }
 }
 
-const kindOf = (a: Action) => (a === 'enter' ? 'enter' : a === 'back' ? 'action' : /^d\d$|^dot$/.test(a) ? 'num' : 'fn');
+/** peran tonal Material: angka, operator, tombol bantu, AC, =, dan fungsi ilmiah */
+const kindOf = (a: Action) =>
+  a === 'enter'
+    ? 'enter'
+    : a === 'clear'
+      ? 'clear'
+      : a === 'back'
+        ? 'action'
+        : /^d\d$|^dot$/.test(a)
+          ? 'num'
+          : /^(plus|minus|times|divide)$/.test(a)
+            ? 'op'
+            : a === 'paren' || a === 'percent'
+              ? 'aux'
+              : 'fn';
 
 /**
- * Calculator sebagai tool native di jendela Tools, tampilan minimal seperti kalkulator ponsel:
- * hasil langsung tampil selagi mengetik, Enter memindahkannya ke baris terakhir di atas.
- * Ekspresi dihitung inti Python cassieorcasey/calculator di worker.
+ * Calculator sebagai tool native di jendela Tools, bergaya kalkulator Pixel (Material You):
+ * keypad pil 4 kolom, baris ilmiah yang bisa dibuka, hasil langsung tampil selagi mengetik,
+ * `=` memindahkannya ke baris terakhir di atas. Ekspresi dihitung inti Python
+ * cassieorcasey/calculator di worker.
  */
 export function CalculatorTool() {
   const status = useSyncExternalStore(subscribeCalcEngine, calcEngineStatus);
@@ -56,10 +69,9 @@ export function CalculatorTool() {
   const [live, setLive] = useState<Live | null>(null);
   const [ans, setAns] = useState<number | null>(null);
   const [error, setError] = useState<CalcErrorCode | null>(null);
-  const [tab, setTab] = useState<Tab>('main');
+  const [sciOpen, setSciOpen] = useState(false);
   const [angle, setAngleState] = useState(savedAngle);
   const inputRef = useRef<HTMLInputElement>(null);
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   // kursor yang dipasang setelah teks baru di-commit
   const caretNext = useRef<number | null>(null);
   const latest = useRef(0);
@@ -134,13 +146,6 @@ export function CalculatorTool() {
     });
   };
 
-  const press = (a: Action) => {
-    const [s, e] = selection();
-    if (a === 'enter') submit();
-    else if (a === 'back') apply(deleteBack(text, s, e));
-    else apply(insertKey(text, s, e, a));
-  };
-
   const clearAll = () => {
     latest.current++; // jawaban yang masih di jalan diabaikan
     setText('');
@@ -150,6 +155,15 @@ export function CalculatorTool() {
     inputRef.current?.focus();
   };
 
+  const press = (a: Action) => {
+    const [s, e] = selection();
+    if (a === 'enter') submit();
+    else if (a === 'clear') clearAll();
+    else if (a === 'back') apply(deleteBack(text, s, e));
+    else if (a === 'paren') apply(insertKey(text, s, e, smartParen(text, Math.min(s, e))));
+    else apply(insertKey(text, s, e, a));
+  };
+
   const insertLast = () => {
     if (!last) return;
     const [s, e] = selection();
@@ -157,11 +171,11 @@ export function CalculatorTool() {
     inputRef.current?.focus();
   };
 
-  const key = (a: Action, i: number) => {
-    const meta = a in ACTIONS ? ACTIONS[a as keyof typeof ACTIONS] : KEYS[a as KeyId];
+  const key = (a: Action) => {
+    const meta = a in ACTIONS ? ACTIONS[a as keyof typeof ACTIONS] : { aria: KEYS[a as KeyId].aria, label: LABELS[a as KeyId] ?? KEYS[a as KeyId].label };
     return (
       <button
-        key={`${a}-${i}`}
+        key={a}
         type="button"
         className="calc-key"
         data-kind={kindOf(a)}
@@ -182,24 +196,9 @@ export function CalculatorTool() {
     );
   };
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: 'main', label: 'Main' },
-    { id: 'functions', label: 'Functions' },
-  ];
-  const onTabKey = (e: React.KeyboardEvent, i: number) => {
-    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-    if (!d) return;
-    e.preventDefault();
-    const n = (i + d + tabs.length) % tabs.length;
-    setTab(tabs[n].id);
-    tabRefs.current[n]?.focus();
-  };
-
-  const groups = tab === 'main' ? MAIN : FUNCTIONS;
-
   return (
     <div className="calc-scroll">
-      <div className="calc" lang="en">
+      <div className="calc" lang="en" data-sci={sciOpen || undefined}>
         <div className="calc-screen">
           <p className="calc-last" aria-live="polite">
             {last && (
@@ -249,27 +248,8 @@ export function CalculatorTool() {
           </p>
         </div>
 
-        <div className="calc-bar">
-          <div className="calc-tabs" role="tablist" aria-label="Keypad">
-            {tabs.map((t, i) => (
-              <button
-                key={t.id}
-                ref={(el) => {
-                  tabRefs.current[i] = el;
-                }}
-                type="button"
-                role="tab"
-                id={`calc-tab-${t.id}`}
-                aria-selected={tab === t.id}
-                aria-controls="calc-pad"
-                tabIndex={tab === t.id ? 0 : -1}
-                onClick={() => setTab(t.id)}
-                onKeyDown={(e) => onTabKey(e, i)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+        <div className="calc-sci">
+          <div className="calc-sci-row">{SCI_ROW.map(key)}</div>
           <button
             type="button"
             className="calc-angle"
@@ -279,20 +259,25 @@ export function CalculatorTool() {
           >
             {angle.toUpperCase()}
           </button>
-          <button type="button" className="calc-clear" onClick={clearAll} aria-label="Hapus semua" title="Hapus semua">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
-              <path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <button
+            type="button"
+            className="calc-expand"
+            aria-expanded={sciOpen}
+            aria-controls="calc-sci-panel"
+            aria-label={sciOpen ? 'Tutup fungsi ilmiah' : 'Buka fungsi ilmiah'}
+            title={sciOpen ? 'Tutup fungsi ilmiah' : 'Fungsi ilmiah lainnya'}
+            onClick={() => setSciOpen((o) => !o)}
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
+              <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
         </div>
-
-        <div id="calc-pad" className="calc-pad" data-tab={tab} role="tabpanel" aria-labelledby={`calc-tab-${tab}`}>
-          {groups.map((g, gi) => (
-            <div key={gi} className="calc-group" data-group={gi}>
-              {g.map(key)}
-            </div>
-          ))}
+        <div id="calc-sci-panel" className="calc-sci-panel" hidden={!sciOpen}>
+          {SCI_PANEL.map(key)}
         </div>
+
+        <div className="calc-main">{MAIN.map(key)}</div>
       </div>
     </div>
   );

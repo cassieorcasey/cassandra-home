@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CORE_FILES, CORE_URL, KEYS, MAX_INPUT, MESSAGES, deleteBack, insertKey, insertText, parseAngle, toInput, fullInput } from './calculator';
+import { CORE_FILES, CORE_URL, KEYS, MAX_INPUT, MESSAGES, deleteBack, insertKey, insertText, parseAngle, toInput, fullInput, smartParen } from './calculator';
 
 describe('calculator keypad', () => {
   it('wraps functions and puts the caret inside', () => {
@@ -65,6 +65,30 @@ describe('calculator keypad', () => {
   });
   it('labels every key in Indonesian for screen readers', () => {
     for (const k of Object.values(KEYS)) expect(k.aria.length).toBeGreaterThan(0);
+  });
+});
+
+describe('smart parenthesis key', () => {
+  it('opens a bracket where a value cannot end yet', () => {
+    expect(smartParen('', 0)).toBe('lparen');
+    expect(smartParen('2×(3+', 5)).toBe('lparen');
+    expect(smartParen('sin(', 4)).toBe('lparen');
+  });
+  it('opens a bracket when nothing is left open (implicit multiplication)', () => {
+    expect(smartParen('2', 1)).toBe('lparen');
+    expect(smartParen('(1+2)', 5)).toBe('lparen');
+  });
+  it('closes an open bracket after a value', () => {
+    expect(smartParen('2×(3+4', 6)).toBe('rparen');
+    expect(smartParen('((1', 3)).toBe('rparen');
+    expect(smartParen('sin(30', 6)).toBe('rparen');
+    expect(smartParen('(π', 2)).toBe('rparen');
+    expect(smartParen('(5!', 3)).toBe('rparen');
+    expect(smartParen('(ans', 4)).toBe('rparen');
+    expect(smartParen('(2) ', 4)).toBe('lparen');
+  });
+  it('only counts brackets before the caret', () => {
+    expect(smartParen('(1+2)', 2)).toBe('rparen');
   });
 });
 

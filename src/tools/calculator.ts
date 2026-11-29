@@ -139,3 +139,17 @@ export function deleteBack(text: string, caret: number, selEnd: number): Edit {
   const to = a + (rest ? rest[0].length : 0);
   return { text: text.slice(0, from) + text.slice(to), caret: from };
 }
+
+/**
+ * Tombol `()` pintar seperti kalkulator Pixel: menutup kurung bila ada yang masih terbuka
+ * dan karakter sebelum kursor mengakhiri sebuah nilai (angka, `)`, π, e, `ans`, `!`, `%`);
+ * selain itu membuka kurung.
+ */
+export function smartParen(text: string, caret: number): 'lparen' | 'rparen' {
+  const before = text.slice(0, caret);
+  let open = 0;
+  for (const ch of before) open += ch === '(' ? 1 : ch === ')' ? -1 : 0;
+  const prev = before.trimEnd().slice(-1);
+  const endsValue = /[\d.)π!%]/.test(prev) || /(?:ans|e)$/.test(before.trimEnd());
+  return open > 0 && endsValue ? 'rparen' : 'lparen';
+}

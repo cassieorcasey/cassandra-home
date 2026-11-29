@@ -112,3 +112,13 @@ Atas permintaan pengguna:
 - **Tampilan Minimal** (dipilih pengguna dari tiga sketsa): tanpa kartu dalam dan tanpa daftar riwayat. Yang tersisa hanya baris terakhir (`ekspresi = hasil`, klik untuk menyisipkan nilai penuhnya), masukan rata kanan tanpa kotak, dan hasil besar. RAD/DEG menjadi satu tombol yang berganti, "Clear all" menjadi ikon, tombol tanpa garis tepi.
 - Keputusan saya: kolom kanan keypad Main berisi `%`, `⌫`, `a/b`, `↵`; tombol ← → dihapus (kursor dipindah dengan ketuk atau keyboard).
 
+## Revisi 2: gaya kalkulator Pixel / Material You (29 Nov 2026)
+
+Pengguna meminta tampilan "GoogleUI yang simpel tapi khas" dan memilih gaya kalkulator Pixel, dengan palet cassandra.suite.
+
+- **Keypad pil 4 kolom:** `AC () % ÷`, `7 8 9 ×`, `4 5 6 −`, `1 2 3 +`, `0 . ⌫ =`. Sudut tombol mengecil saat ditekan, seperti tombol Pixel; dimatikan pada reduced motion.
+- **Peran tonal dipetakan ke palet suite:** angka lilac pucat, operator periwinkle, `()` dan `%` periwinkle pucat, AC mint, ⌫ lilac, `=` tinta.
+- **`()` pintar** (`smartParen`): menutup kurung bila ada yang masih terbuka dan sebelum kursor ada sebuah nilai; selain itu membuka kurung.
+- **Baris ilmiah** `√ π ^ !`, DEG/RAD dan `⌄`. Tombol `⌄` membuka panel 5 kolom berisi semua fungsi lain (trigonometri dan kebalikannya, `ln`, `log`, `eˣ`, `e`, `|a|`, `ⁿ√`, `round`, `ans`, `,`, `mean`, `stdev`, `stdevp`, `nPr`, `nCr`). Tab Main/Functions dihapus.
+- Hasil langsung, baris terakhir dan tanpa placeholder tetap seperti Revisi 1.
+
