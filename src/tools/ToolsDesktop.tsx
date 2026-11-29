@@ -312,7 +312,7 @@ export function ToolsDesktop() {
   const folderRect: Rect = { x: Math.round((vp.w - folderW) / 2), y: Math.max(16, Math.round((vp.h - folderH) / 2)), w: folderW, h: folderH };
 
   const folderButton = (kind: Folder, label: string, cls: string) => (
-    <button type="button" className={cls} data-folder={kind} onClick={(e) => openFolder(kind, e.currentTarget)} aria-haspopup="dialog" aria-label={kind === 'tools' ? 'Folder Python Projects' : 'Folder Projects'}>
+    <button type="button" className={cls} data-folder={kind} onClick={(e) => openFolder(kind, e.currentTarget)} aria-haspopup="dialog" aria-label={kind === 'tools' ? 'Folder Python Tools' : 'Folder Projects'}>
       <span className="tools-folder-card" aria-hidden>
         <FolderIcon kind={kind} />
       </span>
@@ -343,7 +343,7 @@ export function ToolsDesktop() {
         <Clock />
         <div className="tools-folders" lang="en">
           {folderButton('projects', 'Projects', 'tools-folder')}
-          {folderButton('tools', 'Python Projects', 'tools-folder')}
+          {folderButton('tools', 'Python Tools', 'tools-folder')}
         </div>
       </main>
 
@@ -406,14 +406,14 @@ export function ToolsDesktop() {
             exit={reduced ? { opacity: 0, transition: FADE } : { opacity: 0, y: 24, transition: { duration: 0.22 } }}
           >
             {folderButton('projects', 'Projects', 'dock-item')}
-            {folderButton('tools', 'Python Projects', 'dock-item')}
+            {folderButton('tools', 'Python Tools', 'dock-item')}
           </motion.nav>
         )}
       </AnimatePresence>
 
       {folder && (
         <FolderModal
-          title="Python Projects"
+          title="Python Tools"
           items={runnables}
           originEl={folder.originEl}
           rect={folderRect}
