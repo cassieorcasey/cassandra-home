@@ -1141,7 +1141,16 @@
   background: linear-gradient(135deg, var(--surface) 0%, var(--mint) 140%);
   overflow: hidden;
 }
+/* jendela sempit: nama panjang (Calculator) tidak muat di samping ikon, teks turun ke bawahnya */
+.pd-hero {
+  flex-wrap: wrap;
+}
+.pd-hero > div {
+  flex: 1 1 180px;
+  min-width: 0;
+}
 .pd-name {
+  overflow-wrap: anywhere;
   margin: 0;
   font: 700 clamp(24px, 5vw, 30px) / 1.05 var(--font-display);
 }
