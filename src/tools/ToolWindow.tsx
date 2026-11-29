@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import type { Rect } from './windows';
+import { clampDrag, resizeBounds, type Rect, type ResizeEdge } from './windows';
+
+const EDGES: ResizeEdge[] = ['e', 'w', 's', 'se', 'sw'];
+type Gesture = { kind: 'move' | ResizeEdge; id: number; x0: number; y0: number; px: number; py: number; start: Rect; last: Rect; raf: number };
 
 /*
  * Buka/tutup jendela meniru window-manager.js di desktop cutefish, dengan Web Animations API
@@ -15,6 +18,8 @@ const FADE_MS = 120;
 
 interface Props {
   id: string;
+  /** kunci jendela di ToolsDesktop (data-key), untuk memajukan jendela yang iframenya difokus */
+  winKey: number;
   title: string;
   /** kotak akhir jendela (windowRect) */
   rect: Rect;
@@ -28,10 +33,19 @@ interface Props {
   onExited: () => void;
   /** fokus awal diurus isi jendela sendiri (mis. kolom cari Projects) */
   focusClose?: boolean;
+  /** urutan tumpuk di dalam lapisan jendela (makin besar makin depan) */
+  z: number;
+  /** ukuran layar, untuk menjepit seretan */
+  vp: { w: number; h: number };
+  /** desktop: bisa diseret dari kepala dan diubah ukurannya dari tepi/sudut */
+  movable: boolean;
+  onFront: () => void;
+  /** seretan/resize selesai: kotak baru disimpan induk (customBounds cutefish) */
+  onBounds: (r: Rect) => void;
   children: React.ReactNode;
 }
 
-export function ToolWindow({ id, title, rect, origin, reduced, inert, closing, onClose, onExited, focusClose = true, children }: Props) {
+export function ToolWindow({ id, winKey, title, rect, origin, reduced, inert, closing, onClose, onExited, focusClose = true, z, vp, movable, onFront, onBounds, children }: Props) {
   const elRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const exitedRef = useRef(onExited);
@@ -90,17 +104,64 @@ export function ToolWindow({ id, title, rect, origin, reduced, inert, closing, o
     return () => window.clearTimeout(t);
   }, [closing, reduced]);
 
+  // seret & resize: langsung ke style (satu rAF per frame), React baru diberi tahu saat dilepas
+  const gesture = useRef<Gesture | null>(null);
+  const place = (r: Rect) => {
+    const st = elRef.current!.style;
+    st.left = `${r.x}px`;
+    st.top = `${r.y}px`;
+    st.width = `${r.w}px`;
+    st.height = `${r.h}px`;
+  };
+  const step = (g: Gesture) => {
+    const dx = g.px - g.x0;
+    const dy = g.py - g.y0;
+    g.last = g.kind === 'move' ? clampDrag({ ...g.start, x: g.start.x + dx, y: g.start.y + dy }, vp) : resizeBounds(g.start, g.kind, dx, dy);
+    place(g.last);
+  };
+  const begin = (kind: Gesture['kind']) => (e: React.PointerEvent<HTMLElement>) => {
+    if (!movable || closing || e.button !== 0) return;
+    if (kind === 'move' && (e.target as Element).closest('button')) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    gesture.current = { kind, id: e.pointerId, x0: e.clientX, y0: e.clientY, px: e.clientX, py: e.clientY, start: rect, last: rect, raf: 0 };
+    elRef.current!.classList.add('is-dragging');
+  };
+  const move = (e: React.PointerEvent) => {
+    const g = gesture.current;
+    if (!g || g.id !== e.pointerId) return;
+    g.px = e.clientX;
+    g.py = e.clientY;
+    if (!g.raf)
+      g.raf = requestAnimationFrame(() => {
+        g.raf = 0;
+        step(g);
+      });
+  };
+  const end = (e: React.PointerEvent) => {
+    const g = gesture.current;
+    if (!g || g.id !== e.pointerId) return;
+    gesture.current = null;
+    cancelAnimationFrame(g.raf);
+    step(g);
+    elRef.current!.classList.remove('is-dragging');
+    if (g.last.x !== g.start.x || g.last.y !== g.start.y || g.last.w !== g.start.w || g.last.h !== g.start.h) onBounds(g.last);
+  };
+  const track = { onPointerMove: move, onPointerUp: end, onPointerCancel: end, onLostPointerCapture: end };
+
   return (
     <section
       ref={elRef}
       className={closing ? 'tool-window is-closing' : 'tool-window'}
       data-win={id}
+      data-key={winKey}
       role="dialog"
       aria-label={title}
       inert={inert || closing}
-      style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
+      style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h, zIndex: z }}
+      onPointerDownCapture={onFront}
     >
-      <header className="tw-head">
+      <header className={movable ? 'tw-head is-movable' : 'tw-head'} onPointerDown={begin('move')} {...track}>
         <span className="tw-title" lang="en">
           {title}
         </span>
@@ -109,6 +170,7 @@ export function ToolWindow({ id, title, rect, origin, reduced, inert, closing, o
         </button>
       </header>
       <div className="tw-body">{children}</div>
+      {movable && EDGES.map((edge) => <span key={edge} className="tw-rz" data-edge={edge} aria-hidden onPointerDown={begin(edge)} {...track} />)}
     </section>
   );
 }
