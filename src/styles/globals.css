@@ -404,29 +404,56 @@ body {
 .home-tabs {
   display: flex;
   justify-content: center;
-  gap: 8px;
+  gap: 12px;
   margin-top: 18px;
 }
+/* catatan tempel: kertas bersudut kecil yang sedikit miring, seperti ditempel tangan */
 .home-tab {
+  --tilt: 1.5deg;
+  position: relative;
   min-height: 40px;
   padding: 0 20px;
-  border-radius: 999px;
+  border-radius: 3px;
   border: 1px solid var(--card-border);
   background: transparent;
   color: var(--ink-2);
   font: 700 14px var(--font-body);
   cursor: pointer;
-  transition: background-color 160ms ease, color 160ms ease;
+  transform: rotate(var(--tilt));
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
 }
 .home-tab:hover {
   color: var(--ink);
   background: var(--surface-card);
 }
+.home-tab:not(.is-active):hover {
+  transform: translateY(-1px);
+}
+.home-tab:not(.is-active):active {
+  transform: translateY(0);
+}
 .home-tab.is-active {
+  --tilt: -2deg;
   background: var(--ink);
   border-color: var(--ink);
   color: var(--surface);
   cursor: default;
+}
+/* selotip di kertas yang aktif; dilawan-putar supaya tidak ikut miring bersama kertas */
+.home-tab.is-active::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 28px;
+  height: 11px;
+  border-radius: 1px;
+  background: var(--card-border);
+  transform: translateX(-50%) rotate(calc(-6deg + 2deg));
+  pointer-events: none;
 }
 .home-tab:focus-visible {
   outline: 2px solid var(--ink);
@@ -561,6 +588,10 @@ body {
   .home-tab {
     transition: none;
   }
+  .home-tab:not(.is-active):hover,
+  .home-tab:not(.is-active):active {
+    transform: rotate(var(--tilt));
+  }
   .gate-backdrop,
   .gate {
     animation: none;
@@ -628,6 +659,10 @@ body.page-is-exiting {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
+  }
+  /* selotip hanya dekorasi */
+  .home-tab.is-active::before {
+    display: none;
   }
 }
 
