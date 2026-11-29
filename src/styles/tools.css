@@ -425,6 +425,12 @@
 .folder-modal.is-closing {
   pointer-events: none;
 }
+/* tool dipilih: folder menutup di bawah jendela yang sedang tumbuh (z 30), di atas desktop */
+.fm-scrim.is-below-windows,
+.folder-modal.is-below-windows {
+  z-index: 25;
+  pointer-events: none;
+}
 /* garis fokus tidak ikut mengalir ke kartu: sembunyikan selama animasi tutup */
 .folder-modal.is-closing :focus-visible {
   outline: none;

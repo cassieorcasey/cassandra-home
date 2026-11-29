@@ -54,12 +54,15 @@ interface Props {
    * - 'fade': memudar di tempat (tool dipilih: kartu folder sedang tersembunyi karena ada jendela).
    */
   closing: false | 'card' | 'fade';
+  /** tool dipilih: folder turun ke bawah lapisan jendela (seperti cutefish melepas is-above-windows),
+   *  jadi jendela yang tumbuh tidak tertutup lapisan folder yang sedang memudar */
+  belowWindows?: boolean;
   onPick: (id: Runnable['id'], from: Rect) => void;
   onRequestClose: () => void;
   onExited: () => void;
 }
 
-export function FolderModal({ title, items, originEl, rect, reduced, closing, onPick, onRequestClose, onExited }: Props) {
+export function FolderModal({ title, items, originEl, rect, reduced, closing, belowWindows = false, onPick, onRequestClose, onExited }: Props) {
   const scrimRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const firstRef = useRef<HTMLButtonElement>(null);
@@ -235,10 +238,10 @@ export function FolderModal({ title, items, originEl, rect, reduced, closing, on
 
   return (
     <>
-      <div ref={scrimRef} className="fm-scrim" onPointerDown={(e) => e.target === e.currentTarget && !settling() && !closing && onRequestClose()} />
+      <div ref={scrimRef} className={belowWindows ? 'fm-scrim is-below-windows' : 'fm-scrim'} onPointerDown={(e) => e.target === e.currentTarget && !settling() && !closing && onRequestClose()} />
       <div
         ref={boxRef}
-        className={closing ? 'folder-modal is-closing' : 'folder-modal'}
+        className={`folder-modal${closing ? ' is-closing' : ''}${belowWindows ? ' is-below-windows' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="fm-title"

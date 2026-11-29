@@ -76,7 +76,7 @@ export function ToolsDesktop() {
   const active = [...wins].reverse().find((w) => !w.closing) ?? null;
   const win = active?.win ?? null;
   // modal folder tetap terpasang selama animasi tutupnya (closing) lalu dilepas lewat onExited
-  const [folder, setFolder] = useState<{ originEl: HTMLElement; closing: false | 'card' | 'fade' } | null>(null);
+  const [folder, setFolder] = useState<{ originEl: HTMLElement; closing: false | 'card' | 'fade'; below?: boolean } | null>(null);
   // folder/ikon dock yang membuka lapisan: fokus kembali ke sini saat semua ditutup
   const returnTo = useRef<Folder | null>(null);
   // tool yang dipilih dari modal (null = modal ditutup tanpa memilih)
@@ -98,6 +98,8 @@ export function ToolsDesktop() {
     [],
   );
   const folderExited = useCallback(() => setFolder(null), []);
+  // folder yang sedang menutup tidak lagi menghalangi jendela dan dock
+  const folderBlocking = !!folder && !folder.closing;
 
   const openFolder = (kind: Folder, el: HTMLElement) => {
     returnTo.current = kind;
@@ -107,7 +109,8 @@ export function ToolsDesktop() {
 
   const pick = (id: Runnable['id'], from: Rect) => {
     picked.current = id;
-    closeFolder('fade');
+    // seperti cutefish: folder turun ke bawah jendela lalu menutup biasa (mengalir ke kartu) di belakangnya
+    setFolder((f) => (f && !f.closing ? { ...f, closing: 'card', below: true } : f));
     openWin({ kind: 'app', id }, from);
   };
 
@@ -175,7 +178,7 @@ export function ToolsDesktop() {
           if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
           e.preventDefault();
           leaveTo(import.meta.env.BASE_URL, reduced);
-        }} inert={!!folder || (!!win && mobile)} aria-label="Kembali ke Home" title="Kembali ke Home">
+        }} inert={folderBlocking || (!!win && mobile)} aria-label="Kembali ke Home" title="Kembali ke Home">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
           <path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
         </svg>
@@ -196,7 +199,7 @@ export function ToolsDesktop() {
           rect={rectFor(w.win)}
           origin={w.origin}
           reduced={reduced}
-          inert={!!folder}
+          inert={folderBlocking}
           closing={w.closing}
           onClose={closeWin}
           onExited={() => winExited(w.key)}
@@ -210,7 +213,7 @@ export function ToolsDesktop() {
             className="tools-dock"
             aria-label="Dok aplikasi"
             lang="en"
-            inert={!!folder}
+            inert={folderBlocking}
             initial={reduced ? { opacity: 0 } : { opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0, transition: reduced ? FADE : { duration: 0.42, ease: [0.22, 1, 0.36, 1] } }}
             exit={reduced ? { opacity: 0, transition: FADE } : { opacity: 0, y: 24, transition: { duration: 0.22 } }}
@@ -229,6 +232,7 @@ export function ToolsDesktop() {
           rect={folderRect}
           reduced={reduced}
           closing={folder.closing}
+          belowWindows={!!folder.below}
           onPick={pick}
           onRequestClose={() => closeFolder('card')}
           onExited={folderExited}

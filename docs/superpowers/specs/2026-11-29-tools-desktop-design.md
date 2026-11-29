@@ -204,3 +204,11 @@ Dari `core/window-manager.js`: jendela dianimasikan dengan Web Animations API (c
   (sebelumnya kurva ease-in yang lambat di awal).
 - Iframe dipasang 110 ms setelah jendela mulai tumbuh, transparan sampai termuat, lalu memudar 220 ms.
 - Jendela lama tetap terpasang selama animasi tutupnya (ganti jendela = yang lama mengecil, yang baru tumbuh).
+
+## Revisi 5 (2026-11-29): tanpa "motion blur" saat tool dibuka
+
+Pengguna: animasinya masih terasa sama dan "seperti motion blur". Di `folder-modal.js` cutefish,
+memilih tool melepas `is-above-windows` dulu (folder turun ke bawah lapisan jendela), baru meluncurkan
+jendela dari ikon dan menutup folder. Versi kita memudarkan folder di atas jendela, sehingga dua lapisan
+transparan bertumpuk ±200 ms. Sekarang: folder dan scrim turun ke z 25 (di bawah jendela z 30) dan
+menutup ke kartunya di belakang jendela. Jendela tidak lagi `inert` selama folder menutup.
