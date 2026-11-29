@@ -1,67 +1,238 @@
-import { motion } from 'motion/react';
-import { useEffect, useRef } from 'react';
-import { FADE, FOLDER_CLOSE, FOLDER_OPEN } from './motion';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { ProjectTile } from './ProjectTile';
 import type { Runnable } from './tools';
-import { growFrom, type Rect } from './windows';
+import type { Rect } from './windows';
 
-/** Sedikit lebih lama dari animasi buka (360 ms; reduced motion: fade 120 ms). */
+/*
+ * Modal folder meniru folder-modal.js di desktop cutefish:
+ * - scrim pucat (warna halaman, 84 %) memudar masuk 240 ms / keluar 270 ms;
+ * - kartu folder disembunyikan dan permukaan modal tumbuh dari kotaknya (termasuk sudutnya);
+ * - judul terbang dari label folder, tombol × muncul belakangan;
+ * - tiap baris tool keluar dari ikon mini di kartu (ikon bergeser, kartu baris membesar, teks memudar);
+ * - tutup: semuanya mengalir balik ke kartu lalu kartu muncul lagi.
+ */
+const OPEN_MS = 360;
+const CLOSE_MS = 270;
+const SPRING = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const CLOSE_EASE = 'cubic-bezier(0.32, 0.08, 0.24, 1)';
+const FADE_MS = 120;
+/** Sedikit lebih lama dari animasi buka; reduced motion: sesudah fade 120 ms. */
 const OPEN_GUARD_MS = 400;
 const OPEN_GUARD_REDUCED_MS = 150;
 
-const rectOf = (el: Element): Rect => {
-  const r = el.getBoundingClientRect();
-  return { x: r.left, y: r.top, w: r.width, h: r.height };
-};
+type Box = { left: number; top: number; width: number; height: number };
+
+/** Transform (origin 0 0) + radius supaya `to` tampak persis di kotak `from`. */
+function surfaceMorph(from: Box, fromRadius: number, to: Box, toRadius: number) {
+  const sx = Math.max(0.01, from.width / to.width);
+  const sy = Math.max(0.01, from.height / to.height);
+  return {
+    start: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${sx}, ${sy})`,
+    startRadius: `${fromRadius / sx}px / ${fromRadius / sy}px`,
+    endRadius: `${toRadius}px`,
+  };
+}
+/** Transform (origin tengah) dari pusat `to` ke pusat `from` (dikali k), dengan skala tertentu. */
+const centerShift = (from: Box, to: Box, sx: number, sy = sx, k = 1) =>
+  `translate(${(from.left + from.width / 2 - (to.left + to.width / 2)) * k}px, ${(from.top + from.height / 2 - (to.top + to.height / 2)) * k}px) scale(${sx}, ${sy})`;
+
+const visible = (el: Element | null) => !!el && el.getBoundingClientRect().width > 2;
+const radiusOf = (el: Element, fallback: number) => parseFloat(getComputedStyle(el).borderTopLeftRadius) || fallback;
 
 interface Props {
   title: string;
   items: readonly Runnable[];
-  origin: Rect | null;
+  /** tombol folder (desktop atau dock) yang membuka modal ini */
+  originEl: HTMLElement | null;
   rect: Rect;
   reduced: boolean;
+  /** induk minta tutup: jalankan animasi tutup lalu `onExited` */
+  closing: boolean;
   onPick: (id: Runnable['id'], from: Rect) => void;
-  onClose: () => void;
+  onRequestClose: () => void;
+  onExited: () => void;
 }
 
-/** Modal folder (seperti "Alight Motion Tools" di cutefish): tumbuh dari kartu folder, berisi daftar tool. */
-export function FolderModal({ title, items, origin, rect, reduced, onPick, onClose }: Props) {
+export function FolderModal({ title, items, originEl, rect, reduced, closing, onPick, onRequestClose, onExited }: Props) {
+  const scrimRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   const firstRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => firstRef.current?.focus({ preventScroll: true }), []);
-  // klik ganda pada folder/dock: klik kedua jatuh ke scrim atau item yang baru muncul.
-  // Abaikan pointer selama animasi buka supaya modal tidak langsung tertutup / tool tidak terbuka sendiri.
+  const anims = useRef<Animation[]>([]);
   const openedAt = useRef(0);
+  const exitedRef = useRef(onExited);
   useEffect(() => {
+    exitedRef.current = onExited;
+  });
+
+  const parts = () => {
+    const box = boxRef.current!;
+    const card = originEl?.querySelector<HTMLElement>('.tools-folder-card') ?? null;
+    const label = originEl?.querySelector<HTMLElement>('.tools-folder-label') ?? null;
+    return {
+      box,
+      card,
+      label: visible(label) ? label : null,
+      minis: card ? [...card.querySelectorAll<HTMLElement>('.folder-grid .app-tile')] : [],
+      bg: box.querySelector<HTMLElement>('.fm-bg')!,
+      titleEl: box.querySelector<HTMLElement>('.fm-title')!,
+      closeBtn: box.querySelector<HTMLElement>('.fm-close')!,
+      rows: [...box.querySelectorAll<HTMLElement>('.fm-item')],
+    };
+  };
+  const run = (el: Element, frames: Keyframe[], opts: KeyframeAnimationOptions) => {
+    const a = el.animate(frames, opts);
+    anims.current.push(a);
+    return a;
+  };
+  const cancelAll = () => {
+    anims.current.forEach((a) => a.cancel());
+    anims.current = [];
+  };
+  const showOrigin = (show: boolean) => {
+    for (const sel of ['.tools-folder-card', '.tools-folder-label']) {
+      const el = originEl?.querySelector<HTMLElement>(sel);
+      if (el) el.style.visibility = show ? '' : 'hidden';
+    }
+  };
+
+  /** Animasi tiap baris: buka atau tutup, dari/ke ikon mininya di kartu folder. */
+  const animateRows = (p: ReturnType<typeof parts>, isOpen: boolean, duration: number, easing: string) => {
+    const cardBox = p.card?.getBoundingClientRect();
+    const fill: FillMode = isOpen ? 'both' : 'forwards';
+    p.rows.forEach((row, i) => {
+      const miniEl = p.minis[i];
+      const dest: Box = miniEl
+        ? miniEl.getBoundingClientRect()
+        : cardBox
+          ? { left: cardBox.left + cardBox.width / 2 - 16, top: cardBox.top + cardBox.height / 2 - 16, width: 32, height: 32 }
+          : row.getBoundingClientRect();
+      const destRadius = miniEl ? radiusOf(miniEl, dest.width * 0.28) : 9;
+      const rowBg = row.querySelector('.fm-item-bg');
+      const tile = row.querySelector('.app-tile');
+      if (rowBg) {
+        const m = surfaceMorph(dest, destRadius, row.getBoundingClientRect(), radiusOf(rowBg, 18));
+        const frames: Keyframe[] = isOpen
+          ? [{ opacity: 0, transform: m.start, borderRadius: m.startRadius }, { opacity: 1, offset: 0.28 }, { opacity: 1, transform: 'none', borderRadius: m.endRadius }]
+          : [{ opacity: 1, transform: 'none', borderRadius: m.endRadius }, { opacity: 1, offset: 0.72 }, { opacity: 0, transform: m.start, borderRadius: m.startRadius }];
+        run(rowBg, frames, { duration, easing, fill });
+      }
+      if (tile) {
+        const t = tile.getBoundingClientRect();
+        const shift = centerShift(dest, t, dest.width / t.width, dest.height / t.height);
+        run(tile, isOpen ? [{ transform: shift }, { transform: 'none' }] : [{ transform: 'none' }, { transform: shift }], { duration, easing, fill });
+      }
+      // teks dan panah keluar dari ikon: mulai mengecil di dekat ikon mini, memudar masuk
+      const extras: [Element | null, number, number, number, number, number, number][] = [
+        [row.querySelector('.fm-item-text'), 0.72, 0.42, 0.38, 1, 0.14, 0.56],
+        [row.querySelector('.fm-chev'), 0.68, 0.45, 0.45, 0.65, 0.25, 0.5],
+      ];
+      for (const [el, k, sOpen, sClose, peak, offOpen, offClose] of extras) {
+        if (!el) continue;
+        const s = isOpen ? sOpen : sClose;
+        const collapsed = centerShift(dest, el.getBoundingClientRect(), s, s, k);
+        const frames: Keyframe[] = isOpen
+          ? [{ opacity: 0, transform: collapsed }, { opacity: 0, offset: offOpen }, { opacity: peak, transform: 'none' }]
+          : [{ opacity: peak, transform: 'none' }, { opacity: 0, offset: offClose, transform: collapsed }, { opacity: 0, transform: collapsed }];
+        run(el, frames, { duration, easing, fill });
+      }
+    });
+  };
+
+  // ---- buka (sebelum paint: frame pertama sudah tepat di kartu folder) ----
+  useLayoutEffect(() => {
     openedAt.current = performance.now();
+    firstRef.current?.focus({ preventScroll: true });
+    const p = parts();
+    if (reduced || !p.card) {
+      run(p.box, [{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS });
+      run(scrimRef.current!, [{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS });
+      return () => cancelAll();
+    }
+    const cardBox = p.card.getBoundingClientRect();
+    const labelBox = p.label?.getBoundingClientRect();
+    showOrigin(false);
+    run(scrimRef.current!, [{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out', fill: 'both' });
+    const m = surfaceMorph(cardBox, radiusOf(p.card, 28), p.bg.getBoundingClientRect(), radiusOf(p.bg, 28));
+    const bgAnim = run(p.bg, [{ transform: m.start, borderRadius: m.startRadius }, { transform: 'none', borderRadius: m.endRadius }], {
+      duration: OPEN_MS,
+      easing: SPRING,
+      fill: 'both',
+    });
+    if (labelBox) {
+      const t = p.titleEl.getBoundingClientRect();
+      run(p.titleEl, [{ transform: centerShift(labelBox, t, labelBox.height / t.height) }, { transform: 'none' }], { duration: OPEN_MS, easing: SPRING, fill: 'both' });
+    } else {
+      run(p.titleEl, [{ opacity: 0, transform: 'translateY(14px) scale(0.94)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 40, easing: SPRING, fill: 'both' });
+    }
+    run(p.closeBtn, [{ opacity: 0, transform: 'scale(0.65)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: 80, easing: SPRING, fill: 'both' });
+    animateRows(p, true, OPEN_MS, SPRING);
+    // selesai: lepas semua animasi supaya hover/fokus kembali normal
+    bgAnim.onfinish = () => cancelAll();
+    return () => {
+      cancelAll();
+      showOrigin(true);
+    };
+    // dijalankan sekali saat modal dipasang
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // ---- tutup: mengalir balik ke kartu, lalu induk melepas modal ----
+  useEffect(() => {
+    if (!closing) return;
+    cancelAll();
+    const p = parts();
+    const finish = () => {
+      showOrigin(true);
+      exitedRef.current();
+    };
+    if (reduced || !p.card) {
+      run(p.box, [{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, fill: 'forwards' });
+      run(scrimRef.current!, [{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, fill: 'forwards' }).onfinish = finish;
+      return;
+    }
+    const cardBox = p.card.getBoundingClientRect();
+    animateRows(p, false, CLOSE_MS, CLOSE_EASE);
+    if (p.label) {
+      const lb = p.label.getBoundingClientRect();
+      const t = p.titleEl.getBoundingClientRect();
+      run(p.titleEl, [{ transform: 'none' }, { transform: centerShift(lb, t, lb.height / t.height) }], { duration: CLOSE_MS, easing: CLOSE_EASE, fill: 'forwards' });
+    } else {
+      run(p.titleEl, [{ opacity: 1 }, { opacity: 0, transform: 'translateY(10px) scale(0.95)' }], { duration: 150, easing: 'ease-out', fill: 'forwards' });
+    }
+    run(p.closeBtn, [{ opacity: 1 }, { opacity: 0, transform: 'scale(0.65)' }], { duration: 130, easing: 'ease-out', fill: 'forwards' });
+    run(scrimRef.current!, [{ opacity: 1 }, { opacity: 0 }], { duration: CLOSE_MS, easing: 'ease-out', fill: 'forwards' });
+    const m = surfaceMorph(cardBox, radiusOf(p.card, 28), p.bg.getBoundingClientRect(), radiusOf(p.bg, 28));
+    run(p.bg, [{ transform: 'none', borderRadius: m.endRadius }, { transform: m.start, borderRadius: m.startRadius }], {
+      duration: CLOSE_MS,
+      easing: CLOSE_EASE,
+      fill: 'forwards',
+    }).onfinish = finish;
+    // dijalankan sekali saat induk meminta tutup
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [closing]);
+
+  // klik ganda pada folder/dock: klik kedua jatuh ke scrim atau item yang baru muncul. Abaikan pointer
+  // selama animasi buka supaya modal tidak langsung tertutup / tool tidak terbuka sendiri.
   const settling = () => performance.now() - openedAt.current < (reduced ? OPEN_GUARD_REDUCED_MS : OPEN_GUARD_MS);
-  const g = origin && !reduced ? growFrom(origin, rect) : null;
 
   return (
-    <motion.div
-      className="fm-scrim"
-      onPointerDown={(e) => e.target === e.currentTarget && !settling() && onClose()}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1, transition: reduced ? FADE : { duration: 0.24 } }}
-      exit={{ opacity: 0, transition: reduced ? FADE : FOLDER_CLOSE }}
-    >
-      <motion.div
-        className="folder-modal"
+    <>
+      <div ref={scrimRef} className="fm-scrim" onPointerDown={(e) => e.target === e.currentTarget && !settling() && !closing && onRequestClose()} />
+      <div
+        ref={boxRef}
+        className={closing ? 'folder-modal is-closing' : 'folder-modal'}
         role="dialog"
         aria-modal="true"
         aria-labelledby="fm-title"
         lang="en"
-        style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h, transformOrigin: '50% 50%' }}
-        // skala seragam (scaleX untuk kedua sumbu) seperti morph folder cutefish: teks tidak gepeng
-        initial={g ? { x: g.x, y: g.y, scaleX: g.scaleX, scaleY: g.scaleX, opacity: 0 } : { opacity: 0 }}
-        animate={{ x: 0, y: 0, scaleX: 1, scaleY: 1, opacity: 1, transition: reduced ? FADE : FOLDER_OPEN }}
-        exit={g ? { x: g.x, y: g.y, scaleX: g.scaleX, scaleY: g.scaleX, opacity: 0, transition: FOLDER_CLOSE } : { opacity: 0, transition: FADE }}
+        style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
       >
+        <div className="fm-bg" aria-hidden />
         <header className="fm-head">
           <h2 id="fm-title" className="fm-title">
             {title}
           </h2>
-          <button type="button" className="fm-close" onClick={onClose} aria-label={`Tutup folder ${title}`} title="Tutup">
+          <button type="button" className="fm-close" onClick={onRequestClose} aria-label={`Tutup folder ${title}`} title="Tutup">
             ×
           </button>
         </header>
@@ -75,10 +246,12 @@ export function FolderModal({ title, items, origin, rect, reduced, onPick, onClo
                 data-tool={t.id}
                 onClick={(e) => {
                   // klik dari pointer saat modal masih tumbuh = sisa klik ganda; Enter/Spasi (detail 0) selalu lolos
-                  if (e.detail > 0 && settling()) return;
-                  onPick(t.id, rectOf(e.currentTarget.querySelector('.app-tile') ?? e.currentTarget));
+                  if (closing || (e.detail > 0 && settling())) return;
+                  const r = (e.currentTarget.querySelector('.app-tile') ?? e.currentTarget).getBoundingClientRect();
+                  onPick(t.id, { x: r.left, y: r.top, w: r.width, h: r.height });
                 }}
               >
+                <span className="fm-item-bg" aria-hidden />
                 <ProjectTile id={t.id} size={48} />
                 <span className="fm-item-text">
                   <span className="fm-item-name">{t.name}</span>
@@ -91,7 +264,7 @@ export function FolderModal({ title, items, origin, rect, reduced, onPick, onClo
             </li>
           ))}
         </ul>
-      </motion.div>
-    </motion.div>
+      </div>
+    </>
   );
 }

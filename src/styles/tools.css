@@ -400,24 +400,42 @@
   }
 }
 
-/* ---- modal folder Tools ---- */
+/* ---- modal folder Tools (animasi di FolderModal.tsx, meniru folder-modal.js cutefish) ---- */
+/* scrim pucat sewarna halaman: desktop "memudar", bukan digelapkan */
 .fm-scrim {
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgba(43, 37, 44, 0.18);
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
 }
 .folder-modal {
   position: fixed;
+  z-index: 50;
   display: flex;
   flex-direction: column;
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+.folder-modal.is-closing {
+  pointer-events: none;
+}
+/* garis fokus tidak ikut mengalir ke kartu: sembunyikan selama animasi tutup */
+.folder-modal.is-closing :focus-visible {
+  outline: none;
+}
+/* permukaan modal dipisah dari isinya: hanya permukaan yang tumbuh dari kartu folder */
+.fm-bg {
+  position: absolute;
+  inset: 0;
   border-radius: 28px;
   background: var(--surface);
   border: 1px solid var(--card-border);
   box-shadow: var(--shadow-lg);
-  color: var(--ink);
-  font-family: var(--font-body);
-  overflow: hidden;
+  transform-origin: 0 0;
+}
+.fm-head,
+.fm-list {
+  position: relative;
 }
 .fm-head {
   display: grid;
@@ -439,24 +457,34 @@
   gap: 8px;
 }
 .fm-item {
+  position: relative;
   width: 100%;
   display: flex;
   align-items: center;
   gap: 14px;
   padding: 12px 14px;
+  border: 0;
   border-radius: 18px;
-  border: 1px solid var(--card-border);
-  background: var(--surface-card);
+  background: none;
   text-align: left;
   color: var(--ink);
   cursor: pointer;
-  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
 }
-.fm-item:hover {
-  transform: scale(1.015);
+/* latar baris terpisah: tumbuh dari ikon mini di kartu folder */
+.fm-item-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  border: 1px solid var(--card-border);
+  background: var(--surface-card);
+  transform-origin: 0 0;
+  transition: background-color 160ms ease;
 }
-.fm-item:active {
-  transform: scale(0.98);
+.fm-item:hover .fm-item-bg {
+  background: var(--surface);
+}
+.fm-item > :not(.fm-item-bg) {
+  position: relative;
 }
 .fm-item-text {
   flex: 1;
@@ -475,6 +503,7 @@
 .fm-chev {
   font-size: 22px;
   color: var(--ink-3);
+  opacity: 0.65;
 }
 
 /* ---- dock (saat ada jendela) ---- */
@@ -778,7 +807,7 @@
 @media (prefers-reduced-motion: reduce) {
   .tools-home,
   .tools-folder-card,
-  .fm-item,
+  .fm-item-bg,
   .tools-clock {
     transition: none;
   }
@@ -794,10 +823,7 @@
   .tools-desktop.has-window .tools-clock {
     transform: none;
   }
-  .fm-item:hover,
-  .fm-item:active {
-    transform: none;
-  }
+
   .tools-home:hover,
   .tools-folder:hover .tools-folder-card,
   .tools-folder:active .tools-folder-card {
@@ -815,8 +841,11 @@
   .tw-title,
   .tw-close,
   .fm-close,
-  .fm-item,
+  .fm-item-bg,
   .tools-dock {
+    background: var(--surface);
+  }
+  .fm-scrim {
     background: var(--surface);
   }
   .pd-btn.is-primary {
@@ -826,9 +855,9 @@
 @media (prefers-contrast: more) {
   .tools-folder-card,
   .tool-window,
-  .folder-modal,
+  .fm-bg,
   .tools-dock,
-  .fm-item,
+  .fm-item-bg,
   .pp-item,
   .pd-facts div,
   .pd-btn {
@@ -839,9 +868,9 @@
   .tools-folder-card,
   .tools-home,
   .tool-window,
-  .folder-modal,
+  .fm-bg,
   .tools-dock,
-  .fm-item,
+  .fm-item-bg,
   .pp-item,
   .pp-search,
   .pd-tabs,

@@ -69,7 +69,8 @@ export function ToolsDesktop() {
   const mobile = vp.w <= MOBILE_MAX;
   const [win, setWin] = useState<Win | null>(null);
   const [winOrigin, setWinOrigin] = useState<Rect | null>(null);
-  const [folder, setFolder] = useState<{ origin: Rect | null } | null>(null);
+  // modal folder tetap terpasang selama animasi tutupnya (closing) lalu dilepas lewat onExited
+  const [folder, setFolder] = useState<{ originEl: HTMLElement; closing: boolean } | null>(null);
   // folder/ikon dock yang membuka lapisan: fokus kembali ke sini saat semua ditutup
   const returnTo = useRef<Folder | null>(null);
   // tool yang dipilih dari modal (null = modal ditutup tanpa memilih)
@@ -80,18 +81,18 @@ export function ToolsDesktop() {
     setWin(next);
   }, []);
   const closeWin = useCallback(() => setWin(null), []);
-  const closeFolder = useCallback(() => setFolder(null), []);
+  const closeFolder = useCallback(() => setFolder((f) => (f && !f.closing ? { ...f, closing: true } : f)), []);
+  const folderExited = useCallback(() => setFolder(null), []);
 
   const openFolder = (kind: Folder, el: HTMLElement) => {
     returnTo.current = kind;
-    const origin = rectOf(el.querySelector('.tools-folder-card') ?? el);
-    if (kind === 'projects') openWin({ kind: 'projects' }, origin);
-    else setFolder({ origin });
+    if (kind === 'projects') openWin({ kind: 'projects' }, rectOf(el.querySelector('.tools-folder-card') ?? el));
+    else setFolder({ originEl: el, closing: false });
   };
 
   const pick = (id: Runnable['id'], from: Rect) => {
     picked.current = id;
-    setFolder(null);
+    closeFolder();
     openWin({ kind: 'app', id }, from);
   };
 
@@ -100,7 +101,7 @@ export function ToolsDesktop() {
     const onKey = (e: KeyboardEvent) => {
       // Esc yang sudah dipakai isi jendela (mis. mengosongkan pencarian) tidak menutup apa-apa
       if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (folder) closeFolder();
+      if (folder) closeFolder(); // sedang menutup: Esc berikutnya tidak menembus ke jendela
       else if (win) closeWin();
     };
     window.addEventListener('keydown', onKey);
@@ -196,9 +197,19 @@ export function ToolsDesktop() {
         )}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {folder && <FolderModal title="Tools" items={runnables} origin={folder.origin} rect={folderRect} reduced={reduced} onPick={pick} onClose={closeFolder} />}
-      </AnimatePresence>
+      {folder && (
+        <FolderModal
+          title="Tools"
+          items={runnables}
+          originEl={folder.originEl}
+          rect={folderRect}
+          reduced={reduced}
+          closing={folder.closing}
+          onPick={pick}
+          onRequestClose={closeFolder}
+          onExited={folderExited}
+        />
+      )}
     </>
   );
 }

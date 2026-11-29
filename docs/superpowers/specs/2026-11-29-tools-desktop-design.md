@@ -167,3 +167,16 @@ Perubahan:
 5. Satu jendela sekaligus. Membuka jendela lain menutup yang sedang terbuka.
 6. Ponsel: jendela penuh layar (tepi 8 px) dan dock tetap di bawah.
 7. Reduced motion: semua animasi diganti fade 120 ms. Lite: tanpa blur.
+
+## Revisi 2 (2026-11-29): animasi folder seperti cutefish
+
+Permintaan pengguna: animasi saat folder Tools dipencet disamakan dengan cutefish ("fade in & out").
+Dari `core/folder-modal.js`:
+- scrim pucat sewarna halaman (84 %), masuk 240 ms ease-out, keluar 270 ms;
+- kartu folder disembunyikan; permukaan modal (lapisan terpisah dari isinya) tumbuh dari kotak kartu
+  termasuk radiusnya, 360 ms `cubic-bezier(0.22, 1, 0.36, 1)`;
+- judul terbang dari label folder; tombol × memudar + membesar (240 ms, jeda 80 ms);
+- tiap baris keluar dari ikon mininya: latar baris membesar dari ikon (opacity penuh di 28 %), ikon
+  bergeser ke tempatnya, teks (skala 0.42) dan panah memudar masuk;
+- tutup 270 ms `cubic-bezier(0.32, 0.08, 0.24, 1)`: semuanya mengalir balik ke kartu, lalu kartu tampil lagi.
+Reduced motion: fade 120 ms.
