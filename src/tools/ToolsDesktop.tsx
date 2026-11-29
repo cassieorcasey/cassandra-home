@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { MOBILE_MAX } from '../hooks/useViewport';
 import { clearExitOnRestore, leaveTo } from '../lib/leave';
 import { Clock } from './Clock';
 import { LocalKeyTool } from './LocalKeyTool';
@@ -10,13 +11,12 @@ import { ProjectsContent } from './ProjectsContent';
 import { ToolWindow } from './ToolWindow';
 import { runnableById, runnables, type Runnable } from './tools';
 import { Wallpaper } from './Wallpaper';
-import { capacity, clockShift, DOCK_SPACE, layoutWindows, type Rect } from './windows';
+import { capacity, clockShift, DOCK_SPACE, layoutWindows, windowRect, type Insets, type Rect } from './windows';
 
 type Folder = 'projects' | 'tools';
 type Win = { kind: 'projects' } | { kind: 'app'; id: Runnable['id'] };
 
 const PROJECTS_SIZE = { w: 620, h: 760 };
-const MOBILE_MAX = 767;
 
 /** Ukuran layar + safe area iPhone (dibaca dari elemen probe ber-padding env(safe-area-inset-*)). */
 function readViewport() {
@@ -39,11 +39,39 @@ function useViewport() {
   return vp;
 }
 
-/** jendela mulai menutup: bekukan kotaknya supaya tidak ikut bergeser saat tata letak berubah */
-function shut<W extends { key: number; closing: boolean }>(w: W): W & { frozen?: Rect } {
-  const st = document.querySelector<HTMLElement>(`.tool-window[data-key="${w.key}"]`)?.style;
-  const frozen = st ? { x: parseFloat(st.left), y: parseFloat(st.top), w: parseFloat(st.width), h: parseFloat(st.height) } : undefined;
-  return { ...w, closing: true, frozen };
+/** Jendela terpasang. `frozen` = kotak yang dibekukan saat mulai menutup (tidak ikut tata letak baru). */
+interface PlacedWin {
+  key: number;
+  win: Win;
+  origin: Rect | null;
+  closing: boolean;
+  z: number;
+  /** hasil seret/resize (desktop) */
+  custom: Rect | null;
+  frozen?: Rect;
+}
+type Layout = { vp: { w: number; h: number; insets: Insets }; mobile: boolean };
+
+const sizeOf = (w: Win) => (w.kind === 'app' ? runnableById(w.id).size : PROJECTS_SIZE);
+
+/**
+ * Kotak setiap jendela, murni dari data: yang menutup memakai kotak bekunya; yang terbuka memakai
+ * hasil seret/resize (desktop) atau tata letak otomatis cutefish menurut urutan buka.
+ */
+function placeWins(ws: PlacedWin[], { vp, mobile }: Layout): Map<number, Rect> {
+  const open = ws.filter((w) => !w.closing);
+  const auto = layoutWindows(vp, open.map((w) => sizeOf(w.win)), mobile, vp.insets);
+  const out = new Map<number, Rect>();
+  open.forEach((w, i) => out.set(w.key, (!mobile && w.custom) || auto[i]));
+  // cadangan untuk jendela menutup tanpa kotak beku: kotak tunggalnya sendiri (tidak pernah undefined)
+  for (const w of ws) if (w.closing) out.set(w.key, w.frozen ?? windowRect(vp, sizeOf(w.win), mobile, vp.insets));
+  return out;
+}
+
+/** Jendela `key` mulai menutup: kotaknya dibekukan di posisi terakhir supaya tidak ikut bergeser. */
+function shut(ws: PlacedWin[], key: number, layout: Layout): PlacedWin[] {
+  const rects = placeWins(ws, layout);
+  return ws.map((w) => (w.key === key && !w.closing ? { ...w, closing: true, frozen: rects.get(w.key) } : w));
 }
 
 const rectOf = (el: Element | null): Rect | null => {
@@ -77,7 +105,12 @@ export function ToolsDesktop() {
   const mobile = vp.w <= MOBILE_MAX;
   // jendela terpasang, urut buka (urutan DOM tetap: seretan tidak putus saat urutan tumpuk berubah);
   // `z` = urutan tumpuk, `custom` = kotak hasil seret/resize, yang menutup tetap terpasang sampai onExited
-  const [wins, setWins] = useState<{ key: number; win: Win; origin: Rect | null; closing: boolean; z: number; custom: Rect | null; frozen?: Rect }[]>([]);
+  const [wins, setWins] = useState<PlacedWin[]>([]);
+  // dibaca updater setWins: tata letak saat jendela mulai menutup (disinkronkan setiap commit)
+  const layout = useRef<Layout>({ vp, mobile });
+  useLayoutEffect(() => {
+    layout.current = { vp, mobile };
+  });
   const seq = useRef(0);
   const zSeq = useRef(0);
   const live = wins.filter((w) => !w.closing);
@@ -99,13 +132,13 @@ export function ToolsDesktop() {
         if (same) return ws.map((w) => (w === same ? { ...w, z } : w)); // sudah terbuka: cukup maju ke depan
         // multitask seperti cutefish; layar penuh (4 desktop, 2 ponsel): jendela tertua menutup
         const open = ws.filter((w) => !w.closing);
-        const drop = open.length >= capacity(mobile) ? open[0].key : null;
-        return [...ws.map((w) => (w.key === drop ? shut(w) : w)), { key: ++seq.current, win: next, origin, closing: false, z, custom: null }];
+        const kept = open.length >= capacity(layout.current.mobile) ? shut(ws, open[0].key, layout.current) : ws;
+        return [...kept, { key: ++seq.current, win: next, origin, closing: false, z, custom: null }];
       });
     },
-    [mobile],
+    [],
   );
-  const closeWin = useCallback((key: number) => setWins((ws) => ws.map((w) => (w.key === key ? shut(w) : w))), []);
+  const closeWin = useCallback((key: number) => setWins((ws) => shut(ws, key, layout.current)), []);
   const toFront = useCallback(
     (key: number) =>
       setWins((ws) => {
@@ -177,10 +210,7 @@ export function ToolsDesktop() {
     wasFolder.current = !!folder;
   }, [folder, winId]);
 
-  // kotak otomatis untuk jendela yang terbuka (urut buka); yang menutup memakai kotak terakhirnya
-  const sizeOf = (w: Win) => (w.kind === 'app' ? runnableById(w.id).size : PROJECTS_SIZE);
-  const auto = layoutWindows(vp, live.map((w) => sizeOf(w.win)), mobile, vp.insets);
-  const rectOfWin = (w: (typeof wins)[number]) => w.frozen ?? ((!mobile && w.custom) || auto[live.indexOf(w)]);
+  const rects = placeWins(wins, { vp, mobile });
 
   // jam turun ke tengah ruang di atas dock selama ada jendela (setClockCentered cutefish)
   const desktopRef = useRef<HTMLElement>(null);
@@ -193,18 +223,6 @@ export function ToolsDesktop() {
     el.style.setProperty('--clock-dy', `${Math.round(dy)}px`);
   }, [win, vp]);
 
-  // klik di dalam iframe tidak sampai ke halaman: jendela yang iframenya mendapat fokus ikut maju
-  useEffect(() => {
-    const onBlur = () =>
-      window.setTimeout(() => {
-        const a = document.activeElement;
-        if (a?.tagName !== 'IFRAME') return;
-        const key = Number(a.closest<HTMLElement>('.tool-window')?.dataset.key);
-        if (key) toFront(key);
-      });
-    window.addEventListener('blur', onBlur);
-    return () => window.removeEventListener('blur', onBlur);
-  }, [toFront]);
   const folderW = Math.min(420, vp.w - 32);
   const folderH = 72 + runnables.length * 80 + 16;
   const folderRect: Rect = { x: Math.round((vp.w - folderW) / 2), y: Math.max(16, Math.round((vp.h - folderH) / 2)), w: folderW, h: folderH };
@@ -250,9 +268,8 @@ export function ToolsDesktop() {
       {wins.map((w) => (
         <ToolWindowFor
           key={w.key}
-          winKey={w.key}
           win={w.win}
-          rect={rectOfWin(w)}
+          rect={rects.get(w.key)!}
           origin={w.origin}
           reduced={reduced}
           inert={folderBlocking}
@@ -305,7 +322,6 @@ export function ToolsDesktop() {
 }
 
 function ToolWindowFor({
-  winKey,
   win,
   rect,
   origin,
@@ -321,7 +337,6 @@ function ToolWindowFor({
   onExited,
   onRun,
 }: {
-  winKey: number;
   z: number;
   vp: { w: number; h: number };
   movable: boolean;
@@ -337,7 +352,7 @@ function ToolWindowFor({
   onExited: () => void;
   onRun: (id: Runnable['id'], from: Rect) => void;
 }) {
-  const common = { winKey, rect, origin, reduced, inert, closing, z, vp, movable, onFront, onBounds, onClose, onExited };
+  const common = { rect, origin, reduced, inert, closing, z, vp, movable, onFront, onBounds, onClose, onExited };
   if (win.kind === 'projects') {
     return (
       <ToolWindow id="projects" title="Projects" {...common} focusClose={false}>

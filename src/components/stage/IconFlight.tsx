@@ -60,7 +60,7 @@ export function IconFlight({ flight, onDone }: { flight: IconFlightSpec | null; 
       c.stop();
       clearTimeout(safety);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [f?.key]);
 
   if (!f) return null;

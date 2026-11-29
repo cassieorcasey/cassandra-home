@@ -27,26 +27,14 @@ export function windowRect(vp: { w: number; h: number }, size: { w: number; h: n
   return { x: Math.round((vp.w - w) / 2), y: Math.max(EDGE + top, Math.round((vp.h - DOCK_SPACE - bottom - h + top) / 2)), w, h };
 }
 
-/**
- * Transform awal (origin di tengah) supaya jendela tampak berangkat dari kotak ikon, seperti
- * desktop cutefish: geser ke pusat ikon, skala = rasio ukuran (minimum 0.04).
- */
-export function growFrom(origin: Rect, target: Rect) {
-  return {
-    x: origin.x + origin.w / 2 - (target.x + target.w / 2),
-    y: origin.y + origin.h / 2 - (target.y + target.h / 2),
-    scaleX: Math.max(0.04, origin.w / target.w),
-    scaleY: Math.max(0.04, origin.h / target.h),
-  };
-}
-
 // ---- multitask (meniru calculateLayout di window-manager.js cutefish) ----
 
 /** Jendela per layar: 4 di desktop, 2 di ponsel (getZoneCapacity cutefish). */
 export const capacity = (mobile: boolean) => (mobile ? 2 : 4);
 
-const MARGIN = 16;
 const GAP = 16;
+/** availH − 16 − 8 di calculateLayout cutefish: jendela bertumpuk menyisakan 8 px di atas dock. */
+const BOTTOM_GAP = 8;
 const PHONE_GAP = 8;
 
 /**
@@ -69,24 +57,24 @@ export function layoutWindows(vp: { w: number; h: number }, sizes: { w: number; 
       { x: PHONE_EDGE, y: top + halfH + PHONE_GAP, w, h: fullH - halfH - PHONE_GAP },
     ];
   }
-  const top = MARGIN + insets.top;
-  const usable = dockTop - top - 8;
-  const halfW = Math.round((vp.w - 2 * MARGIN - GAP) / 2);
-  const right = MARGIN + halfW + GAP;
+  const top = EDGE + insets.top;
+  const usable = dockTop - top - BOTTOM_GAP;
+  const halfW = Math.round((vp.w - 2 * EDGE - GAP) / 2);
+  const right = EDGE + halfW + GAP;
   if (n === 2) {
     return [
-      { x: MARGIN, y: top, w: halfW, h: usable },
+      { x: EDGE, y: top, w: halfW, h: usable },
       { x: right, y: top, w: halfW, h: usable },
     ];
   }
   const halfH = Math.round((usable - GAP) / 2);
   const low = top + halfH + GAP;
   const out: Rect[] = [
-    { x: MARGIN, y: top, w: halfW, h: halfH },
+    { x: EDGE, y: top, w: halfW, h: halfH },
     { x: right, y: top, w: halfW, h: halfH },
   ];
-  if (n === 3) out.push({ x: MARGIN, y: low, w: vp.w - 2 * MARGIN, h: halfH });
-  else out.push({ x: MARGIN, y: low, w: halfW, h: halfH }, { x: right, y: low, w: halfW, h: halfH });
+  if (n === 3) out.push({ x: EDGE, y: low, w: vp.w - 2 * EDGE, h: halfH });
+  else out.push({ x: EDGE, y: low, w: halfW, h: halfH }, { x: right, y: low, w: halfW, h: halfH });
   return out;
 }
 

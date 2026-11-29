@@ -5,8 +5,6 @@ import { BAR_H } from '../lib/taskbar';
 export { BAR_H };
 
 export const MOBILE_MAX = 767;
-/** Tidak ada bilah atas; jarak atas = safe area (poni iPhone) bila ada. */
-export const TOPBAR_H = 0;
 /** Jarak jendela desktop dari tepi viewport (bawah = margin + Multitask Bar + safe area). */
 const STAGE_MARGIN = 12;
 /** Tinggi satu baris Multitask Bar dan ruang yang disisakan stage di bawahnya (bar + jarak). */
@@ -40,7 +38,6 @@ export function useViewport() {
 export function stageRect(vp: Viewport, expanded: boolean): Rect {
   // ponsel: penuh dari poni sampai di atas indikator Home (env(safe-area-inset-*))
   if (vp.mobile) return { x: 0, y: vp.sat, w: vp.w, h: vp.h - vp.sat - vp.sab - BAR_RESERVED };
-  if (expanded) return { x: 8, y: TOPBAR_H + 8, w: vp.w - 16, h: vp.h - TOPBAR_H - 16 - vp.sab - BAR_RESERVED };
-  const top = TOPBAR_H + STAGE_MARGIN;
-  return { x: 24, y: top, w: vp.w - 48, h: vp.h - top - STAGE_MARGIN - vp.sab - BAR_RESERVED };
+  if (expanded) return { x: 8, y: 8, w: vp.w - 16, h: vp.h - 16 - vp.sab - BAR_RESERVED };
+  return { x: 24, y: STAGE_MARGIN, w: vp.w - 48, h: vp.h - 2 * STAGE_MARGIN - vp.sab - BAR_RESERVED };
 }

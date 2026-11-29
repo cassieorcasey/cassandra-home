@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { growFrom, windowRect } from './windows';
+import { windowRect } from './windows';
 
 const LK = { w: 480, h: 680 };
 
@@ -17,16 +17,6 @@ test('narrow desktop viewport shrinks the width with 16 px sides', () => {
 
 test('phone window fills the screen with 8 px edges above the dock', () => {
   expect(windowRect({ w: 390, h: 844 }, LK, true)).toEqual({ x: 8, y: 8, w: 374, h: 740 });
-});
-
-test('grow transform starts the window on the icon (centers + size ratio)', () => {
-  const target = { x: 480, y: 66, w: 480, h: 680 };
-  expect(growFrom({ x: 100, y: 100, w: 48, h: 68 }, target)).toEqual({ x: 124 - 720, y: 134 - 406, scaleX: 0.1, scaleY: 0.1 });
-});
-
-test('grow scale never collapses below 0.04', () => {
-  const g = growFrom({ x: 0, y: 0, w: 1, h: 1 }, { x: 0, y: 0, w: 1000, h: 1000 });
-  expect([g.scaleX, g.scaleY]).toEqual([0.04, 0.04]);
 });
 
 test('phone window keeps clear of the notch and the home indicator', () => {

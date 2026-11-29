@@ -297,7 +297,7 @@ function StageWindowView({ win, placement, focused, split, target, morph, mobile
     if (!loading) return;
     const t = window.setTimeout(() => wm.markReady(win.id), LOAD_TIMEOUT_MS);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, win.nonce]);
 
   // Bridge pintasan: aplikasi Cassandra satu origin, jadi keydown di dalam iframe bisa didengar langsung.

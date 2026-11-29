@@ -67,7 +67,7 @@ function TaskBarView({ tabs, activeId, minimized, row, page, perPage, onRow, onP
   useEffect(() => {
     settleTrack(page);
     return () => trackAnim.current?.stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [page, trackX, reduced, PAGE_W]);
   useEffect(() => {
     const c = animate(rowsY, -row * BAR_H, reduced ? { duration: 0 } : SPRING);
@@ -215,7 +215,6 @@ function TaskBarView({ tabs, activeId, minimized, row, page, perPage, onRow, onP
           type="button"
           className="tb-hint"
           aria-label={row === 0 ? 'Tampilkan semua aplikasi' : 'Kembali ke tab'}
-          data-up={row === 1 || undefined}
           onClick={() => onRow(row === 0 ? 1 : 0)}
         />
       )}

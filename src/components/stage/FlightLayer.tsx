@@ -71,7 +71,7 @@ export function FlightLayer({ flight, morph, onLanded }: Props) {
       fade.stop();
       vanish?.stop();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [flight?.key]);
 
   /** kotak proxy: gabungan kedua ujung flight (rect lanjutan saat interupsi selalu di antaranya) */

@@ -182,7 +182,7 @@ export function FolderModal({ title, items, originEl, rect, reduced, closing, be
       showOrigin(true);
     };
     // dijalankan sekali saat modal dipasang
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ---- tutup: mengalir balik ke kartu, lalu induk melepas modal ----
@@ -229,7 +229,7 @@ export function FolderModal({ title, items, originEl, rect, reduced, closing, be
     }).onfinish = finish;
     return () => window.clearTimeout(fallback);
     // dijalankan sekali saat induk meminta tutup
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [closing]);
 
   // klik ganda pada folder/dock: klik kedua jatuh ke scrim atau item yang baru muncul. Abaikan pointer

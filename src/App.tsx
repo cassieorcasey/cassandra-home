@@ -1,7 +1,10 @@
 import { animate, AnimatePresence, motion, MotionConfig, useMotionValue, useReducedMotion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePerfLite } from './hooks/usePerfLite';
+import { useIframeFocus } from './hooks/useIframeFocus';
+import { useShortcuts } from './hooks/useShortcuts';
 import { useStable } from './hooks/useStable';
+import { useWheelSwitch } from './hooks/useWheelSwitch';
 import { Launchpad, type LaunchpadDim } from './components/os/Launchpad';
 import { SpotlightModal } from './components/os/SpotlightModal';
 import { StageWindow, type Placement } from './components/os/StageWindow';
@@ -18,9 +21,6 @@ import type { AppId, Rect, RectSnapshot } from './types/os';
 
 /** Pegas geser layar (sama dengan halaman bar). */
 const SCREEN_SPRING = { type: 'spring', stiffness: 420, damping: 38 } as const;
-/** Geser trackpad ke samping sejauh ini (akumulasi deltaX) untuk pindah layar. */
-const WHEEL_SWITCH = 60;
-const WHEEL_LOCK_MS = 500;
 /** Atur posisi (desktop): tahan jendela yang diseret sedekat ini dengan tepi selama ini → pindah layar. */
 const ARRANGE_EDGE = 52;
 const ARRANGE_EDGE_MS = 380;
@@ -47,7 +47,7 @@ export default function App() {
 
   // turunan state.wins dimemo: identitasnya tetap selama jendela tidak berubah (komponen ber-memo tidak render)
   const live = useMemo(() => state.wins.filter(isLive), [state.wins]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
   const tabs = useMemo(() => tabIds(state), [state.wins]);
   /** Kapasitas layar (4 desktop/tablet, 2 ponsel) = tab per halaman bar. */
   const K = screenCapacity(vp.mobile);
@@ -316,7 +316,6 @@ export default function App() {
       else wm.toggleExpand();
     },
     markReady: wm.markReady,
-    switchScreen: (dir) => goScreen(screen + dir),
     goToScreen: (s) => goScreen(s),
     dragScreen,
     endScreenDrag,
@@ -341,7 +340,6 @@ export default function App() {
     refresh: (id) => actionsRef.current.refresh(id),
     toggleExpand: (id) => actionsRef.current.toggleExpand(id),
     markReady: (id) => actionsRef.current.markReady(id),
-    switchScreen: (dir) => actionsRef.current.switchScreen(dir),
     goToScreen: (s) => actionsRef.current.goToScreen(s),
     dragScreen: (dx) => actionsRef.current.dragScreen(dx),
     endScreenDrag: (dx, v, c) => actionsRef.current.endScreenDrag(dx, v, c),
@@ -350,102 +348,17 @@ export default function App() {
     setCustomSize: (id, r) => actionsRef.current.setCustomSize(id, r),
   }));
 
-  // pintasan dibaca lewat ref agar listener (juga yang dipasang di dalam iframe) selalu memakai state terbaru
-  const keyRef = useRef<(e: KeyboardEvent, from?: AppId) => void>(() => {});
-  useEffect(() => {
-    /** `from`: jendela asal bila tombol ditekan di dalam iframe-nya (lewat bridge). */
-    keyRef.current = (e: KeyboardEvent, from?: AppId) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setSpotlight((v) => !v);
-        return;
-      }
-      const t = e.target as HTMLElement | null;
-      const typing = !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
-      // di kolom teks Ctrl+←/→ berarti lompat per kata, bukan pindah layar
-      if (e.ctrlKey && !typing && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
-        e.preventDefault();
-        goScreen(screen + (e.key === 'ArrowRight' ? 1 : -1));
-        return;
-      }
-      if (e.key === 'Escape') {
-        if (spotlight) setSpotlight(false);
-        else {
-          // Esc dari dalam iframe memperkecil jendela iframe itu sendiri; Esc tidak pernah menutup sesi
-          const id = from && visibleNow.includes(from) ? from : focusedId;
-          if (id) minimize(id);
-        }
-      }
-    };
+  const onKey = useShortcuts({
+    spotlight,
+    setSpotlight,
+    step: (dir) => goScreen(screen + dir),
+    minimizeFrom: (from) => {
+      const id = from && visibleNow.includes(from) ? from : focusedId;
+      if (id) minimize(id);
+    },
   });
-  const onKey = useStable((e: KeyboardEvent, from?: AppId) => keyRef.current(e, from));
-
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => keyRef.current(e);
-    window.addEventListener('keydown', on);
-    return () => window.removeEventListener('keydown', on);
-  }, []);
-
-  // Klik di dalam iframe tidak sampai ke halaman ini; yang terlihat hanyalah window kehilangan
-  // fokus ke iframe itu. Jendela pemilik iframe yang sekarang difokus menjadi jendela aktif.
-  const focusRef = useRef(wm.focus);
-  useEffect(() => {
-    focusRef.current = wm.focus;
-  });
-  // Perpindahan iframe → iframe tidak memicu event apa pun di halaman ini (blur hanya sekali, saat
-  // fokus pertama kali meninggalkan halaman), jadi selama fokus ada di dalam iframe,
-  // document.activeElement diperiksa berkala. Aplikasi satu origin juga melapor seketika lewat bridge.
-  useEffect(() => {
-    let last: Element | null = null;
-    let poll: number | undefined;
-    const check = () => {
-      const el = document.activeElement;
-      if (el === last) return;
-      last = el;
-      if (!(el instanceof HTMLIFrameElement)) return;
-      const id = el.closest<HTMLElement>('.stage-window.is-placed')?.dataset.app as AppId | undefined;
-      if (id) focusRef.current(id);
-    };
-    const onBlur = () => {
-      window.setTimeout(check, 0);
-      window.clearInterval(poll);
-      poll = window.setInterval(check, 200);
-    };
-    const onFocus = () => {
-      window.clearInterval(poll);
-      last = null;
-    };
-    window.addEventListener('blur', onBlur);
-    window.addEventListener('focus', onFocus);
-    return () => {
-      window.removeEventListener('blur', onBlur);
-      window.removeEventListener('focus', onFocus);
-      window.clearInterval(poll);
-    };
-  }, []);
-
-  // geser dua jari ke samping di trackpad (di atas header, celah, tepi; di dalam iframe milik app-nya)
-  const wheelAcc = useRef({ sum: 0, lockUntil: 0 });
-  const wheelRef = useRef<(e: WheelEvent) => void>(() => {});
-  useEffect(() => {
-    wheelRef.current = (e: WheelEvent) => {
-      if (screens < 2 || visibleNow.length === 0) return;
-      if ((e.target as Element | null)?.closest?.('.taskbar, .spotlight')) return; // bar punya roda sendiri
-      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.2) return;
-      const now = performance.now();
-      if (now < wheelAcc.current.lockUntil) return;
-      wheelAcc.current.sum += e.deltaX;
-      if (Math.abs(wheelAcc.current.sum) >= WHEEL_SWITCH) {
-        goScreen(screen + (wheelAcc.current.sum > 0 ? 1 : -1));
-        wheelAcc.current = { sum: 0, lockUntil: now + WHEEL_LOCK_MS };
-      }
-    };
-  });
-  useEffect(() => {
-    const on = (e: WheelEvent) => wheelRef.current(e);
-    window.addEventListener('wheel', on, { passive: true });
-    return () => window.removeEventListener('wheel', on);
-  }, []);
+  useIframeFocus(wm.focus);
+  useWheelSwitch(screens >= 2 && visibleNow.length > 0, (dir) => goScreen(screen + dir));
 
   useEffect(() => {
     sensorQuietFrom.current = performance.now();

@@ -32,9 +32,12 @@
   --swatch-subset: #d4fdeb;
   --swatch-wishy: #efddea;
 
-  /* Frosted Mineral Tile: tinta & kaca */
-  --ink-primary: var(--ink);
-  --ink-secondary: var(--ink-2);
+  /* "cassandra": gradasi slate-mint mineral, kiri, tengah (55%), kanan; semuanya ≥ 5:1 di #fcfbfd */
+  --brand-a: #54687d; /* 5.6:1 */
+  --brand-m: #4e7375; /* 5.1:1 */
+  --brand-b: #43756c; /* 5.1:1 */
+
+  /* Frosted Mineral Tile: kaca */
   --glass-surface: rgba(255, 255, 255, 0.56);
   --tile-rim: rgba(255, 255, 255, 0.82);
   --glass-shadow: rgba(74, 63, 66, 0.06);
@@ -108,7 +111,7 @@ button {
 body {
   min-height: 100dvh;
   background-color: var(--bg-top);
-  color: var(--ink-primary);
+  color: var(--ink);
 }
 /* dua bias cahaya radial di atas gradasi vertikal, meniru kilau tipis batu kristal */
 .wallpaper {
@@ -243,13 +246,7 @@ body {
   line-height: 1.15;
   white-space: nowrap;
 }
-/* "cassandra": tebal, diwarnai gradasi web (biru-abu ke hijau) */
-:root {
-  /* slate-mint mineral: kiri, tengah (55%), kanan; semuanya ≥ 5:1 di #fcfbfd */
-  --brand-a: #54687d; /* 5.6:1 */
-  --brand-m: #4e7375; /* 5.1:1 */
-  --brand-b: #43756c; /* 5.1:1 */
-}
+/* "cassandra": tebal, diwarnai gradasi web (--brand-a/m/b di :root) */
 .title-word {
   position: relative;
   display: inline-block;
@@ -321,7 +318,7 @@ body {
   width: var(--tile);
   height: var(--tile);
   border-radius: calc(var(--tile) * 0.28125);
-  color: var(--ink-primary);
+  color: var(--ink);
   background-color: var(--glass-surface);
   background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.65), var(--tile-tint));
   border: 1px solid var(--tile-rim);
@@ -383,7 +380,7 @@ body {
 }
 @media (prefers-contrast: more) {
   .app-tile {
-    border-color: var(--ink-secondary);
+    border-color: var(--ink-2);
   }
 }
 @media (forced-colors: active) {
@@ -532,29 +529,62 @@ body {
   align-items: center;
   gap: 10px;
 }
-.gate-wave {
-  /* SVG punya lebar bawaan 300 px: tanpa min-width 0 ia mendorong dialog keluar layar ponsel */
+.gate-track {
   flex: 1;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--surface-card);
+  border: 1px solid var(--card-border);
+}
+.gate-wave {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 16px;
+}
+/* lintasan lurus tipis di belakang gelombang (visit-wave-track cutefish) */
+.gate-wave-line {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--card-border);
+  transform: translateY(-50%);
+}
+.gate-wave-svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: 18px;
+  height: 100%;
   overflow: visible;
 }
-.gate-wave path {
+.gate-wave-fill {
   fill: none;
+  stroke: var(--brand-m, var(--ink-2));
   stroke-width: 5;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.gate-wave-track {
-  stroke: var(--card-border);
-}
-.gate-wave-fill {
-  stroke: var(--brand-m, var(--ink-2));
+.gate-stop {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--brand-m, var(--ink-2));
 }
 .gate-count {
+  flex: none;
   min-width: 2ch;
   font: 700 13px var(--font-body);
   font-variant-numeric: tabular-nums;
+  text-align: right;
   color: var(--ink-2);
 }
 .gate-go {
@@ -753,7 +783,7 @@ body.page-is-exiting {
   font-size: 15px;
   font-weight: 600;
   line-height: 1.2;
-  color: var(--ink-primary, var(--ink));
+  color: var(--ink);
   text-align: center;
 }
 @media (prefers-reduced-transparency: reduce) {
@@ -860,8 +890,8 @@ body.page-is-exiting {
   pointer-events: none;
 }
 
-/* selama gesture: iframe tidak boleh mencuri pointer, teks tidak terseleksi, cursor seragam */
-.stage-window.is-interacting .window-body iframe {
+/* selama gesture (resize, swipe, seret): iframe tidak boleh mencuri pointer, teks tidak terseleksi, cursor seragam */
+.stage-window:is(.is-interacting, .is-dragging) iframe {
   pointer-events: none;
 }
 .stage-window.is-interacting {
@@ -1114,9 +1144,6 @@ body.page-is-exiting {
 
 /* ============ Responsif ============ */
 @media (max-width: 767px) {
-  .launchpad {
-    padding-left: 0 !important;
-  }
   .hero {
     padding-inline: 18px;
   }
@@ -1230,9 +1257,6 @@ body.page-is-exiting {
 }
 .stage-window.is-dragging .window-header {
   cursor: grabbing;
-}
-.stage-window.is-dragging .window-body iframe {
-  pointer-events: none;
 }
 /* calon tempat jatuh: lepas di sini = bertukar tempat */
 .stage-window.is-drop-target {
@@ -1362,9 +1386,6 @@ body.page-is-exiting {
 .rz.is-held {
   opacity: 1;
   transform: scale(1.12);
-}
-.stage-window.is-interacting iframe {
-  pointer-events: none;
 }
 @media (hover: none) {
   .stage-window.is-resizable .rz-se,

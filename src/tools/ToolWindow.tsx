@@ -18,8 +18,6 @@ const FADE_MS = 120;
 
 interface Props {
   id: string;
-  /** kunci jendela di ToolsDesktop (data-key), untuk memajukan jendela yang iframenya difokus */
-  winKey: number;
   title: string;
   /** kotak akhir jendela (windowRect) */
   rect: Rect;
@@ -45,7 +43,7 @@ interface Props {
   children: React.ReactNode;
 }
 
-export function ToolWindow({ id, winKey, title, rect, origin, reduced, inert, closing, onClose, onExited, focusClose = true, z, vp, movable, onFront, onBounds, children }: Props) {
+export function ToolWindow({ id, title, rect, origin, reduced, inert, closing, onClose, onExited, focusClose = true, z, vp, movable, onFront, onBounds, children }: Props) {
   const elRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const exitedRef = useRef(onExited);
@@ -75,7 +73,7 @@ export function ToolWindow({ id, winKey, title, rect, origin, reduced, inert, cl
       el.style.transformOrigin = '';
     };
     // dipasang sekali; ukuran berikutnya (resize) tidak memutar ulang animasi buka
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // tutup: mengecil di tempat lalu dilepas; cadangan waktu bila onfinish telat (thread sibuk)
@@ -154,7 +152,6 @@ export function ToolWindow({ id, winKey, title, rect, origin, reduced, inert, cl
       ref={elRef}
       className={closing ? 'tool-window is-closing' : 'tool-window'}
       data-win={id}
-      data-key={winKey}
       role="dialog"
       aria-label={title}
       inert={inert || closing}

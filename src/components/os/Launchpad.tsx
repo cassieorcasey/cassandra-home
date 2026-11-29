@@ -2,6 +2,7 @@ import { motion } from 'motion/react';
 import { Fragment, memo, useCallback, useEffect, useRef, useState } from 'react';
 import { apps } from '../../config/apps.config';
 import { WINDOW_MORPH } from '../../config/motion';
+import { clearExitOnRestore } from '../../lib/leave';
 import type { AppId } from '../../types/os';
 import { RotatingGreeting } from '../ui/RotatingGreeting';
 import { Squiggle } from '../ui/Squiggle';
@@ -102,11 +103,11 @@ function LaunchpadView({ dim, barShown, running, reduced, onLaunch, registerTile
     toolsTab.current?.focus();
   }, []);
   // kembali dari Tools lewat tombol Back: halaman dipulihkan dari bfcache lengkap dengan dialognya
+  // dan sisa fade-out sebelum pindah (yang terakhir dibuang clearExitOnRestore)
+  useEffect(() => clearExitOnRestore(), []);
   useEffect(() => {
     const onShow = (e: PageTransitionEvent) => {
-      if (!e.persisted) return;
-      setGate(false);
-      document.body.classList.remove('page-is-exiting'); // fade-out sebelum pindah tertinggal di bfcache
+      if (e.persisted) setGate(false);
     };
     window.addEventListener('pageshow', onShow);
     return () => window.removeEventListener('pageshow', onShow);
