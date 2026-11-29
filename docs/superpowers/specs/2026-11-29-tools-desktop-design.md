@@ -194,3 +194,13 @@ Reduced motion: fade 120 ms.
   - pindah halaman: `body.page-is-exiting` (opacity 0, skala 0.985, 240 ms) lalu navigasi setelah
     220 ms; View Transition lintas dokumen (lama 240 ms keluar, baru 280 ms masuk dari 1.015).
     Berlaku Home → Tools dan Tools → Home.
+
+## Revisi 4 (2026-11-29): buka-tutup jendela Tools semulus cutefish
+
+Dari `core/window-manager.js`: jendela dianimasikan dengan Web Animations API (compositor).
+- Buka: `transform-origin: 0 0`, dari kotak ikon (translate + scale, opacity 0.2) ke ukuran penuh,
+  280 ms `cubic-bezier(0.16, 1, 0.3, 1)`.
+- Tutup: `transform-origin: 50% 50%`, scale 0.85 + opacity 0, 220 ms dengan kurva yang sama
+  (sebelumnya kurva ease-in yang lambat di awal).
+- Iframe dipasang 110 ms setelah jendela mulai tumbuh, transparan sampai termuat, lalu memudar 220 ms.
+- Jendela lama tetap terpasang selama animasi tutupnya (ganti jendela = yang lama mengecil, yang baru tumbuh).
