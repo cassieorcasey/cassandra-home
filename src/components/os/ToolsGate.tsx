@@ -127,7 +127,7 @@ export function ToolsGate({ reduced, onClose }: { reduced: boolean; onClose: () 
         onAnimationEnd={(e) => closing && e.target === e.currentTarget && onClose()}
         role="dialog" aria-modal="true" aria-labelledby="gate-title" aria-describedby="gate-text" lang="en">
         <h2 id="gate-title" className="gate-title">
-          Tools
+          Projects
         </h2>
         <p id="gate-text" className="gate-text">
           You came to the right place! Taking you to my desk…
@@ -150,7 +150,7 @@ export function ToolsGate({ reduced, onClose }: { reduced: boolean; onClose: () 
               </>
             )}
           </div>
-          <button ref={goRef} type="button" className="gate-go" onClick={go} aria-label="Buka desktop Tools sekarang" title="Buka sekarang">
+          <button ref={goRef} type="button" className="gate-go" onClick={go} aria-label="Buka desktop Projects sekarang" title="Buka sekarang">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
               <path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>

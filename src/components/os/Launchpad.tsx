@@ -151,7 +151,7 @@ function LaunchpadView({ dim, barShown, running, reduced, onLaunch, registerTile
             Apps
           </button>
           <button ref={toolsTab} type="button" className="home-tab" aria-haspopup="dialog" onClick={() => setGate(true)}>
-            Tools
+            Projects
           </button>
         </div>
         {gate && <ToolsGate reduced={reduced} onClose={closeGate} />}
