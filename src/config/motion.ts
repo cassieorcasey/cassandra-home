@@ -13,3 +13,9 @@ export const WINDOW_MORPH = {
   /** pengganti morph saat prefers-reduced-motion */
   reducedFadeMs: 120,
 } as const;
+
+/**
+ * Menutup app di Home: jendela pudar + mengecil ke 0.85 di tempatnya, sama dengan jendela Tools
+ * (cutefish window-manager.js), tanpa morph ke kartu.
+ */
+export const WINDOW_CLOSE = { scale: 0.85, ms: 220, ease: [0.16, 1, 0.3, 1] } as const;

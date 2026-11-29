@@ -28,7 +28,7 @@ Peluncur bergaya OS untuk lima web app (Lemma, Synthesis, Conway, Subset, Wishy)
   - `App.tsx`: menurunkan layar, sel dan rasio; mengurus gestur (garis pembatas, seret tukar + tahan tepi, swipe layar), sensor tepi, dan aksi stabil. Urusan yang berdiri sendiri ada di hook: `useShortcuts` (Ctrl/Cmd+K, Ctrl+←/→, Esc; juga handler bridge iframe), `useIframeFocus` (fokus iframe → jendela aktif, blur + polling), `useWheelSwitch` (geser dua jari trackpad).
   - `os/StageWindow.tsx`: jendela, seret header, handle `.rz-*`, pin iframe.
   - `os/TaskBar.tsx`: Multitask Bar.
-  - `stage/FlightLayer.tsx` + `hooks/useMorph.ts`: Tile-to-Window Morph.
+  - `stage/FlightLayer.tsx` + `hooks/useMorph.ts`: Tile-to-Window Morph untuk membuka (kartu → jendela) dan minimize (jendela → tab). Menutup **tidak** memakai morph: `close` dikirim tanpa flight, jendela langsung dibuang dari state, dan `exit` StageWindow memudarkan + mengecilkannya ke 0.85 di tempat (`WINDOW_CLOSE` di `config/motion.ts`: 220 ms, `cubic-bezier(0.16, 1, 0.3, 1)`, sama dengan jendela Tools); reduced motion tetap crossfade 120 ms.
   - `stage/IconFlight.tsx`: ikon terbang dari kartu ke tab.
 
   Lapisan ini tidak menyimpan aturan geometri sendiri; semuanya memanggil fungsi murni di atas.
@@ -54,7 +54,7 @@ Tepi `.taskbar` dibuat dengan `box-shadow: 0 0 0 1px`, **bukan** `border`. Borde
 
 - Jendela dirender dari `[...state.wins].sort((a, b) => a.session - b.session)`, **bukan** urutan tab. `reorder` (tukar posisi) dan pindah layar mengubah urutan tab. Kalau node DOM ikut berpindah, pointer capture jendela yang sedang diseret putus.
 - `key={`${win.id}-${win.session}`}`: `session` naik setiap app dibuka dari keadaan tertutup, jadi membuka ulang saat morph tutup masih berjalan selalu memasang iframe baru. Iframe sendiri ber-`key={win.nonce}`, dan hanya Refresh yang menaikkannya.
-- Sesi hanya berakhir lewat `close`, setelah morph `landed`. Minimize, `placement` `'offscreen'`/`'hidden'`, dan intip tetap memasang iframe. Jangan menambah render bersyarat di jalur itu.
+- Sesi hanya berakhir lewat `close` (jendela langsung dibuang; DOM-nya bertahan sebentar selama animasi `exit`). Minimize, `placement` `'offscreen'`/`'hidden'`, dan intip tetap memasang iframe. Jangan menambah render bersyarat di jalur itu.
 - `data-min` di tab bar tidak dipakai CSS, tetapi menjadi pegangan tes browser (`.tb-tab[data-min]`); jangan dihapus.
 - Komentar `// oxlint-disable-next-line react-hooks/exhaustive-deps` disengaja (efek yang hanya boleh jalan sekali atau per kunci tertentu). Oxlint membacanya; menghapusnya memunculkan warning.
 - Pin iframe (`settled`/`pin` di StageWindow):

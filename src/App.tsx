@@ -210,15 +210,13 @@ export default function App() {
     focusEl(`.tb-tab[data-app="${id}"]`);
   };
 
+  // Tutup tidak terbang ke kartu: jendela langsung dilepas (tab & bar ikut seketika) dan memudar +
+  // mengecil di tempatnya lewat exit StageWindow, seperti jendela Tools / cutefish.
   const close = (id: AppId) => {
-    const shown = visibleNow.includes(id);
     const list = tabs.filter((x) => x !== id);
     const rest = [...layout(Math.min(screen, pageCount(list.length, K) - 1), list).keys()];
     const next = state.activeId === id ? (rest[0] ?? null) : state.activeId;
-    // menutup app terakhir menurunkan bar & menggeser Home: ukur kartu di posisi barunya
-    const tile = wm.getTileRect(id, list.length > 0);
-    const flight = shown && !reduced ? { from: snap(cellOf(id)), to: tile ?? centerFallback(), fade: !tile } : null;
-    wm.close(id, flight, next);
+    wm.close(id, null, next);
     if (!rest.length) focusEl(`.app-card[data-app="${id}"]`);
   };
 

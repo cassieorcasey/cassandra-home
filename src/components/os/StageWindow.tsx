@@ -7,7 +7,7 @@ import type { Win, WindowActions } from '../../hooks/useWindowManager';
 import type { AppId, Rect } from '../../types/os';
 import { resizeRect, type ResizeEdge } from '../../lib/screens';
 import { AppTile } from '../ui/AppTile';
-import { WINDOW_MORPH } from '../../config/motion';
+import { WINDOW_CLOSE, WINDOW_MORPH } from '../../config/motion';
 import type { Morph } from '../../hooks/useMorph';
 
 /**
@@ -324,8 +324,21 @@ function StageWindowView({ win, placement, focused, split, target, morph, mobile
 
   const geo = live ? { ...target, ...live } : free ? { ...target, ...free } : offset ? { ...target, x: target.x + offset.x, y: target.y + offset.y } : target;
   const initial = { x: target.x, y: target.y, width: target.w, height: target.h, scaleX: target.scale, scaleY: target.scale, opacity: 0 };
-  // dengan morph kontennya sudah pudar; exit instan agar tak memakai nilai morph milik peluncuran berikutnya
-  const exit = { opacity: 0, transition: { duration: morph ? 0 : reduced ? reducedFade : 0.08 } };
+  // dengan morph kontennya sudah pudar; exit instan agar tak memakai nilai morph milik peluncuran berikutnya.
+  // Ditutup: pudar + mengecil ke 0.85 di tempatnya (jendela Tools / cutefish). Origin transform 0 0,
+  // jadi x/y digeser 7.5 % ukuran tampilnya supaya mengecil dari tengah.
+  const exit = morph
+    ? { opacity: 0, transition: { duration: 0 } }
+    : reduced
+      ? { opacity: 0, transition: { duration: reducedFade } }
+      : {
+          opacity: 0,
+          scaleX: target.scale * WINDOW_CLOSE.scale,
+          scaleY: target.scale * WINDOW_CLOSE.scale,
+          x: geo.x + geo.w * target.scale * ((1 - WINDOW_CLOSE.scale) / 2),
+          y: geo.y + geo.h * target.scale * ((1 - WINDOW_CLOSE.scale) / 2),
+          transition: { duration: WINDOW_CLOSE.ms / 1000, ease: WINDOW_CLOSE.ease },
+        };
   const hideNow = placement === 'hidden' && !morph;
   // selama morph permukaan jendela transparan (proxy di bawahnya yang menggambar), kontennya
   // dipotong ke kotak proxy dan memudar lewat morph.content
