@@ -747,13 +747,15 @@ body.page-is-exiting {
   display: flex;
   flex-wrap: wrap;
   justify-content: center; /* baris yang tidak penuh tetap di tengah */
-  gap: 22px 26px;
+  gap: 22px 30px;
 }
 
-/* ---- kartu SPACES sederhana: kotak bersudut bulat berisi ikon, nama di bawahnya ---- */
+/* ---- kartu SPACES: ikon kaca saja (tanpa kotak luar) dengan nama di bawahnya, seperti layar utama ponsel ----
+   .app-card-face tetap ada sebagai jangkar morph, tetapi kini sebesar ikonnya dan bersudut sama
+   (radius dibaca morph dari elemen ini), sehingga jendela tumbuh dari ikon dan pulang ke ikon */
 .app-card {
-  --face: 124px;
-  width: var(--face);
+  --face: 72px;
+  width: calc(var(--face) + 20px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -773,20 +775,24 @@ body.page-is-exiting {
   aspect-ratio: 1;
   display: grid;
   place-items: center;
-  border-radius: 28px;
-  background: var(--surface-card);
-  border: 1px solid var(--card-border);
-  box-shadow: 0 10px 26px -10px var(--shadow-mauve);
-  transition:
-    transform 180ms cubic-bezier(0.2, 0, 0, 1),
-    box-shadow 180ms cubic-bezier(0.2, 0, 0, 1);
+  border-radius: calc(var(--face) * 0.28125);
+  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+/* ikon mengikuti ukuran kartu (mengalahkan --tile inline dari AppTile) */
+.app-card .app-tile {
+  --tile: var(--face) !important;
 }
 .app-card:hover .app-card-face {
-  transform: scale(1.025);
-  box-shadow: 0 18px 38px -12px var(--shadow-mauve);
+  transform: translateY(-2px) scale(1.04);
+}
+.app-card:hover .app-tile {
+  box-shadow:
+    0 14px 28px -10px var(--glass-shadow),
+    0 10px 22px -12px rgba(74, 63, 66, 0.22),
+    inset 0 1px 1px rgba(255, 255, 255, 0.9);
 }
 .app-card:active .app-card-face {
-  transform: scale(0.96);
+  transform: scale(0.95);
 }
 .app-card:focus-visible .app-card-face {
   outline: 2px solid var(--brand-b);
@@ -795,34 +801,26 @@ body.page-is-exiting {
 .app-card-icon {
   display: grid;
 }
-/* titik "sedang berjalan" di pojok kanan atas kotak */
+/* titik "sedang berjalan" menempel di pojok kanan atas ikon */
 .app-card-dot {
   position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 7px;
-  height: 7px;
+  top: -2px;
+  right: -2px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--signal);
   box-shadow: 0 0 0 2px var(--surface);
 }
 .app-card-title {
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.2;
   color: var(--ink);
   text-align: center;
 }
-@media (prefers-reduced-transparency: reduce) {
-  .app-card-face {
-    background: #fcfbfd;
-  }
-}
 @media (forced-colors: active) {
-  .app-card-face {
-    border-color: ButtonText;
-  }
   .app-card:focus-visible .app-card-face {
     outline-color: Highlight;
   }
@@ -1191,17 +1189,11 @@ body.page-is-exiting {
     gap: 18px 16px;
   }
   .app-card {
-    --face: 100px;
+    --face: 64px;
     gap: 8px;
   }
-  .app-card-face {
-    border-radius: 24px;
-  }
-  .app-card .app-tile {
-    --tile: 56px !important;
-  }
   .app-card-title {
-    font-size: 14px;
+    font-size: 13px;
   }
 }
 

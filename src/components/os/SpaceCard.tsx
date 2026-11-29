@@ -2,10 +2,11 @@ import type { AppId, CassandraApp } from '../../types/os';
 import { AppTile } from '../ui/AppTile';
 
 /**
- * Kartu SPACES sederhana: kotak persegi bersudut bulat berisi ikon aplikasi,
- * nama di bawahnya. Tagline tetap tersedia untuk pembaca layar dan tooltip.
+ * Kartu SPACES: ikon kaca aplikasi tanpa kotak luar, nama di bawahnya (seperti layar utama
+ * ponsel). Tagline tetap tersedia untuk pembaca layar dan tooltip.
  * `.app-card-face` adalah jangkar morph: titik asal saat dibuka dan titik pulang saat
- * jendela ditutup atau di-collapse (radiusnya dibaca langsung dari elemen ini).
+ * jendela ditutup atau di-collapse (radiusnya dibaca langsung dari elemen ini); ukuran dan
+ * sudutnya sama dengan ikon, jadi morph berangkat dari ikon.
  */
 interface Props {
   app: CassandraApp;
@@ -30,7 +31,7 @@ export function SpaceCard({ app, index, running, onLaunch, registerTile }: Props
     >
       <span className="app-card-face" ref={(el) => registerTile(id, el)}>
         <span className="app-card-icon">
-          <AppTile id={id} size={68} />
+          <AppTile id={id} size={72} />
         </span>
         {running && <span className="app-card-dot" aria-hidden />}
       </span>
