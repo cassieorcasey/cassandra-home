@@ -102,3 +102,13 @@ Grafik, notasi matematika bertingkat, tab `abc`, undo/redo, menu pengaturan, has
 2. UI disambungkan ke inti yang sudah terbit.
 
 Pembuatan repo, pengaktifan Pages, serta setiap commit dan push menunggu konfirmasi pemilik.
+
+## Revisi 1: tampilan minimal dan hasil langsung (29 Nov 2026)
+
+Atas permintaan pengguna:
+
+- **Hasil langsung:** setiap perubahan teks, sudut atau `ans` langsung dihitung, dan hasilnya tampil besar di bawah masukan tanpa perlu Enter. Ekspresi yang belum lengkap mengosongkan baris hasil tanpa pesan galat; galat hanya muncul saat Enter.
+- **Tanpa teks saran:** placeholder kolom masukan dan teks "Results appear here." dihapus.
+- **Tampilan Minimal** (dipilih pengguna dari tiga sketsa): tanpa kartu dalam dan tanpa daftar riwayat. Yang tersisa hanya baris terakhir (`ekspresi = hasil`, klik untuk menyisipkan nilai penuhnya), masukan rata kanan tanpa kotak, dan hasil besar. RAD/DEG menjadi satu tombol yang berganti, "Clear all" menjadi ikon, tombol tanpa garis tepi.
+- Keputusan saya: kolom kanan keypad Main berisi `%`, `⌫`, `a/b`, `↵`; tombol ← → dihapus (kursor dipindah dengan ketuk atau keyboard).
+

@@ -2,31 +2,34 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { ANGLE_KEY, KEYS, MAX_INPUT, MESSAGES, deleteBack, fullInput, insertKey, insertText, parseAngle, type Angle, type CalcErrorCode, type Edit, type KeyId } from './calculator';
 import { calcEngineStatus, ensureCalcEngine, evaluateExpr, retryCalcEngine, subscribeCalcEngine } from './calculatorEngine';
 
-type Action = KeyId | 'left' | 'right' | 'back' | 'enter';
+type Action = KeyId | 'back' | 'enter';
 type Tab = 'main' | 'functions';
-interface Entry {
-  key: number;
+/** baris terakhir yang di-Enter; satu-satunya "riwayat" di tampilan minimal */
+interface Last {
   expr: string;
   display: string;
   /** nilai penuh; yang disisipkan saat hasil diklik */
   value: number;
 }
-
-const HISTORY_MAX = 50;
+/** hasil langsung untuk teks dan satuan sudut tertentu (dipakai hanya bila keduanya masih sama) */
+interface Live {
+  text: string;
+  angle: Angle;
+  ans: number | null;
+  display: string;
+}
 
 // susunan keypad seperti kalkulator ilmiah Desmos: kelompok kiri, angka, kanan
 const MAIN: Action[][] = [
   ['square', 'power', 'abs', 'sqrt', 'root', 'pi', 'sin', 'cos', 'tan', 'lparen', 'rparen', 'comma'],
   ['d7', 'd8', 'd9', 'divide', 'd4', 'd5', 'd6', 'times', 'd1', 'd2', 'd3', 'minus', 'd0', 'dot', 'ans', 'plus'],
-  ['percent', 'frac', 'left', 'right', 'back', 'enter'],
+  ['percent', 'back', 'frac', 'enter'],
 ];
 const FUNCTIONS: Action[][] = [
   ['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'mean', 'stdev', 'stdevp', 'nPr', 'nCr', 'fact'],
   ['power', 'sqrt', 'root', 'expE', 'abs', 'round', 'ln', 'log', 'back', 'e', 'pi', 'enter'],
 ];
-const ACTIONS: Record<'left' | 'right' | 'back' | 'enter', { label: string; aria: string }> = {
-  left: { label: '←', aria: 'Geser kursor ke kiri' },
-  right: { label: '→', aria: 'Geser kursor ke kanan' },
+const ACTIONS: Record<'back' | 'enter', { label: string; aria: string }> = {
   back: { label: '⌫', aria: 'Hapus' },
   enter: { label: '↵', aria: 'Hitung' },
 };
@@ -39,27 +42,28 @@ function savedAngle(): Angle {
   }
 }
 
-const kindOf = (a: Action) => (a === 'enter' ? 'enter' : a === 'back' || a === 'left' || a === 'right' ? 'action' : /^d\d$|^dot$/.test(a) ? 'num' : /^(plus|minus|times|divide)$/.test(a) ? 'op' : 'fn');
+const kindOf = (a: Action) => (a === 'enter' ? 'enter' : a === 'back' ? 'action' : /^d\d$|^dot$/.test(a) ? 'num' : 'fn');
 
 /**
- * Calculator sebagai tool native di jendela Tools. Ekspresi dihitung inti Python
- * cassieorcasey/calculator di worker; di sini hanya masukan, keypad dan riwayat.
+ * Calculator sebagai tool native di jendela Tools, tampilan minimal seperti kalkulator ponsel:
+ * hasil langsung tampil selagi mengetik, Enter memindahkannya ke baris terakhir di atas.
+ * Ekspresi dihitung inti Python cassieorcasey/calculator di worker.
  */
 export function CalculatorTool() {
   const status = useSyncExternalStore(subscribeCalcEngine, calcEngineStatus);
   const [text, setText] = useState('');
-  const [history, setHistory] = useState<Entry[]>([]);
+  const [last, setLast] = useState<Last | null>(null);
+  const [live, setLive] = useState<Live | null>(null);
   const [ans, setAns] = useState<number | null>(null);
   const [error, setError] = useState<CalcErrorCode | null>(null);
   const [tab, setTab] = useState<Tab>('main');
   const [angle, setAngleState] = useState(savedAngle);
   const inputRef = useRef<HTMLInputElement>(null);
-  const logRef = useRef<HTMLOListElement>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   // kursor yang dipasang setelah teks baru di-commit
   const caretNext = useRef<number | null>(null);
   const latest = useRef(0);
-  const entrySeq = useRef(0);
+  const liveSeq = useRef(0);
   // teks terkini untuk jawaban yang tiba belakangan (disinkronkan setiap commit)
   const textNow = useRef(text);
   useLayoutEffect(() => {
@@ -77,11 +81,15 @@ export function CalculatorTool() {
     inputRef.current?.setSelectionRange(p, p);
   });
 
-  // riwayat baru selalu terlihat
-  useLayoutEffect(() => {
-    const el = logRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [history]);
+  // hasil langsung: setiap perubahan teks/sudut/ans dihitung; galat tidak ditampilkan selagi mengetik
+  useEffect(() => {
+    if (!text.trim() || status !== 'ready') return;
+    const id = ++liveSeq.current;
+    evaluateExpr(text, angle === 'deg', ans).then((r) => {
+      if (id === liveSeq.current) setLive({ text, angle, ans, display: r.ok ? r.display : '' });
+    });
+  }, [text, angle, ans, status]);
+  const liveDisplay = live && live.text === text && live.angle === angle && live.ans === ans ? live.display : '';
 
   const setAngle = (a: Angle) => {
     setAngleState(a);
@@ -110,7 +118,7 @@ export function CalculatorTool() {
     evaluateExpr(submitted, angle === 'deg', ans).then((r) => {
       if (id !== latest.current) return;
       if (r.ok) {
-        setHistory((h) => [...h, { key: ++entrySeq.current, expr: submitted, display: r.display, value: r.value }].slice(-HISTORY_MAX));
+        setLast({ expr: submitted, display: r.display, value: r.value });
         setAns(r.value);
         setError(null);
         // yang diketik selagi menunggu jawaban tidak dihapus
@@ -130,25 +138,22 @@ export function CalculatorTool() {
     const [s, e] = selection();
     if (a === 'enter') submit();
     else if (a === 'back') apply(deleteBack(text, s, e));
-    else if (a === 'left' || a === 'right') {
-      const p = a === 'left' ? Math.max(0, Math.min(s, e) - (s === e ? 1 : 0)) : Math.min(text.length, Math.max(s, e) + (s === e ? 1 : 0));
-      caretNext.current = p;
-      inputRef.current?.setSelectionRange(p, p);
-    } else apply(insertKey(text, s, e, a));
+    else apply(insertKey(text, s, e, a));
   };
 
   const clearAll = () => {
     latest.current++; // jawaban yang masih di jalan diabaikan
     setText('');
-    setHistory([]);
+    setLast(null);
     setAns(null);
     setError(null);
     inputRef.current?.focus();
   };
 
-  const insertResult = (value: number) => {
+  const insertLast = () => {
+    if (!last) return;
     const [s, e] = selection();
-    apply(insertText(text, s, e, fullInput(value)));
+    apply(insertText(text, s, e, fullInput(last.value)));
     inputRef.current?.focus();
   };
 
@@ -195,60 +200,54 @@ export function CalculatorTool() {
   return (
     <div className="calc-scroll">
       <div className="calc" lang="en">
-        <ol ref={logRef} className="calc-log" role="log" aria-label="Riwayat hitungan">
-          {history.length === 0 ? (
-            <li className="calc-empty" aria-hidden>
-              Results appear here.
-            </li>
-          ) : (
-            history.map((h) => (
-              <li key={h.key} className="calc-entry">
-                <span className="calc-expr">{h.expr}</span>
-                <button type="button" className="calc-result" onClick={() => insertResult(h.value)} aria-label={`Sisipkan ${h.display}`} title="Sisipkan ke masukan">
-                  = {h.display}
-                </button>
-              </li>
-            ))
-          )}
-        </ol>
-
-        <input
-          ref={inputRef}
-          className={error ? 'calc-input is-error' : 'calc-input'}
-          type="text"
-          inputMode="none"
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          maxLength={MAX_INPUT}
-          value={text}
-          aria-label="Ekspresi"
-          aria-invalid={!!error}
-          aria-describedby="calc-status"
-          placeholder="2sin(30) + √(16)"
-          onChange={(e) => apply({ text: e.target.value, caret: e.target.selectionStart ?? e.target.value.length })}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              submit();
-            }
-          }}
-        />
-        <p id="calc-status" className="calc-status" role={error ? 'alert' : undefined}>
-          {error ? (
-            MESSAGES[error]
-          ) : status === 'loading' ? (
-            'Loading Python…'
-          ) : status === 'failed' ? (
-            <>
-              Couldn't load Python. Check your connection.{' '}
-              <button type="button" className="lk-retry" onClick={retryCalcEngine}>
-                Try again
+        <div className="calc-screen">
+          <p className="calc-last" aria-live="polite">
+            {last && (
+              <button type="button" onClick={insertLast} aria-label={`${last.expr} sama dengan ${last.display}. Sisipkan hasilnya`} title="Sisipkan ke masukan">
+                {last.expr} = {last.display}
               </button>
-            </>
-          ) : null}
-        </p>
+            )}
+          </p>
+          <input
+            ref={inputRef}
+            className="calc-input"
+            type="text"
+            inputMode="none"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            maxLength={MAX_INPUT}
+            value={text}
+            aria-label="Ekspresi"
+            aria-invalid={!!error}
+            aria-describedby="calc-status"
+            onChange={(e) => apply({ text: e.target.value, caret: e.target.selectionStart ?? e.target.value.length })}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                submit();
+              }
+            }}
+          />
+          <output className="calc-live" aria-label="Hasil sementara">
+            {liveDisplay}
+          </output>
+          <p id="calc-status" className={error ? 'calc-status is-error' : 'calc-status'} role={error ? 'alert' : undefined}>
+            {error ? (
+              MESSAGES[error]
+            ) : status === 'loading' ? (
+              'Loading Python…'
+            ) : status === 'failed' ? (
+              <>
+                Couldn't load Python.{' '}
+                <button type="button" className="lk-retry" onClick={retryCalcEngine}>
+                  Try again
+                </button>
+              </>
+            ) : null}
+          </p>
+        </div>
 
         <div className="calc-bar">
           <div className="calc-tabs" role="tablist" aria-label="Keypad">
@@ -271,15 +270,19 @@ export function CalculatorTool() {
               </button>
             ))}
           </div>
-          <div className="lk-lang calc-angle" role="group" aria-label="Satuan sudut">
-            {(['rad', 'deg'] as const).map((a) => (
-              <button key={a} type="button" aria-pressed={angle === a} onClick={() => setAngle(a)} title={a === 'deg' ? 'Derajat' : 'Radian'}>
-                {a.toUpperCase()}
-              </button>
-            ))}
-          </div>
-          <button type="button" className="calc-clear" onClick={clearAll} title="Hapus masukan dan riwayat">
-            Clear all
+          <button
+            type="button"
+            className="calc-angle"
+            onClick={() => setAngle(angle === 'deg' ? 'rad' : 'deg')}
+            aria-label={angle === 'deg' ? 'Satuan sudut: derajat. Ganti ke radian' : 'Satuan sudut: radian. Ganti ke derajat'}
+            title={angle === 'deg' ? 'Derajat (ketuk untuk radian)' : 'Radian (ketuk untuk derajat)'}
+          >
+            {angle.toUpperCase()}
+          </button>
+          <button type="button" className="calc-clear" onClick={clearAll} aria-label="Hapus semua" title="Hapus semua">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
+              <path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </button>
         </div>
 
