@@ -1,8 +1,8 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { clearExitOnRestore, leaveTo } from '../lib/leave';
-import { AppFrame } from './AppFrame';
 import { Clock } from './Clock';
+import { LocalKeyTool } from './LocalKeyTool';
 import { FolderModal } from './FolderModal';
 import { FADE } from './motion';
 import { ProjectTile } from './ProjectTile';
@@ -16,8 +16,6 @@ type Folder = 'projects' | 'tools';
 type Win = { kind: 'projects' } | { kind: 'app'; id: Runnable['id'] };
 
 const PROJECTS_SIZE = { w: 620, h: 760 };
-/** cutefish window-manager.js: iframe ditambahkan 110 ms setelah jendela mulai tumbuh */
-const FRAME_DELAY_MS = 110;
 const MOBILE_MAX = 767;
 
 /** Ukuran layar + safe area iPhone (dibaca dari elemen probe ber-padding env(safe-area-inset-*)). */
@@ -350,8 +348,8 @@ function ToolWindowFor({
   const tool = runnableById(win.id);
   return (
     <ToolWindow id={tool.id} title={tool.name} {...common}>
-      {/* seperti cutefish: iframe dipasang 110 ms setelah jendela mulai tumbuh, lalu memudar masuk saat termuat */}
-      <AppFrame tool={tool} onEscape={onClose} mountAfterMs={reduced ? 0 : FRAME_DELAY_MS} />
+      {/* tool native seperti di desktop cutefish (bukan iframe web app) */}
+      <LocalKeyTool />
     </ToolWindow>
   );
 }
