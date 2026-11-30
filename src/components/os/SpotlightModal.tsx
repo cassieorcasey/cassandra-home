@@ -2,6 +2,7 @@ import { Icon } from '../ui/Icon';
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { apps } from '../../config/apps.config';
+import { EASE_ARR } from '../../config/motion';
 import { AppTile } from '../ui/AppTile';
 import type { AppId, RectSnapshot } from '../../types/os';
 
@@ -62,10 +63,11 @@ export function SpotlightModal({ reduced, onClose, onLaunch }: Props) {
         role="dialog"
         aria-modal="true"
         aria-label="Cari aplikasi"
-        initial={reduced ? { opacity: 0 } : { opacity: 0, y: -12, scale: 0.97 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={reduced ? { opacity: 0, transition: EXIT } : { opacity: 0, y: -8, scale: 0.98, transition: EXIT }}
-        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+        // tween pendek kurva cutefish (dulu pegas yang memantul di atas blur)
+        initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={reduced ? { opacity: 0, transition: EXIT } : { opacity: 0, scale: 0.98, transition: EXIT }}
+        transition={reduced ? { duration: 0.12 } : { duration: 0.22, ease: EASE_ARR }}
       >
         <div className="spotlight-field">
           <Icon name="search" />

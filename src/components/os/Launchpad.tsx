@@ -1,7 +1,6 @@
-import { motion } from 'motion/react';
 import { Fragment, memo, useCallback, useEffect, useRef, useState } from 'react';
 import { apps } from '../../config/apps.config';
-import { WINDOW_MORPH } from '../../config/motion';
+import { EASE, WINDOW_MORPH } from '../../config/motion';
 import { clearExitOnRestore } from '../../lib/leave';
 import type { AppId } from '../../types/os';
 import { RotatingGreeting } from '../ui/RotatingGreeting';
@@ -114,17 +113,16 @@ function LaunchpadView({ dim, barShown, running, reduced, onLaunch, registerTile
   }, []);
 
   return (
-    <motion.main
+    <main
       className={barShown ? 'launchpad has-bar' : 'launchpad'}
       inert={hidden}
       aria-hidden={hidden}
-      animate={{ opacity: dim === 'away' ? 0 : dim === 'dim' ? 0.65 : 1, scale: hidden && !reduced ? 0.98 : 1 }}
-      // kembali (tutup) secepat morph tutup agar kartu sudah di skala 1 saat proxy mendarat
-      transition={
-        reduced
-          ? { duration: WINDOW_MORPH.reducedFadeMs / 1000 }
-          : { duration: (hidden ? WINDOW_MORPH.openMs : WINDOW_MORPH.closeMs) / 1000, ease: [0.2, 0, 0, 1] }
-      }
+      // transisi CSS opacity + transform (compositor), kurva & durasi jendela cutefish
+      style={{
+        opacity: dim === 'away' ? 0 : dim === 'dim' ? 0.65 : 1,
+        transform: hidden && !reduced ? 'scale(0.98)' : 'scale(1)',
+        transition: `opacity ${reduced ? WINDOW_MORPH.reducedFadeMs : WINDOW_MORPH.openMs}ms ${EASE}, transform ${WINDOW_MORPH.openMs}ms ${EASE}`,
+      }}
     >
       <section className="hero">
         <p className="greeting enter" style={{ '--d': '60ms' } as React.CSSProperties}>
@@ -174,6 +172,6 @@ function LaunchpadView({ dim, barShown, running, reduced, onLaunch, registerTile
           </div>
         </section>
       </section>
-    </motion.main>
+    </main>
   );
 }

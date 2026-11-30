@@ -156,6 +156,18 @@ body {
   -webkit-backdrop-filter: blur(18px) saturate(135%);
   border: 1px solid var(--glass-border);
 }
+/* ponsel & layar sentuh: permukaan solid tanpa blur dan tanpa grain, seperti cutefish (blur di atas
+   iframe yang bergerak terlalu berat untuk GPU ponsel) */
+@media (max-width: 767px), (pointer: coarse) {
+  .glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--surface);
+  }
+  .wallpaper::after {
+    display: none;
+  }
+}
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .glass {
     background: var(--surface);
@@ -856,46 +868,14 @@ body.page-is-exiting {
   background: var(--surface);
   border: 1px solid var(--card-border);
   box-shadow: var(--shadow-lg);
+  /* semua gerak jendela = animasi transform + opacity (Web Animations API) dari kiri-atas */
+  transform-origin: 0 0;
   will-change: transform;
 }
 /* jendela yang di-minimize tak terlihat (opacity 0) tapi masih menutupi Home: jangan tangkap klik/scroll */
 .stage-window.is-hidden {
   pointer-events: none;
 }
-/* sudah pulang ke kartu lewat morph: sembunyi di frame yang sama (tanpa kedip permukaan) */
-.stage-window.is-collapsed {
-  visibility: hidden;
-}
-/* selama morph permukaan & bayangan digambar proxy di bawahnya; jendela hanya menyumbang
-   konten yang dipotong ke kotak proxy */
-.stage-window.is-morphing {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-}
-
-/* ---- Tile-to-Window Morph: proxy permukaan + ikon (portal ke <body>) ----
-   Di atas Launchpad (10), di bawah jendela aktif (30) dan Multitask Bar (40). */
-.flight-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 25;
-  pointer-events: none;
-}
-.flight-shell {
-  position: fixed;
-  overflow: hidden;
-  background: var(--surface);
-  /* tanpa border/bayangan: clip-path memotongnya; bentuk bergerak hanya lewat clip (cat ulang murah) */
-  will-change: clip-path;
-}
-.flight-icon {
-  position: absolute;
-  left: 0;
-  top: 0;
-  display: grid;
-}
-
 /* ---- Split Screens: cincin penanda jendela yang difokus bila lebih dari satu tampil ---- */
 .stage-window.is-split.is-focused {
   box-shadow:
@@ -1205,13 +1185,16 @@ body.page-is-exiting {
 
 
 /* ---- Screen Swipe ----
-   Lapisan semua jendela; ikut offset seret header (x). Kotak penuh di (0,0), jadi posisi
-   jendela (fixed) tidak berubah walau lapisan ini membentuk containing block. Di atas proxy morph (25). */
+   Lapisan semua jendela (windows-stage cutefish): ganti layar = satu translateX lapisan ini
+   (420 ms, diatur App lewat Web Animations API), seret header = transform langsung. Transform selalu
+   ada (translateX(0px), bukan none) supaya containing block jendela fixed tidak pernah berganti. */
 .stage-track {
   position: fixed;
   inset: 0;
   z-index: 30;
   pointer-events: none;
+  transform: translateX(0px);
+  will-change: transform;
 }
 .stage-track .stage-window:not(.is-hidden) {
   pointer-events: auto;

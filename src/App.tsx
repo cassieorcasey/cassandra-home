@@ -1,5 +1,5 @@
-import { animate, AnimatePresence, motion, MotionConfig, useMotionValue, useReducedMotion } from 'motion/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'motion/react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { usePerfLite } from './hooks/usePerfLite';
 import { useIframeFocus } from './hooks/useIframeFocus';
 import { useShortcuts } from './hooks/useShortcuts';
@@ -9,18 +9,17 @@ import { Launchpad, type LaunchpadDim } from './components/os/Launchpad';
 import { SpotlightModal } from './components/os/SpotlightModal';
 import { StageWindow, type Placement } from './components/os/StageWindow';
 import { TaskBar } from './components/os/TaskBar';
-import { FlightLayer } from './components/stage/FlightLayer';
 import { IconFlight, type IconFlightSpec } from './components/stage/IconFlight';
-import { useMorph } from './hooks/useMorph';
 import { stageRect, useViewport } from './hooks/useViewport';
 import { isLive, tabIds, useWindowManager, type WindowActions } from './hooks/useWindowManager';
 import { clampRatio, EVEN, screenFrame, screenLayout, screenShift, splitLines, type PeekSpec, type SplitLine, type SplitRatios } from './lib/screens';
 import { clampPage, nextPageFromSwipe, pageCount, pageOf, screenCapacity, tabSlotRect, TB_ICON } from './lib/taskbar';
 import { Icon } from './components/ui/Icon';
+import { EASE, EASE_ARR, SCREEN_MS } from './config/motion';
+import { cancelAnimations } from './lib/flip';
+import { probeBusy } from './lib/perfProbe';
 import type { AppId, Rect, RectSnapshot } from './types/os';
 
-/** Pegas geser layar (sama dengan halaman bar). */
-const SCREEN_SPRING = { type: 'spring', stiffness: 420, damping: 38 } as const;
 /** Atur posisi (desktop): tahan jendela yang diseret sedekat ini dengan tepi selama ini → pindah layar. */
 const ARRANGE_EDGE = 52;
 const ARRANGE_EDGE_MS = 380;
@@ -41,8 +40,7 @@ export default function App() {
   const { state } = wm;
   const vp = useViewport();
   const reduced = !!useReducedMotion();
-  const lite = usePerfLite(); // perangkat lambat: jendela tetap morph, ikon terbang dilewati
-  const morph = useMorph();
+  const lite = usePerfLite(); // perangkat lambat: jendela tetap beranimasi, ikon terbang dilewati
   const [spotlight, setSpotlight] = useState(false);
 
   // turunan state.wins dimemo: identitasnya tetap selama jendela tidak berubah (komponen ber-memo tidak render)
@@ -70,6 +68,7 @@ export default function App() {
   const screens = pageCount(tabs.length, K);
   // ikon yang terbang dari tile ke tab baru; tab tujuan menyembunyikan ikonnya sampai mendarat
   const [iconFlight, setIconFlight] = useState<IconFlightSpec | null>(null);
+  const iconSeq = useRef(0);
   const running = useMemo(() => new Set(live.map((w) => w.id)), [live]);
 
   const stage = stageRect(vp, false);
@@ -186,10 +185,12 @@ export default function App() {
     const from = origin ?? wm.getTileRect(id) ?? centerFallback();
     if (known === -1 && source !== 'bar' && !lite) {
       const start = source === 'tile' ? iconIn(from, 68) : iconIn(from, TB_ICON);
-      setIconFlight({ key: performance.now(), id, from: start, to: tabSlotRect(vp, list.length, idx, s, K) });
+      iconSeq.current += 1;
+      setIconFlight({ key: iconSeq.current, id, from: start, to: tabSlotRect(vp, list.length, idx, s, K) });
     }
     const cell = layout(s, list, without(minimizedSet, id), s).get(id) ?? stage;
     wm.launch(id, { from, to: snap(cell), fade: false });
+    probeBusy(); // momen terberat (iframe dimuat sambil beranimasi): perangkat lambat → mode lite
   };
 
   /**
@@ -220,22 +221,40 @@ export default function App() {
     if (!rest.length) focusEl(`.app-card[data-app="${id}"]`);
   };
 
-  // ---- geser layar dengan kursor/jari: seluruh lapisan jendela mengikuti, lalu berpindah atau kembali
-  const dragX = useMotionValue(0);
-  const dragAnim = useRef<ReturnType<typeof animate> | null>(null);
+  // ---- geser layar: seluruh lapisan jendela digeser satu transform (windows-stage cutefish).
+  // Jendela diposisikan di koordinat lapisan (tidak bergantung layar aktif), jadi ganti layar hanya
+  // menggeser lapisan ini; tidak ada jendela yang dianimasikan satu per satu.
+  const trackX = screens > 1 ? -screen * screenShift(peekSpec) : 0;
+  const trackRef = useRef<HTMLDivElement>(null);
+  /** Geser lapisan dari posisi yang terlihat sekarang (termasuk seretan/animasi berjalan) ke `to`. */
+  const slideTrack = (to: number) => {
+    const el = trackRef.current;
+    if (!el) return;
+    const t = getComputedStyle(el).transform;
+    const from = t && t !== 'none' ? new DOMMatrixReadOnly(t).m41 : 0;
+    cancelAnimations(el);
+    el.style.transform = `translateX(${to}px)`;
+    if (reduced || Math.abs(from - to) < 0.5) return;
+    el.animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }], { duration: SCREEN_MS, easing: EASE });
+  };
+  // setelah layout effect jendela (anak dijalankan dulu): jendela mengukur lapisan di posisi lamanya
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => slideTrack(trackX), [trackX]);
   const dragScreen = (dx: number) => {
-    dragAnim.current?.stop();
+    const el = trackRef.current;
+    if (!el) return;
+    cancelAnimations(el);
     const atEdge = (dx > 0 && screen === 0) || (dx < 0 && screen >= screens - 1);
-    dragX.set(atEdge ? dx * 0.15 : dx); // tahanan karet di ujung
+    el.style.transform = `translateX(${trackX + (atEdge ? dx * 0.15 : dx)}px)`; // tahanan karet di ujung
   };
   /** Awal masa tenang sensor tepi (perpindahan layar / seretan dilepas). */
   const sensorQuietFrom = useRef(0);
   const endScreenDrag = (dx: number, v: number, cancelled: boolean) => {
     sensorQuietFrom.current = performance.now();
     const next = cancelled ? screen : nextPageFromSwipe(screen, tabs.length, dx, screens > 1 ? screenShift(peekSpec) : vp.w, v, K);
+    // pindah: effect trackX meluncurkan lapisan dari posisi seret; tetap: kembali dari posisi seret
     if (next !== screen) goScreen(next);
-    // jendela meluncur ke posisi layar barunya sementara offset seret kembali ke 0: geraknya menyambung
-    dragAnim.current = animate(dragX, 0, reduced ? { duration: 0 } : SCREEN_SPRING);
+    else slideTrack(trackX);
   };
 
   // ---- atur posisi (desktop): seret header, lepas di atas jendela lain = tukar; tahan di tepi = pindah layar
@@ -314,6 +333,7 @@ export default function App() {
       else wm.toggleExpand();
     },
     markReady: wm.markReady,
+    landed: wm.landed,
     goToScreen: (s) => goScreen(s),
     dragScreen,
     endScreenDrag,
@@ -338,6 +358,7 @@ export default function App() {
     refresh: (id) => actionsRef.current.refresh(id),
     toggleExpand: (id) => actionsRef.current.toggleExpand(id),
     markReady: (id) => actionsRef.current.markReady(id),
+    landed: (key) => actionsRef.current.landed(key),
     goToScreen: (s) => actionsRef.current.goToScreen(s),
     dragScreen: (dx) => actionsRef.current.dragScreen(dx),
     endScreenDrag: (dx, v, c) => actionsRef.current.endScreenDrag(dx, v, c),
@@ -442,7 +463,7 @@ export default function App() {
       <Launchpad dim={dim} barShown={tabs.length > 0} running={running} reduced={reduced} onLaunch={launchFromCard} registerTile={wm.registerTileElement} />
 
       {/* lapisan geser layar: semua jendela ikut offset seret; posisi tetap (fixed) jendela tidak berubah */}
-      <motion.div className={resizing ? 'stage-track is-resizing' : 'stage-track'} style={{ x: dragX }}>
+      <div ref={trackRef} className={resizing ? 'stage-track is-resizing' : 'stage-track'}>
         <AnimatePresence>
           {/* urutan DOM tetap (per sesi): menukar urutan tab tidak boleh memindahkan elemen jendela,
               karena itu memutus pointer capture jendela yang sedang diseret */}
@@ -451,18 +472,20 @@ export default function App() {
             let placement: Placement;
             let target;
             if (morphing?.phase === 'closing') {
-              // pulang ke kartu/tab: jendela diam di kotak asalnya, proxy yang menyusut
+              // perkecil ke tab: jendela tetap di kotak asalnya, animasinya yang menyusut ke tab
               placement = 'hidden';
               const b = morphing.from;
-              target = { x: b.left, y: b.top, w: b.width, h: b.height, scale: 1, opacity: 1 };
+              target = { x: b.left - trackX, y: b.top, w: b.width, h: b.height, scale: 1, opacity: 1 };
             } else if (!isLive(win) || win.minimized) {
               placement = 'hidden';
               // tetap di selnya agar memulihkan dari tab tidak melompat
-              target = { ...cellOf(win.id), scale: 1, opacity: 0 };
+              const c = cellOf(win.id);
+              target = { ...c, x: c.x - trackX, scale: 1, opacity: 0 };
             } else {
               // layar lain sudah tergeser oleh bingkai layarnya (screenFrame); tetangga mengintip di tepi
               placement = screenOf(win.id) === screen ? 'stage' : 'offscreen';
-              target = { ...cellOf(win.id), scale: 1, opacity: 1 };
+              const c = cellOf(win.id);
+              target = { ...c, x: c.x - trackX, scale: 1, opacity: 1 };
             }
             return (
               <StageWindow
@@ -472,13 +495,14 @@ export default function App() {
                 focused={win.id === focusedId}
                 split={visibleNow.length > 1}
                 target={target}
-                morph={morphing ? morph : null}
+                flight={morphing}
                 mobile={vp.mobile}
                 expanded={state.expanded && win.id === focusedId}
                 canSwitch={screens > 1}
                 arrange={!vp.mobile && tabs.length > 1}
                 resizable={!vp.mobile && !state.expanded && visibleNow.length === 1 && visibleNow[0] === win.id}
                 bounds={frameOf(screenOf(win.id))}
+                trackX={trackX}
                 instant={resizing}
                 dropTarget={dropTarget === win.id}
                 peekTo={!isLive(win) || win.minimized || screenOf(win.id) === screen ? null : screenOf(win.id)}
@@ -489,7 +513,7 @@ export default function App() {
             );
           })}
         </AnimatePresence>
-      </motion.div>
+      </div>
 
       {lines.map((l) => (
         <div
@@ -542,7 +566,7 @@ export default function App() {
             initial={reduced ? { opacity: 0 } : { y: '140%' }}
             animate={reduced ? { opacity: 1 } : { y: 0 }}
             exit={reduced ? { opacity: 0 } : { y: '140%' }}
-            transition={reduced ? { duration: 0.12 } : { type: 'spring', stiffness: 380, damping: 34 }}
+            transition={reduced ? { duration: 0.12 } : { duration: 0.38, ease: EASE_ARR }}
           >
             <TaskBar
               tabs={tabs}
@@ -563,7 +587,6 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <FlightLayer flight={flight} morph={morph} onLanded={wm.landed} />
       <IconFlight flight={iconFlight} onDone={(key) => setIconFlight((f) => (f && f.key === key ? null : f))} />
 
       <AnimatePresence>

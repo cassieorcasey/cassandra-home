@@ -36,6 +36,7 @@
   margin: 0 -2px;
   padding: 0 2px;
   box-sizing: content-box;
+  transition: width 380ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .tb-rows {
   display: flex;
@@ -162,7 +163,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .tb-tab,
-  .tb-launch {
+  .tb-launch,
+  .tb-viewport {
     transition: none;
   }
 }

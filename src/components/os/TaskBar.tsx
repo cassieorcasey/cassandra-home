@@ -4,12 +4,14 @@ import { appById, apps } from '../../config/apps.config';
 import { BAR_H, nextPageFromSwipe, pageCount, pageOf, pageSlots, slotsWidth, TB_ICON, TB_SLOT } from '../../lib/taskbar';
 import type { AppId, RectSnapshot } from '../../types/os';
 import { AppTile } from '../ui/AppTile';
+import { EASE_ARR, SCREEN_MS } from '../../config/motion';
 
 const AXIS_LOCK = 10;
 const ROW_SWIPE = 24;
 const LONG_PRESS_MS = 450;
 const WHEEL_LOCK_MS = 250;
-const SPRING = { type: 'spring', stiffness: 420, damping: 38 } as const;
+/** Geser halaman/baris bar: tween kurva cutefish (sama dengan geser layar), bukan pegas. */
+const SPRING = { duration: SCREEN_MS / 1000, ease: EASE_ARR } as const;
 
 
 const rectOf = (el: Element): RectSnapshot => {
@@ -218,7 +220,8 @@ function TaskBarView({ tabs, activeId, minimized, row, page, perPage, onRow, onP
           onClick={() => onRow(row === 0 ? 1 : 0)}
         />
       )}
-      <motion.div className="tb-viewport" animate={{ width: slotsWidth(slots) }} transition={reduced ? { duration: 0 } : SPRING} initial={false}>
+      {/* lebar berubah lewat transisi CSS (seperti dock cutefish), tanpa loop JS per frame */}
+      <div className="tb-viewport" style={{ width: slotsWidth(slots) }}>
         <motion.div className="tb-rows" style={{ y: rowsY }}>
           <div className="tb-row" aria-hidden={row !== 0 || undefined} inert={row !== 0 || undefined}>
             <motion.div className="tb-track" style={{ x: trackX }}>
@@ -282,7 +285,7 @@ function TaskBarView({ tabs, activeId, minimized, row, page, perPage, onRow, onP
             </div>
           </div>
         </motion.div>
-      </motion.div>
+      </div>
       {row === 0 && pages > 1 && (
         <div className="tb-pages" aria-label={`Halaman ${page + 1} dari ${pages}`}>
           {Array.from({ length: pages }, (_, i) => (

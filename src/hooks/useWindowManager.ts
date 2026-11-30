@@ -235,6 +235,8 @@ export interface WindowActions {
   /** Jendela ini sementara memenuhi stage (atau kembali ke grid). */
   toggleExpand: (id: AppId) => void;
   markReady: (id: AppId) => void;
+  /** Morph buka/minimize jendela selesai (kunci basi diabaikan reducer). */
+  landed: (key: number) => void;
   /** Pindah ke layar `s` (mis. klik jendela yang mengintip di tepi). */
   goToScreen: (s: number) => void;
   /** Header diseret ke samping sejauh `dx`: seluruh layar mengikuti. */

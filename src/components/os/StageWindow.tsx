@@ -1,14 +1,14 @@
 import { Icon } from '../ui/Icon';
-import { motion } from 'motion/react';
-import { memo, useEffect, useRef, useState } from 'react';
+import { motion, usePresence } from 'motion/react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { appById } from '../../config/apps.config';
 import type { Win, WindowActions } from '../../hooks/useWindowManager';
-import type { AppId, Rect } from '../../types/os';
+import type { AppId, Flight, Rect } from '../../types/os';
 import { resizeRect, type ResizeEdge } from '../../lib/screens';
+import { boxTransform, cancelAnimations, IDENTITY, sameBox, type Box } from '../../lib/flip';
 import { AppTile } from '../ui/AppTile';
-import { WINDOW_CLOSE, WINDOW_MORPH } from '../../config/motion';
-import type { Morph } from '../../hooks/useMorph';
+import { EASE, WINDOW_CLOSE, WINDOW_MORPH } from '../../config/motion';
 
 /**
  * stage: tampil di sel grid layar aktif; offscreen: di sel layarnya sendiri tapi digeser ke
@@ -23,9 +23,10 @@ interface Props {
   focused: boolean;
   /** Lebih dari satu jendela tampil di layar ini: jendela yang difokus diberi cincin penanda. */
   split: boolean;
+  /** Kotak jendela dalam koordinat lapisan `.stage-track` (bukan viewport). */
   target: { x: number; y: number; w: number; h: number; scale: number; opacity: number };
-  /** Nilai live morph bila jendela ini sedang membuka/menutup lewat Tile-to-Window Morph. */
-  morph: Morph | null;
+  /** Morph buka (kartu/tab → jendela) atau minimize (jendela → tab) milik jendela ini; rect-nya di koordinat viewport. */
+  flight: Flight | null;
   mobile: boolean;
   expanded: boolean;
   /** Ada layar lain: header bisa diseret ke samping untuk pindah layar (kursor grab). */
@@ -38,9 +39,11 @@ interface Props {
   dropTarget: boolean;
   /** Desktop, satu-satunya jendela di layarnya: tepi & sudut bisa ditarik untuk mengubah ukuran. */
   resizable: boolean;
-  /** Bingkai layar jendela ini (batas ukuran bebas). */
+  /** Bingkai layar jendela ini (batas ukuran bebas), koordinat viewport. */
   bounds: Rect;
-  /** Garis pembatas sedang diseret: ikuti target seketika, tanpa pegas. */
+  /** Selisih koordinat lapisan → viewport saat layar aktif tampil (translateX `.stage-track`). */
+  trackX: number;
+  /** Garis pembatas sedang diseret: ikuti target seketika, tanpa animasi. */
   instant: boolean;
   reduced: boolean;
   wm: WindowActions;
@@ -48,14 +51,11 @@ interface Props {
   onFrameKey: (e: KeyboardEvent, from: AppId) => void;
 }
 
-const spring = { type: 'spring', stiffness: 340, damping: 30, mass: 0.9 } as const;
-const reducedFade = WINDOW_MORPH.reducedFadeMs / 1000;
 const LOAD_TIMEOUT_MS = 15000;
-/** Tinggi header jendela (CSS .window-header) dan garis tepi 1 px tiap sisi: selisih jendela → area isi. */
-const HEADER_H = 48;
-const EDGE = 2;
-/** Batas waktu memaku iframe bila animasi tidak melaporkan selesai. */
-const PIN_SETTLE_MS = 700;
+/** Cadangan bila `finish` animasi tidak pernah datang (mis. dibatalkan animasi lain). */
+const SAFETY_MS = 1400;
+/** Jendela muncul/hilang tanpa morph (fokus ke jendela yang diperkecil, reduced motion). */
+const FADE_MS = 140;
 
 const EDGES: ResizeEdge[] = ['e', 'w', 's', 'se', 'sw'];
 const CURSOR: Record<ResizeEdge, string> = { e: 'ew-resize', w: 'ew-resize', s: 'ns-resize', se: 'nwse-resize', sw: 'nesw-resize' };
@@ -72,9 +72,6 @@ const FLICK_SPEED = 0.6; // px/ms: sentakan cepat cukup separuh ambang
 
 interface Gesture {
   pointerId: number;
-  /** titik pegangan di dalam jendela (desktop, atur posisi) */
-  gx: number;
-  gy: number;
   /** posisi kursor terakhir */
   cx: number;
   cy: number;
@@ -87,6 +84,10 @@ interface Gesture {
   t: number;
   /** kecepatan terakhir (px/ms) pada sumbu terkunci */
   v: number;
+  /** pergeseran jendela yang sedang tampil (seret desktop / tarik ke bawah ponsel) */
+  ox: number;
+  oy: number;
+  raf: number;
 }
 
 /** Render ulang hanya bila sesuatu yang memengaruhi jendela ini berubah (bukan setiap render App). */
@@ -101,7 +102,7 @@ function propsEqual(a: Props, b: Props) {
     sameRect(a.target, b.target) &&
     a.target.scale === b.target.scale &&
     a.target.opacity === b.target.opacity &&
-    a.morph === b.morph &&
+    a.flight === b.flight &&
     a.mobile === b.mobile &&
     a.expanded === b.expanded &&
     a.canSwitch === b.canSwitch &&
@@ -110,6 +111,7 @@ function propsEqual(a: Props, b: Props) {
     a.dropTarget === b.dropTarget &&
     a.resizable === b.resizable &&
     sameRect(a.bounds, b.bounds) &&
+    a.trackX === b.trackX &&
     a.instant === b.instant &&
     a.reduced === b.reduced &&
     a.wm === b.wm &&
@@ -119,84 +121,233 @@ function propsEqual(a: Props, b: Props) {
 
 export const StageWindow = memo(StageWindowView, propsEqual);
 
-function StageWindowView({ win, placement, focused, split, target, morph, mobile, expanded, canSwitch, peekTo, arrange, dropTarget, resizable, bounds, instant, reduced, wm, onFrameKey }: Props) {
+const boxOf = (r: { x: number; y: number; w: number; h: number }): Box => ({ left: r.x, top: r.y, width: r.w, height: r.h });
+
+/** Translasi X lapisan induk saat ini (termasuk animasi geser layar yang sedang berjalan). */
+function parentX(el: HTMLElement) {
+  const p = el.parentElement;
+  if (!p) return 0;
+  const t = getComputedStyle(p).transform;
+  return t && t !== 'none' ? new DOMMatrixReadOnly(t).m41 : 0;
+}
+
+/**
+ * Kotak yang terlihat sekarang (koordinat lapisan) dan opasitasnya: kotak tata letak `laid` ditambah
+ * transform animasi yang sedang berjalan (origin 0 0, hanya translate + scale).
+ */
+function visualOf(el: HTMLElement, laid: Box): { box: Box; opacity: number } {
+  const cs = getComputedStyle(el);
+  const opacity = parseFloat(cs.opacity);
+  if (!cs.transform || cs.transform === 'none') return { box: laid, opacity: Number.isFinite(opacity) ? opacity : 1 };
+  const m = new DOMMatrixReadOnly(cs.transform);
+  return {
+    box: { left: laid.left + m.m41, top: laid.top + m.m42, width: laid.width * m.m11, height: laid.height * m.m22 },
+    opacity: Number.isFinite(opacity) ? opacity : 1,
+  };
+}
+
+function StageWindowView({ win, placement, focused, split, target, flight, mobile, expanded, canSwitch, peekTo, arrange, dropTarget, resizable, bounds, trackX, instant, reduced, wm, onFrameKey }: Props) {
   const app = appById(win.id);
+  const elRef = useRef<HTMLElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const placed = placement === 'stage';
+  const hidden = placement === 'hidden';
   const loading = win.load === 'loading';
   /** Header setiap jendela yang tampil bisa diseret: samping = geser seluruh layar (semua perangkat),
    *  bawah = perkecil (ponsel). */
-  const swipeable = placed && !morph;
-  /** Sudah pulang ke kartu/tab lewat morph: sembunyi seketika (konten sudah pudar, permukaan
-   *  jendela tidak boleh berkedip sekejap di ukuran penuh saat proxy dilepas). */
-  const collapsed = placement === 'hidden' && win.minimized && !reduced && !morph;
+  const swipeable = placed && !flight;
 
-  // ---- geser sementara selama swipe (jendela mengikuti jari)
-  const [offset, setOffset] = useState<{ x: number; y: number } | null>(null);
-  // ---- ubah ukuran jendela tunggal lewat tepi/sudut: geometri live selama seret, disimpan saat dilepas
-  const [live, setLive] = useState<Rect | null>(null);
+  // ================= animasi (Web Animations API, transform + opacity saja, seperti cutefish)
+  /** Kotak yang sekarang terpasang di style (left/top/width/height), koordinat lapisan. */
+  const laid = useRef<Box | null>(null);
+  const wasHidden = useRef(hidden);
+  const flightKey = useRef<number | null>(null);
+  const box = boxOf(target);
+
+  useLayoutEffect(() => {
+    const el = elRef.current!;
+    const prev = laid.current;
+    laid.current = box;
+    const prevHidden = wasHidden.current;
+    wasHidden.current = hidden;
+    const running = el.getAnimations().length > 0;
+    // kotak & opasitas yang terlihat di frame ini, dihitung sebelum animasi lama dibatalkan
+    const seen = prev ? (running ? visualOf(el, prev) : { box: prev, opacity: prevHidden ? 0 : 1 }) : null;
+
+    // ---- morph buka / minimize (flight baru untuk jendela ini)
+    if (flight && flight.key !== flightKey.current) {
+      flightKey.current = flight.key;
+      const key = flight.key;
+      // rect flight di viewport → koordinat lapisan (lapisan bisa sedang bergeser)
+      const dx = parentX(el);
+      const toLayer = (r: Flight['from']): Box => ({ left: r.left - dx, top: r.top, width: r.width, height: r.height });
+      const opening = flight.phase === 'opening';
+      // interupsi (mis. minimize saat masih membuka): berangkat dari yang terlihat, tanpa lompatan
+      const continuing = running && seen && !prevHidden;
+      const start = continuing ? seen.box : opening ? toLayer(flight.from) : (seen?.box ?? box);
+      const end = opening ? box : toLayer(flight.to);
+      const o0 = continuing ? seen.opacity : opening ? 0.2 : 1;
+      cancelAnimations(el);
+      el.style.transformOrigin = '0 0';
+      const a = el.animate(
+        [
+          { opacity: o0, transform: boxTransform(box, start), visibility: 'visible' },
+          { opacity: opening ? 1 : 0, transform: opening ? IDENTITY : boxTransform(box, end), visibility: 'visible' },
+        ],
+        { duration: opening ? WINDOW_MORPH.openMs : WINDOW_MORPH.closeMs, easing: EASE },
+      );
+      let done = false;
+      const land = () => {
+        if (done) return;
+        done = true;
+        wm.landed(key); // kunci basi diabaikan reducer
+      };
+      a.onfinish = land;
+      window.setTimeout(land, SAFETY_MS);
+      return;
+    }
+    if (!flight) flightKey.current = null;
+    if (flight) return; // flight yang sama masih berjalan: biarkan
+
+    if (!prev || reduced || instant) {
+      // pertama dipasang / reduced motion: cukup crossfade
+      if (!prev && !hidden) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: WINDOW_MORPH.reducedFadeMs });
+      else if (reduced && prevHidden !== hidden) fade(el, hidden, WINDOW_MORPH.reducedFadeMs);
+      else if (instant && running) cancelAnimations(el);
+      return;
+    }
+    // ---- muncul/hilang tanpa morph (fokus ke jendela yang diperkecil, dsb.)
+    if (prevHidden !== hidden) {
+      fade(el, hidden, FADE_MS);
+      return;
+    }
+    if (hidden) return;
+    // ---- FLIP: tata letak berubah (app lain dibuka/ditutup, perbesar, tukar tempat): ukuran dipasang
+    //      sekali, lalu transform membawa jendela dari kotak yang terlihat ke kotak barunya
+    const from = seen!.box;
+    if (sameBox(from, box)) {
+      if (running && sameBox(prev, box)) return; // animasi menuju kotak ini sudah berjalan
+      cancelAnimations(el);
+      return;
+    }
+    cancelAnimations(el);
+    el.style.transformOrigin = '0 0';
+    el.animate([{ transform: boxTransform(box, from), opacity: seen!.opacity }, { transform: IDENTITY, opacity: 1 }], {
+      duration: WINDOW_MORPH.layoutMs,
+      easing: EASE,
+    });
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [flight?.key, box.left, box.top, box.width, box.height, hidden]);
+
+  // ---- ditutup: pudar + mengecil ke 0.85 di tempatnya (cutefish), lalu DOM dilepas
+  const [isPresent, safeToRemove] = usePresence();
+  useEffect(() => {
+    if (isPresent) return;
+    const el = elRef.current;
+    const laidBox = laid.current;
+    if (!el || !laidBox || hidden) {
+      safeToRemove?.();
+      return;
+    }
+    const { box: v, opacity } = visualOf(el, laidBox);
+    cancelAnimations(el);
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      safeToRemove?.();
+    };
+    const k = WINDOW_CLOSE.scale;
+    const shrunk: Box = { left: v.left + (v.width * (1 - k)) / 2, top: v.top + (v.height * (1 - k)) / 2, width: v.width * k, height: v.height * k };
+    el.style.transformOrigin = '0 0';
+    const a = reduced
+      ? el.animate([{ opacity }, { opacity: 0 }], { duration: WINDOW_MORPH.reducedFadeMs, fill: 'forwards' })
+      : el.animate(
+          [
+            { opacity, transform: boxTransform(laidBox, v) },
+            { opacity: 0, transform: boxTransform(laidBox, shrunk) },
+          ],
+          { duration: WINDOW_CLOSE.ms, easing: EASE, fill: 'forwards' },
+        );
+    a.onfinish = finish;
+    const t = window.setTimeout(finish, WINDOW_CLOSE.ms + 300);
+    return () => window.clearTimeout(t);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPresent]);
+
+  // ================= ubah ukuran jendela tunggal lewat tepi/sudut: langsung ke style per frame,
+  // disimpan (setCustomSize) saat dilepas
   const [held, setHeld] = useState<ResizeEdge | null>(null);
-  const resize = useRef<{ id: number; edge: ResizeEdge; sx: number; sy: number; start: Rect } | null>(null);
+  const resize = useRef<{ id: number; edge: ResizeEdge; sx: number; sy: number; px: number; py: number; start: Rect; last: Rect; raf: number } | null>(null);
+  /** kotak viewport → koordinat lapisan, lalu langsung ke style */
+  const place = (r: Rect) => {
+    const el = elRef.current!;
+    const b: Box = { left: r.x - trackX, top: r.y, width: r.w, height: r.h };
+    el.style.left = `${b.left}px`;
+    el.style.top = `${b.top}px`;
+    el.style.width = `${b.width}px`;
+    el.style.height = `${b.height}px`;
+    laid.current = b;
+  };
   const onResizeDown = (e: ReactPointerEvent<HTMLElement>, edge: ResizeEdge) => {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
-    resize.current = { id: e.pointerId, edge, sx: e.clientX, sy: e.clientY, start: { x: target.x, y: target.y, w: target.w, h: target.h } };
+    cancelAnimations(elRef.current!);
+    const start = { x: target.x + trackX, y: target.y, w: target.w, h: target.h };
+    resize.current = { id: e.pointerId, edge, sx: e.clientX, sy: e.clientY, px: e.clientX, py: e.clientY, start, last: start, raf: 0 };
     setHeld(edge);
     if (!focused) wm.focus(win.id);
+  };
+  const resizeStep = (r: NonNullable<typeof resize.current>) => {
+    r.last = resizeRect(r.start, r.edge, r.px - r.sx, r.py - r.sy, bounds);
+    place(r.last);
   };
   const onResizeMove = (e: ReactPointerEvent<HTMLElement>) => {
     const r = resize.current;
     if (!r || r.id !== e.pointerId) return;
-    setLive(resizeRect(r.start, r.edge, e.clientX - r.sx, e.clientY - r.sy, bounds));
+    r.px = e.clientX;
+    r.py = e.clientY;
+    if (!r.raf)
+      r.raf = requestAnimationFrame(() => {
+        r.raf = 0;
+        resizeStep(r);
+      });
   };
   const onResizeUp = (e: ReactPointerEvent<HTMLElement>) => {
     const r = resize.current;
     if (!r || r.id !== e.pointerId) return;
     resize.current = null;
+    cancelAnimationFrame(r.raf);
+    resizeStep(r);
     setHeld(null);
-    if (live) wm.setCustomSize(win.id, live);
-    setLive(null);
+    if (!sameRect(r.last, r.start)) wm.setCustomSize(win.id, r.last);
   };
 
-  // ---- ukuran isi iframe:
-  //  - diseret (garis pembatas / sudut): iframe ikut ukuran jendela secara live, seperti jendela native;
-  //  - beranimasi ke ukuran baru (grid berubah, perbesar): iframe dipaku di ukuran terbesar antara ukuran
-  //    terakhir dan tujuan, lalu menyesuaikan sekali di akhir (tidak me-layout ulang app tiap frame).
-  const [settled, setSettled] = useState({ w: target.w, h: target.h });
-  const curW = live ? live.w : target.w;
-  const curH = live ? live.h : target.h;
-  const holding = instant || !!live;
-  const pin =
-    reduced || !placed || holding || (settled.w === curW && settled.h === curH)
-      ? null
-      : { w: Math.max(settled.w, curW), h: Math.max(settled.h, curH) };
-  // selesai menyeret: ukuran terakhir sudah tampil live, jadi itulah ukuran settle. Disesuaikan saat render
-  // (sekali per lepas, bukan per frame), jadi tidak ada frame berpaku di antaranya.
-  const [wasHolding, setWasHolding] = useState(holding);
-  if (wasHolding !== holding) {
-    setWasHolding(holding);
-    if (!holding && (settled.w !== curW || settled.h !== curH)) setSettled({ w: curW, h: curH });
-  }
-  const unpin = () => {
-    if (!holding && (settled.w !== curW || settled.h !== curH)) setSettled({ w: curW, h: curH });
-  };
-  // cadangan bila animasi tidak memicu onAnimationComplete (mis. ukuran akhir sama dengan seretan terakhir)
-  const pinned = !!pin;
-  useEffect(() => {
-    if (!pinned || holding) return;
-    const t = window.setTimeout(() => setSettled({ w: curW, h: curH }), PIN_SETTLE_MS);
-    return () => window.clearTimeout(t);
-  }, [pinned, holding, curW, curH]);
-
-  /** Desktop: posisi kiri-atas jendela yang sedang diseret (menempel ke titik pegangan kursor). */
-  const [free, setFree] = useState<{ x: number; y: number } | null>(null);
-  /** Header sedang diseret (layar mengikuti kursor): iframe tidak boleh mencuri pointer. */
+  // ================= seret header: desktop = atur posisi (bebas dua sumbu); ponsel = samping pindah layar,
+  // bawah perkecil. Gerak jendela ditulis langsung ke transform satu kali per frame.
+  /** Desktop: jendela sedang diseret (di atas jendela lain). */
+  const [free, setFree] = useState(false);
+  /** Header sedang diseret: iframe tidak boleh mencuri pointer. */
   const [dragging, setDragging] = useState(false);
   const gesture = useRef<Gesture | null>(null);
   /** Seretan baru saja selesai (arah sempat terkunci): telan klik yang menyusul pointerup. */
   const draggedRef = useRef(false);
+
+  const shift = (g: Gesture) => {
+    const el = elRef.current!;
+    el.style.transform = g.ox || g.oy ? `translate(${g.ox}px, ${g.oy}px)` : '';
+  };
+  /** Lepas pergeseran seret: jendela meluncur dari posisinya sekarang kembali ke kotaknya (atau ke kotak baru). */
+  const release = (g: Gesture) => {
+    const el = elRef.current!;
+    el.style.transform = '';
+    const b = laid.current;
+    if (!b || (!g.ox && !g.oy) || reduced) return;
+    el.style.transformOrigin = '0 0';
+    el.animate([{ transform: `translate(${g.ox}px, ${g.oy}px) scale(1, 1)` }, { transform: IDENTITY }], { duration: WINDOW_MORPH.layoutMs, easing: EASE });
+  };
 
   const onHeaderDown = (e: ReactPointerEvent<HTMLElement>) => {
     if (!swipeable || e.button !== 0 || (e.target as Element).closest(NO_DRAG)) return;
@@ -204,20 +355,8 @@ function StageWindowView({ win, placement, focused, split, target, morph, mobile
     if (!mobile && !arrange) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    gesture.current = {
-      pointerId: e.pointerId,
-      gx: e.clientX - target.x,
-      gy: e.clientY - target.y,
-      cx: e.clientX,
-      cy: e.clientY,
-      sx: e.clientX,
-      sy: e.clientY,
-      axis: null,
-      dx: 0,
-      dy: 0,
-      t: e.timeStamp,
-      v: 0,
-    };
+    cancelAnimations(elRef.current!);
+    gesture.current = { pointerId: e.pointerId, cx: e.clientX, cy: e.clientY, sx: e.clientX, sy: e.clientY, axis: null, dx: 0, dy: 0, t: e.timeStamp, v: 0, ox: 0, oy: 0, raf: 0 };
     setDragging(true);
   };
 
@@ -233,9 +372,16 @@ function StageWindowView({ win, placement, focused, split, target, morph, mobile
       if (!g.axis) {
         if (Math.hypot(dx, dy) < SWIPE_LOCK) return;
         g.axis = 'x'; // tanda "sudah diseret" (untuk menelan klik susulan)
+        setFree(true);
       }
-      setFree({ x: e.clientX - g.gx, y: e.clientY - g.gy });
-      wm.dragHover(win.id, e.clientX, e.clientY);
+      g.ox = dx;
+      g.oy = dy;
+      if (!g.raf)
+        g.raf = requestAnimationFrame(() => {
+          g.raf = 0;
+          shift(g);
+          wm.dragHover(win.id, g.cx, g.cy);
+        });
       return;
     }
     if (!g.axis) {
@@ -248,15 +394,22 @@ function StageWindowView({ win, placement, focused, split, target, morph, mobile
     g.dx = dx;
     g.dy = dy;
     if (g.axis === 'x') wm.dragScreen(dx);
-    // tarik ke bawah (ponsel) memindahkan jendela ini saja; ke atas diberi tahanan karet
-    else if (mobile) setOffset({ x: 0, y: dy > 0 ? dy : dy * 0.15 });
+    else {
+      // tarik ke bawah (ponsel) memindahkan jendela ini saja; ke atas diberi tahanan karet
+      g.oy = dy > 0 ? dy : dy * 0.15;
+      if (!g.raf)
+        g.raf = requestAnimationFrame(() => {
+          g.raf = 0;
+          shift(g);
+        });
+    }
   };
 
   const end = (commit: boolean) => {
     const g = gesture.current;
     if (!g) return;
     gesture.current = null;
-    setOffset(null);
+    cancelAnimationFrame(g.raf);
     setDragging(false);
     if (g.axis) {
       draggedRef.current = true;
@@ -264,7 +417,8 @@ function StageWindowView({ win, placement, focused, split, target, morph, mobile
       window.setTimeout(() => (draggedRef.current = false), 0);
     }
     if (!mobile) {
-      setFree(null);
+      setFree(false);
+      release(g);
       if (g.axis) wm.dragDrop(win.id, g.cx, g.cy, !commit);
       return;
     }
@@ -273,7 +427,8 @@ function StageWindowView({ win, placement, focused, split, target, morph, mobile
       wm.endScreenDrag(g.dx, g.v * 1000, !commit);
       return;
     }
-    if (commit && mobile && g.axis === 'y' && (g.dy > SWIPE_DOWN_MIN || (g.dy > SWIPE_DOWN_MIN / 2 && g.v > FLICK_SPEED))) {
+    release(g);
+    if (commit && g.axis === 'y' && (g.dy > SWIPE_DOWN_MIN || (g.dy > SWIPE_DOWN_MIN / 2 && g.v > FLICK_SPEED))) {
       wm.minimize(win.id);
     }
   };
@@ -322,31 +477,12 @@ function StageWindowView({ win, placement, focused, split, target, morph, mobile
     }
   };
 
-  const geo = live ? { ...target, ...live } : free ? { ...target, ...free } : offset ? { ...target, x: target.x + offset.x, y: target.y + offset.y } : target;
-  const initial = { x: target.x, y: target.y, width: target.w, height: target.h, scaleX: target.scale, scaleY: target.scale, opacity: 0 };
-  // dengan morph kontennya sudah pudar; exit instan agar tak memakai nilai morph milik peluncuran berikutnya.
-  // Ditutup: pudar + mengecil ke 0.85 di tempatnya (jendela Tools / cutefish). Origin transform 0 0,
-  // jadi x/y digeser 7.5 % ukuran tampilnya supaya mengecil dari tengah.
-  const exit = morph
-    ? { opacity: 0, transition: { duration: 0 } }
-    : reduced
-      ? { opacity: 0, transition: { duration: reducedFade } }
-      : {
-          opacity: 0,
-          scaleX: target.scale * WINDOW_CLOSE.scale,
-          scaleY: target.scale * WINDOW_CLOSE.scale,
-          x: geo.x + geo.w * target.scale * ((1 - WINDOW_CLOSE.scale) / 2),
-          y: geo.y + geo.h * target.scale * ((1 - WINDOW_CLOSE.scale) / 2),
-          transition: { duration: WINDOW_CLOSE.ms / 1000, ease: WINDOW_CLOSE.ease },
-        };
-  const hideNow = placement === 'hidden' && !morph;
-  // selama morph permukaan jendela transparan (proxy di bawahnya yang menggambar), kontennya
-  // dipotong ke kotak proxy dan memudar lewat morph.content
-  const shown = morph ? 1 : target.opacity;
+  const interacting = !!held || dragging;
 
   return (
-    <motion.section
-      className={`stage-window ${placed ? 'is-placed' : ''} ${focused ? 'is-focused is-active' : ''} ${split ? 'is-split' : ''} ${placement !== 'stage' ? 'is-hidden' : ''} ${swipeable && (mobile ? canSwitch : arrange) ? 'is-swipeable' : ''} ${free ? 'is-dragging' : ''} ${dropTarget ? 'is-drop-target' : ''} ${resizable ? 'is-resizable' : ''} ${live ? 'is-interacting' : ''} ${offset || dragging ? 'is-interacting' : ''} ${morph ? 'is-morphing' : ''} ${collapsed ? 'is-collapsed' : ''} ${peekTo !== null ? 'is-peek' : ''}`}
+    <section
+      ref={elRef}
+      className={`stage-window ${placed ? 'is-placed' : ''} ${focused ? 'is-focused is-active' : ''} ${split ? 'is-split' : ''} ${placement !== 'stage' ? 'is-hidden' : ''} ${swipeable && (mobile ? canSwitch : arrange) ? 'is-swipeable' : ''} ${free ? 'is-dragging' : ''} ${dropTarget ? 'is-drop-target' : ''} ${resizable ? 'is-resizable' : ''} ${interacting ? 'is-interacting' : ''} ${peekTo !== null ? 'is-peek' : ''}`}
       data-app={win.id}
       aria-label={app.name}
       aria-hidden={!placed || undefined}
@@ -361,36 +497,19 @@ function StageWindowView({ win, placement, focused, split, target, morph, mobile
         e.stopPropagation();
       }}
       onClick={peekTo !== null ? () => wm.goToScreen(peekTo) : undefined}
-      initial={initial}
-      animate={{
-        x: geo.x,
-        y: geo.y,
-        width: geo.w,
-        height: geo.h,
-        scaleX: target.scale,
-        scaleY: target.scale,
-        opacity: shown,
+      // posisi & ukuran dipasang langsung (sekali per perubahan); gerakannya animasi transform di atas
+      style={{
+        left: box.left,
+        top: box.top,
+        width: box.width,
+        height: box.height,
         borderRadius: mobile && placed && expanded && focused ? 0 : mobile ? 14 : 18,
-        // tampil seketika di awal animasi; sembunyi hanya setelah selesai memudar
-        visibility: hideNow ? undefined : 'visible',
-        transitionEnd: hideNow ? { visibility: 'hidden' } : undefined,
+        opacity: hidden ? 0 : 1,
+        visibility: hidden ? 'hidden' : undefined,
+        zIndex: free ? 33 : flight || (focused && expanded) ? 31 : placed ? 30 : 20,
       }}
-      exit={exit}
-      onAnimationComplete={unpin}
-      transition={
-        offset || free || live || instant || collapsed
-          ? { duration: 0 }
-          : reduced
-            ? { duration: reducedFade }
-            : { ...spring, opacity: { duration: shown ? 0.14 : 0.08 } }
-      }
-      style={{ transformOrigin: '0 0', zIndex: free ? 33 : morph || (focused && expanded) ? 31 : placed ? 30 : 20, clipPath: morph ? morph.clip : 'none' }}
     >
-      <motion.div
-        className="window-inner"
-        inert={!placed}
-        style={{ opacity: morph ? morph.content : 1, scale: morph ? morph.scale : 1 }}
-      >
+      <div className="window-inner" inert={!placed}>
         <header
           className="window-header"
           onPointerDown={onHeaderDown}
@@ -460,7 +579,6 @@ function StageWindowView({ win, placement, focused, split, target, morph, mobile
                   wm.markReady(win.id);
                 }}
                 className={loading ? 'is-loading' : ''}
-                style={pin ? { width: Math.max(0, pin.w - EDGE), height: Math.max(0, pin.h - HEADER_H - EDGE) } : undefined}
               />
               {loading && (
                 <div className="frame-placeholder">
@@ -480,11 +598,11 @@ function StageWindowView({ win, placement, focused, split, target, morph, mobile
             </div>
           )}
         </div>
-      </motion.div>
+      </div>
 
       {resizable &&
         placed &&
-        !morph &&
+        !flight &&
         EDGES.map((edge) => (
           <span
             key={edge}
@@ -503,6 +621,20 @@ function StageWindowView({ win, placement, focused, split, target, morph, mobile
             )}
           </span>
         ))}
-    </motion.section>
+    </section>
+  );
+}
+
+/** Jendela muncul/hilang di tempat dengan crossfade; `visibility` ditahan terlihat selama memudar keluar. */
+function fade(el: HTMLElement, out: boolean, ms: number) {
+  cancelAnimations(el);
+  el.animate(
+    out
+      ? [
+          { opacity: 1, visibility: 'visible' },
+          { opacity: 0, visibility: 'visible' },
+        ]
+      : [{ opacity: 0 }, { opacity: 1 }],
+    { duration: ms },
   );
 }
