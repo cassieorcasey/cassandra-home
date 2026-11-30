@@ -102,6 +102,70 @@ export const isNote = (v: unknown): v is Note =>
 
 export const takenNames = (vault: Note[]) => vault.map((n) => n.name);
 
+/**
+ * Baca kunci untuk digabung: null bila isinya tidak bisa dipercaya (diblokir, rusak, bukan array,
+ * atau belum ada), supaya penggabungan tidak menganggap semua ide "dihapus di tab lain".
+ */
+export function tryReadKey<T>(storage: Pick<Storage, 'getItem'>, key: string, guard: (v: unknown) => v is T): T[] | null {
+  try {
+    const raw = storage.getItem(key);
+    if (raw === null) return null;
+    const v: unknown = JSON.parse(raw);
+    return Array.isArray(v) ? v.filter(guard) : null;
+  } catch {
+    return null;
+  }
+}
+
+type Stamped = { id: string; ts: string };
+const byTsDesc = <T extends Stamped>(list: T[]) => [...list].sort((a, b) => (a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0));
+
+/**
+ * Penggabungan tiga arah untuk dua tab yang membuka IdeaVault (review I1). `prev` = isi
+ * penyimpanan yang terakhir dikenal tab ini, `next` = keinginan tab ini, `stored` = isi sekarang.
+ * Yang ditambahkan tab lain ikut dipertahankan; yang dihapus (atau diubah) tab lain ikut hilang.
+ */
+export function mergeLists<T extends Stamped>(stored: T[], next: T[], prev: T[]): T[] {
+  const prevIds = new Set(prev.map((i) => i.id));
+  const storedIds = new Set(stored.map((i) => i.id));
+  const nextIds = new Set(next.map((i) => i.id));
+  const kept = next.filter((i) => !prevIds.has(i.id) || storedIds.has(i.id));
+  const addedElsewhere = stored.filter((i) => !prevIds.has(i.id) && !nextIds.has(i.id));
+  return byTsDesc([...kept, ...addedElsewhere]);
+}
+
+/**
+ * Hasil Python diterapkan hanya pada ide yang masih ada di inbox: ide yang dihapus selagi Python
+ * bekerja tidak hidup lagi sebagai catatan, ide yang dicatat selagi itu tetap di inbox.
+ */
+export function applyConversion(
+  inbox: Idea[],
+  vault: Note[],
+  batch: Idea[],
+  notes: { name: string; markdown: string; title: string; tags: string[] }[],
+): { inbox: Idea[]; vault: Note[]; converted: number } {
+  const still = new Set(inbox.map((i) => i.id));
+  const made: Note[] = [];
+  batch.forEach((idea, i) => {
+    if (still.has(idea.id) && notes[i]) made.push({ id: idea.id, ts: idea.ts, ...notes[i] });
+  });
+  const done = new Set(made.map((n) => n.id));
+  return { inbox: inbox.filter((i) => !done.has(i.id)), vault: byTsDesc([...made, ...vault]), converted: made.length };
+}
+
+/**
+ * Simpan hasil konversi: vault dulu, inbox hanya bila vault tersimpan (review C1). Gagal di vault
+ * = penyimpanan tidak berubah sama sekali; gagal di inbox = ide sempat dobel, tidak pernah hilang.
+ */
+export function persistConversion(storage: Pick<Storage, 'setItem'>, inbox: Idea[], vault: Note[]): 'ok' | 'vault-failed' | 'inbox-failed' {
+  if (!writeKey(storage, VAULT_KEY, vault)) return 'vault-failed';
+  return writeKey(storage, INBOX_KEY, inbox) ? 'ok' : 'inbox-failed';
+}
+
+/** Esc: tutup sheet bila terbuka, telan selama sheet beranimasi keluar, selain itu teruskan. */
+export const escAction = (sheet: { closing: boolean } | null): 'pass' | 'close-sheet' | 'swallow' =>
+  !sheet ? 'pass' : sheet.closing ? 'swallow' : 'close-sheet';
+
 // ---- papan gaya Keep ----
 
 export type Filter = 'all' | 'pending' | 'md';
@@ -163,9 +227,12 @@ export function tagSegments(text: string): { text: string; tag: boolean }[] {
   return out;
 }
 
-/** Enter menyimpan hanya dengan pointer halus, tanpa Shift, dan tidak saat IME menyusun. */
-export const shouldSubmit = (e: { key: string; shiftKey: boolean; isComposing: boolean }, finePointer: boolean) =>
-  finePointer && e.key === 'Enter' && !e.shiftKey && !e.isComposing;
+/**
+ * Enter menyimpan hanya dengan pointer halus, tanpa Shift, dan tidak saat IME menyusun. Safari
+ * mengirim Enter penutup susunan IME dengan isComposing false tetapi keyCode 229.
+ */
+export const shouldSubmit = (e: { key: string; shiftKey: boolean; isComposing: boolean; keyCode?: number }, finePointer: boolean) =>
+  finePointer && e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229;
 
 export const counterVisible = (length: number) => length >= MAX_IDEA * 0.8;
 

@@ -2,8 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   CORE_FILES,
   CORE_URL,
+  INBOX_KEY,
   MAX_IDEA,
+  VAULT_KEY,
   addIdea,
+  applyConversion,
+  escAction,
+  mergeLists,
+  persistConversion,
+  tryReadKey,
   boardItems,
   counterVisible,
   fabState,
@@ -249,6 +256,94 @@ describe('ideavault restore notes', () => {
   });
 });
 
+describe('ideavault conversion safety (review C1, minor 2)', () => {
+  const n = (id: string) => ({ name: `${id}.md`, markdown: `# ${id}\n`, title: id, tags: [] as string[] });
+
+  it('converts only ideas that are still in the inbox', () => {
+    const batch = [idea('a', '2026-11-30T12:00'), idea('b', '2026-11-30T11:00')];
+    // b dihapus selagi Python bekerja; c dicatat selagi Python bekerja
+    const inboxNow = [idea('c', '2026-11-30T13:00'), batch[0]];
+    const r = applyConversion(inboxNow, [], batch, [n('a'), n('b')]);
+    expect(r.inbox.map((i) => i.id)).toEqual(['c']);
+    expect(r.vault.map((v) => v.id)).toEqual(['a']);
+    expect(r.converted).toBe(1);
+  });
+
+  it('never writes the inbox when the vault write fails', () => {
+    const saved: Record<string, string> = { [INBOX_KEY]: '["lama"]' };
+    const storage = {
+      setItem(k: string, v: string) {
+        if (k === VAULT_KEY) throw new DOMException('full', 'QuotaExceededError');
+        saved[k] = v;
+      },
+    };
+    expect(persistConversion(storage, [], [])).toBe('vault-failed');
+    expect(saved[INBOX_KEY]).toBe('["lama"]');
+  });
+
+  it('reports ok or an inbox failure after the vault is safe', () => {
+    const saved: Record<string, string> = {};
+    expect(persistConversion({ setItem: (k, v) => void (saved[k] = v) }, [], [])).toBe('ok');
+    expect(saved[VAULT_KEY]).toBe('[]');
+    const inboxFails = {
+      setItem(k: string, v: string) {
+        if (k === INBOX_KEY) throw new DOMException('full', 'QuotaExceededError');
+        saved[k] = v;
+      },
+    };
+    expect(persistConversion(inboxFails, [], [])).toBe('inbox-failed');
+  });
+});
+
+describe('ideavault multi-tab merge (review I1)', () => {
+  const a = idea('a', '2026-11-30T10:00');
+  const b = idea('b', '2026-11-30T11:00');
+  const x = idea('x', '2026-11-30T12:00');
+  const y = idea('y', '2026-11-30T13:00');
+
+  it('keeps an idea another tab saved meanwhile', () => {
+    // tab ini mengenal [a]; tab lain menyimpan x; tab ini menambah y
+    expect(mergeLists([x, a], [y, a], [a]).map((i) => i.id)).toEqual(['y', 'x', 'a']);
+  });
+
+  it('honours a delete or convert made in another tab', () => {
+    // tab lain menghapus b; tab ini (yang masih mengenal b) menambah y
+    expect(mergeLists([a], [y, b, a], [b, a]).map((i) => i.id)).toEqual(['y', 'a']);
+  });
+
+  it('applies this tab deletes', () => {
+    expect(mergeLists([b, a], [a], [b, a]).map((i) => i.id)).toEqual(['a']);
+  });
+
+  it('reads storage as null when it cannot be trusted', () => {
+    expect(tryReadKey({ getItem: () => null }, 'k', isIdea)).toBeNull();
+    expect(tryReadKey({ getItem: () => '{rusak' }, 'k', isIdea)).toBeNull();
+    expect(tryReadKey({ getItem: () => '{"a":1}' }, 'k', isIdea)).toBeNull();
+    expect(
+      tryReadKey(
+        {
+          getItem: () => {
+            throw new Error('blocked');
+          },
+        },
+        'k',
+        isIdea,
+      ),
+    ).toBeNull();
+    expect(tryReadKey({ getItem: () => JSON.stringify([a, { id: 1 }]) }, 'k', isIdea)).toEqual([a]);
+    expect(tryReadKey({ getItem: () => '[]' }, 'k', isIdea)).toEqual([]);
+  });
+});
+
+describe('ideavault escape routing (review minor 1)', () => {
+  it('lets Esc through only when no sheet is mounted', () => {
+    expect(escAction(null)).toBe('pass');
+    expect(escAction({ closing: false })).toBe('close-sheet');
+    // sheet masih beranimasi keluar: Esc ditelan, jendela tidak ikut tertutup
+    expect(escAction({ closing: true })).toBe('swallow');
+  });
+});
+
 describe('ideavault fabState', () => {
   it('hides the FAB when nothing is pending', () => {
     expect(fabState('ready', 0).visible).toBe(false);
@@ -281,6 +376,9 @@ describe('ideavault input helpers', () => {
     expect(shouldSubmit({ ...enter, shiftKey: true }, true)).toBe(false);
     expect(shouldSubmit(enter, false)).toBe(false);
     expect(shouldSubmit({ ...enter, key: 'a' }, true)).toBe(false);
+    // Safari: Enter yang mengakhiri susunan IME datang dengan isComposing false dan keyCode 229
+    expect(shouldSubmit({ ...enter, keyCode: 229 }, true)).toBe(false);
+    expect(shouldSubmit({ ...enter, keyCode: 13 }, true)).toBe(true);
   });
 
   it('shows the counter from 80% of the limit', () => {

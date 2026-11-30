@@ -7,12 +7,16 @@ import {
   MAX_IDEA,
   VAULT_KEY,
   addIdea,
+  applyConversion,
   boardItems,
   counterVisible,
+  escAction,
   fabState,
   isIdea,
   isNote,
+  mergeLists,
   parseDraft,
+  persistConversion,
   pendingCount,
   readKey,
   relativeTime,
@@ -21,6 +25,7 @@ import {
   shouldSubmit,
   tagSegments,
   takenNames,
+  tryReadKey,
   writeKey,
   type BoardItem,
   type Filter,
@@ -110,6 +115,9 @@ export function IdeaVaultTool() {
   const inboxRef = useRef(inbox);
   const vaultRef = useRef(vault);
   const textRef = useRef(text);
+  // isi penyimpanan yang terakhir dikenal tab ini: dasar penggabungan dengan tab lain (review I1)
+  const prevInbox = useRef(inbox);
+  const prevVault = useRef(vault);
   useLayoutEffect(() => {
     inboxRef.current = inbox;
     vaultRef.current = vault;
@@ -136,7 +144,38 @@ export function IdeaVaultTool() {
     const t = window.setTimeout(() => save(DRAFT_KEY, text), 300);
     return () => window.clearTimeout(t);
   }, [text]);
-  useEffect(() => () => void save(DRAFT_KEY, textRef.current), []);
+  useEffect(() => {
+    // muat ulang atau tutup tab tidak melepas komponen: simpan juga saat pagehide
+    const flush = () => void save(DRAFT_KEY, textRef.current);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, []);
+
+  // tab lain menulis inbox atau vault: papan ini ikut diperbarui (review I1)
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      const s = storage();
+      if (!s) return;
+      if (e.key === INBOX_KEY) {
+        const list = tryReadKey(s, INBOX_KEY, isIdea);
+        if (list) {
+          inboxRef.current = prevInbox.current = list;
+          setInbox(list);
+        }
+      } else if (e.key === VAULT_KEY) {
+        const list = tryReadKey(s, VAULT_KEY, isNote);
+        if (list) {
+          vaultRef.current = prevVault.current = list;
+          setVault(list);
+        }
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   // composer tumbuh mengikuti isi sampai 6 baris (lalu menggulir, batasnya di CSS)
   useLayoutEffect(() => {
@@ -167,21 +206,37 @@ export function IdeaVaultTool() {
   // teks yang sama diumumkan ulang: spasi tak terlihat berganti-ganti
   const say = useCallback((msg: string) => setAnnounce((prev) => (prev === msg ? `${msg} ` : msg)), []);
 
+  // tulis setelah digabung dengan isi penyimpanan sekarang, supaya ide dari tab lain tidak tertimpa
+  function mergedInbox(next: Idea[]) {
+    const s = storage();
+    const stored = s ? tryReadKey(s, INBOX_KEY, isIdea) : null;
+    return stored ? mergeLists(stored, next, prevInbox.current) : next;
+  }
+  function mergedVault(next: Note[]) {
+    const s = storage();
+    const stored = s ? tryReadKey(s, VAULT_KEY, isNote) : null;
+    return stored ? mergeLists(stored, next, prevVault.current) : next;
+  }
   const commitInbox = (next: Idea[]) => {
-    inboxRef.current = next;
-    setInbox(next);
-    return save(INBOX_KEY, next);
+    const list = mergedInbox(next);
+    inboxRef.current = list;
+    setInbox(list);
+    const ok = save(INBOX_KEY, list);
+    if (ok) prevInbox.current = list;
+    return ok;
   };
   const commitVault = (next: Note[]) => {
-    vaultRef.current = next;
-    setVault(next);
-    return save(VAULT_KEY, next);
+    const list = mergedVault(next);
+    vaultRef.current = list;
+    setVault(list);
+    const ok = save(VAULT_KEY, list);
+    if (ok) prevVault.current = list;
+    return ok;
   };
   const markFresh = (ids: string[]) => setFresh((cur) => new Set([...cur, ...ids]));
 
   const items = boardItems(inbox, vault, filter);
   const pending = pendingCount(inbox);
-  const sheetOpen = !!sheet && !sheet.closing;
 
   const closeSheet = useCallback(() => setSheet((s) => (s && !s.closing ? { ...s, closing: true } : s)), []);
   const sheetExited = useCallback(() => {
@@ -196,19 +251,21 @@ export function IdeaVaultTool() {
   }, []);
 
   // P9: Esc menutup sheet dulu dan tidak diteruskan ke penutup jendela Tools (Review Focus 6)
+  // selama sheet masih beranimasi keluar, Esc kedua ditelan supaya jendela tidak ikut tertutup
+  const escMode = escAction(sheet ? { closing: sheet.closing } : null);
   useEffect(() => {
-    if (!sheetOpen) return;
+    if (escMode === 'pass') return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       const active = document.activeElement;
       if (active && active !== document.body && !rootRef.current?.contains(active)) return;
       e.preventDefault();
       e.stopPropagation();
-      closeSheet();
+      if (escMode === 'close-sheet') closeSheet();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [sheetOpen, closeSheet]);
+  }, [escMode, closeSheet]);
 
   function send() {
     const next = addIdea(inboxRef.current, text, new Date());
@@ -238,14 +295,28 @@ export function IdeaVaultTool() {
       setConvertFailed(true);
       return;
     }
-    const notes: Note[] = batch.map((idea, i) => ({ id: idea.id, ts: idea.ts, ...r.notes[i] }));
-    const done = new Set(batch.map((i) => i.id));
-    markFresh([...done]);
-    // ide yang dicatat selagi Python bekerja tetap di inbox
-    const okVault = commitVault([...notes, ...vaultRef.current]);
-    const okInbox = commitInbox(inboxRef.current.filter((i) => !done.has(i.id)));
-    const msg = `${notes.length} ide diubah jadi markdown`;
-    showSnack(okVault && okInbox ? msg : STORAGE_FAIL);
+    // hanya ide yang masih ada di inbox; yang dicatat selagi Python bekerja tetap di inbox
+    const next = applyConversion(inboxRef.current, vaultRef.current, batch, r.notes);
+    if (!next.converted) return;
+    const nextInbox = mergedInbox(next.inbox);
+    const nextVault = mergedVault(next.vault);
+    const s = storage();
+    // vault dulu; bila vault gagal disimpan, tidak ada yang berubah (review C1)
+    const saved = s ? persistConversion(s, nextInbox, nextVault) : 'inbox-failed';
+    if (saved === 'vault-failed') {
+      showSnack(STORAGE_FAIL);
+      return;
+    }
+    prevVault.current = nextVault;
+    if (saved === 'ok') prevInbox.current = nextInbox;
+    inboxRef.current = nextInbox;
+    vaultRef.current = nextVault;
+    setInbox(nextInbox);
+    setVault(nextVault);
+    const doneIds = new Set(batch.map((i) => i.id));
+    markFresh(next.vault.filter((n) => doneIds.has(n.id)).map((n) => n.id));
+    const msg = `${next.converted} ide diubah jadi markdown`;
+    showSnack(saved === 'ok' ? msg : STORAGE_FAIL);
     say(msg);
   }
 
@@ -281,7 +352,11 @@ export function IdeaVaultTool() {
       if (item.kind === 'idea') {
         const index = inboxRef.current.findIndex((i) => i.id === item.idea.id);
         const { list, removed } = removeIdea(inboxRef.current, item.idea.id);
-        if (!removed) return;
+        if (!removed) {
+          // ide sudah berpindah (mis. selesai diubah selagi animasi): kartunya ditampilkan lagi
+          boardRef.current?.querySelector<HTMLElement>(`[data-key="${key}"]`)?.getAnimations().forEach((a) => a.cancel());
+          return;
+        }
         const ok = commitInbox(list);
         say('Ide dihapus');
         showSnack(ok ? 'Ide dihapus' : STORAGE_FAIL, {
@@ -364,7 +439,7 @@ export function IdeaVaultTool() {
             onKeyDown={(e) => {
               // P2: Enter mengirim hanya dengan pointer halus; di layar sentuh Enter = baris baru
               const fine = window.matchMedia('(pointer: fine)').matches;
-              if (shouldSubmit({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing }, fine)) {
+              if (shouldSubmit({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing, keyCode: e.nativeEvent.keyCode }, fine)) {
                 e.preventDefault();
                 send();
               }
