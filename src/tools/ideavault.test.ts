@@ -1,0 +1,180 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CORE_FILES,
+  CORE_URL,
+  MAX_IDEA,
+  addIdea,
+  counterVisible,
+  isIdea,
+  isNote,
+  localStamp,
+  readKey,
+  relativeTime,
+  removeIdea,
+  restoreIdea,
+  shouldSubmit,
+  tagSegments,
+  takenNames,
+  writeKey,
+  type Idea,
+  type Note,
+} from './ideavault';
+
+const NOW = new Date(2026, 10, 30, 14, 0, 30);
+const idea = (id: string, ts: string, text = id): Idea => ({ id, ts, text });
+
+describe('ideavault core location', () => {
+  it('points at the published Python core', () => {
+    expect(CORE_URL).toBe('https://cassieorcasey.github.io/ideavault/py/ideavault/');
+    expect(CORE_FILES).toEqual(['__init__.py', 'core.py']);
+  });
+});
+
+describe('ideavault capture', () => {
+  it('stamps local time to the minute, like the CLI', () => {
+    expect(localStamp(new Date(2026, 0, 5, 9, 7, 59))).toBe('2026-01-05T09:07');
+  });
+
+  it('ignores empty and whitespace-only text', () => {
+    const list = [idea('a', '2026-11-30T13:00')];
+    expect(addIdea(list, '', NOW)).toBe(list);
+    expect(addIdea(list, '  \n\t ', NOW)).toBe(list);
+  });
+
+  it('rejects text over MAX_IDEA', () => {
+    const list: Idea[] = [];
+    expect(addIdea(list, 'x'.repeat(MAX_IDEA + 1), NOW)).toBe(list);
+    expect(addIdea(list, 'x'.repeat(MAX_IDEA), NOW)).toHaveLength(1);
+  });
+
+  it('trims and puts the newest first', () => {
+    const list = [idea('a', '2026-11-30T13:00')];
+    const next = addIdea(list, '  Ide baru #x  ', NOW);
+    expect(next).toHaveLength(2);
+    expect(next[0]).toMatchObject({ ts: '2026-11-30T14:00', text: 'Ide baru #x' });
+    expect(next[0].id).toBeTruthy();
+    expect(next[1]).toBe(list[0]);
+  });
+
+  it('remove then restore gives the original order back', () => {
+    const list = [idea('c', '2026-11-30T13:00'), idea('b', '2026-11-30T12:00'), idea('a', '2026-11-30T11:00')];
+    const { list: rest, removed } = removeIdea(list, 'b');
+    expect(rest.map((i) => i.id)).toEqual(['c', 'a']);
+    expect(restoreIdea(rest, removed!)).toEqual(list);
+  });
+
+  it('remove of an unknown id changes nothing', () => {
+    const list = [idea('a', '2026-11-30T11:00')];
+    expect(removeIdea(list, 'zzz')).toEqual({ list, removed: null });
+  });
+
+  it('restore does not duplicate an idea that is already there', () => {
+    const list = [idea('a', '2026-11-30T11:00')];
+    expect(restoreIdea(list, list[0])).toEqual(list);
+  });
+});
+
+describe('ideavault storage', () => {
+  const good = idea('a', '2026-11-30T11:00');
+
+  it('returns [] when getItem throws', () => {
+    const storage = {
+      getItem: () => {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+    };
+    expect(readKey(storage, 'k', isIdea)).toEqual([]);
+  });
+
+  it('returns [] for missing, broken or non-array JSON', () => {
+    expect(readKey({ getItem: () => null }, 'k', isIdea)).toEqual([]);
+    expect(readKey({ getItem: () => '{oops' }, 'k', isIdea)).toEqual([]);
+    expect(readKey({ getItem: () => '{"a":1}' }, 'k', isIdea)).toEqual([]);
+  });
+
+  it('keeps only the valid elements', () => {
+    const raw = JSON.stringify([good, { id: 1 }, null, 'x', { ...good, id: 'b', text: 5 }]);
+    expect(readKey({ getItem: () => raw }, 'k', isIdea)).toEqual([good]);
+  });
+
+  it('writeKey returns false instead of throwing on quota errors', () => {
+    const storage = {
+      setItem: () => {
+        throw new DOMException('full', 'QuotaExceededError');
+      },
+    };
+    expect(writeKey(storage, 'k', [good])).toBe(false);
+  });
+
+  it('writeKey stores JSON and returns true', () => {
+    const saved: Record<string, string> = {};
+    expect(writeKey({ setItem: (k, v) => void (saved[k] = v) }, 'k', [good])).toBe(true);
+    expect(JSON.parse(saved.k)).toEqual([good]);
+  });
+
+  it('guards notes', () => {
+    const note: Note = { id: 'n', ts: '2026-11-30T11:00', name: 'a.md', markdown: '# a\n', title: 'a', tags: ['x'] };
+    expect(isNote(note)).toBe(true);
+    expect(isNote({ ...note, tags: [1] })).toBe(false);
+    expect(isNote({ ...note, name: undefined })).toBe(false);
+    expect(takenNames([note, { ...note, id: 'm', name: 'b.md' }])).toEqual(['a.md', 'b.md']);
+  });
+});
+
+describe('ideavault relativeTime', () => {
+  const now = new Date(2026, 10, 30, 14, 0, 0);
+  it('covers the boundaries', () => {
+    expect(relativeTime('2026-11-30T14:00', now)).toBe('baru saja');
+    expect(relativeTime('2026-11-30T14:00', new Date(2026, 10, 30, 14, 0, 59))).toBe('baru saja');
+    expect(relativeTime('2026-11-30T13:59', now)).toBe('1 mnt lalu');
+    expect(relativeTime('2026-11-30T13:01', now)).toBe('59 mnt lalu');
+    expect(relativeTime('2026-11-30T13:00', now)).toBe('1 jam lalu');
+    expect(relativeTime('2026-11-29T14:01', now)).toBe('23 jam lalu');
+    expect(relativeTime('2026-11-29T14:00', now)).toBe('kemarin');
+    expect(relativeTime('2026-11-29T00:00', now)).toBe('kemarin');
+    expect(relativeTime('2026-11-28T23:59', now)).toBe('28 Nov');
+    expect(relativeTime('2025-12-31T10:00', new Date(2026, 0, 2, 9, 0))).toBe('31 Des 2025');
+  });
+
+  it('treats a future or broken stamp safely', () => {
+    expect(relativeTime('2026-11-30T15:00', now)).toBe('baru saja');
+    expect(relativeTime('bukan waktu', now)).toBe('');
+  });
+});
+
+describe('ideavault tagSegments', () => {
+  it('marks only the tags', () => {
+    expect(tagSegments('a #x b')).toEqual([
+      { text: 'a ', tag: false },
+      { text: '#x', tag: true },
+      { text: ' b', tag: false },
+    ]);
+  });
+
+  it('follows the Python tag rule', () => {
+    expect(tagSegments('#ai-tool')).toEqual([{ text: '#ai-tool', tag: true }]);
+    expect(tagSegments('#ai- x')).toEqual([
+      { text: '#ai', tag: true },
+      { text: '- x', tag: false },
+    ]);
+    expect(tagSegments('a#b')).toEqual([{ text: 'a#b', tag: false }]);
+    // \w Python mencakup huruf Unicode
+    expect(tagSegments('#café')).toEqual([{ text: '#café', tag: true }]);
+  });
+});
+
+describe('ideavault input helpers', () => {
+  const enter = { key: 'Enter', shiftKey: false, isComposing: false };
+  it('submits on plain Enter with a fine pointer only', () => {
+    expect(shouldSubmit(enter, true)).toBe(true);
+    expect(shouldSubmit({ ...enter, isComposing: true }, true)).toBe(false);
+    expect(shouldSubmit({ ...enter, shiftKey: true }, true)).toBe(false);
+    expect(shouldSubmit(enter, false)).toBe(false);
+    expect(shouldSubmit({ ...enter, key: 'a' }, true)).toBe(false);
+  });
+
+  it('shows the counter from 80% of the limit', () => {
+    expect(counterVisible(3999)).toBe(false);
+    expect(counterVisible(4000)).toBe(true);
+  });
+});
