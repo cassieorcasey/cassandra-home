@@ -87,3 +87,27 @@ test('reorder ignores ids that are not open and keeps unlisted windows at the en
   s = reducer(s, { type: 'reorder', order: ['wishy', 'synthesis'] });
   expect(tabIds(s)).toEqual(['synthesis', 'lemma', 'conway']);
 });
+
+test('focus on a window that was just closed is ignored', () => {
+  let s = open('synthesis');
+  s = reducer(s, { type: 'close', id: 'synthesis', flight: null, next: null });
+  s = reducer(s, { type: 'focus', id: 'synthesis' });
+  expect(s.activeId).toBeNull();
+  expect(s.wins).toEqual([]);
+});
+
+test('launch opens a window even when activeId is stale', () => {
+  const stale = { ...initial, activeId: 'synthesis' as const };
+  const s = reducer(stale, { type: 'launch', id: 'synthesis', flight: null });
+  expect(tabIds(s)).toEqual(['synthesis']);
+  expect(s.activeId).toBe('synthesis');
+  expect(s.wins[0].minimized).toBe(false);
+});
+
+test('focus still restores a minimized window', () => {
+  let s = open('synthesis');
+  s = reducer(s, { type: 'minimize', id: 'synthesis', flight: null, next: null });
+  s = reducer(s, { type: 'focus', id: 'synthesis' });
+  expect(s.activeId).toBe('synthesis');
+  expect(s.wins.find((w) => w.id === 'synthesis')!.minimized).toBe(false);
+});

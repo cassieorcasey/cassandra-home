@@ -71,7 +71,8 @@ export function reducer(prev: WMState, a: Action): WMState {
   const s = prev.flight && target && prev.flight.id !== target ? settle(prev) : prev;
   switch (a.type) {
     case 'launch': {
-      if (s.activeId === a.id) return s;
+      // activeId saja tidak cukup: bisa basi (jendelanya sudah dibuang), dan tile harus tetap membuka jendela
+      if (s.activeId === a.id && s.wins.some((w) => w.id === a.id && isLive(w) && !w.minimized)) return s;
       // sesi yang sedang ditutup tidak dihidupkan lagi: dibuang, lalu dibuka sesi baru
       const wins = s.wins.filter((w) => !(w.id === a.id && isDying(w)));
       const exists = wins.some((w) => w.id === a.id);
@@ -89,6 +90,9 @@ export function reducer(prev: WMState, a: Action): WMState {
     }
     case 'focus':
       if (s.activeId === a.id) return s;
+      // fokus ke jendela yang sudah ditutup/sedang ditutup (mis. iframe yang memudar masih memegang
+      // fokus) diabaikan agar activeId tidak basi. Jendela diperkecil tetap hidup, jadi tetap dipulihkan.
+      if (!s.wins.some((w) => w.id === a.id && isLive(w))) return s;
       return {
         ...s,
         wins: s.wins.map((w) => (w.id === a.id ? { ...w, minimized: false, phase: 'open' } : w)),
