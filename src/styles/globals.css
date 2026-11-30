@@ -374,13 +374,11 @@ body {
   --tile-tint: rgba(212, 253, 235, 0.65);
   --tile-glow: rgba(212, 253, 235, 0.45);
 }
-/* IdeaVault di folder Tools: amber Material (pilihan pengguna, seed #FFB300); --mark tetap skala
-   ikon seperti tile lain, warna garis ikon = primary #7A5900 */
+/* IdeaVault di folder Tools: mint seperti LocalKey dan Calculator (pilihan pengguna); isi jendelanya tetap amber */
 .app-tile[data-app='ideavault'] {
   --mark: 0.56;
-  --tile-tint: #ffdea6;
-  --tile-glow: rgba(255, 179, 0, 0.3);
-  color: #7a5900;
+  --tile-tint: rgba(212, 253, 235, 0.65);
+  --tile-glow: rgba(212, 253, 235, 0.45);
 }
 .app-tile svg {
   display: block;
