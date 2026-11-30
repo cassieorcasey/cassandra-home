@@ -81,6 +81,32 @@ export const isNote = (v: unknown): v is Note =>
 
 export const takenNames = (vault: Note[]) => vault.map((n) => n.name);
 
+// ---- papan gaya Keep ----
+
+export type Filter = 'all' | 'pending' | 'md';
+export type BoardItem = { kind: 'idea'; idea: Idea } | { kind: 'note'; note: Note };
+
+const itemTs = (b: BoardItem) => (b.kind === 'idea' ? b.idea.ts : b.note.ts);
+
+/** Kartu di papan, terbaru di depan; `ts` sama mempertahankan urutan masuk (sort stabil). */
+export function boardItems(inbox: Idea[], vault: Note[], filter: Filter): BoardItem[] {
+  const items: BoardItem[] = [
+    ...(filter === 'md' ? [] : inbox.map((idea) => ({ kind: 'idea' as const, idea }))),
+    ...(filter === 'pending' ? [] : vault.map((note) => ({ kind: 'note' as const, note }))),
+  ];
+  return items.sort((a, b) => (itemTs(a) < itemTs(b) ? 1 : itemTs(a) > itemTs(b) ? -1 : 0));
+}
+
+export const pendingCount = (inbox: Idea[]) => inbox.length;
+
+const FRONT_RE = /^---\n[\s\S]*?\n---\n/;
+
+/** Pisahkan blok frontmatter `---…---` di awal teks; `---` di tengah isi tidak dianggap frontmatter. */
+export function noteMarkdownParts(markdown: string): { front: string; body: string } {
+  const m = FRONT_RE.exec(markdown);
+  return m ? { front: m[0], body: markdown.slice(m[0].length) } : { front: '', body: markdown };
+}
+
 // ---- tampilan ----
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];

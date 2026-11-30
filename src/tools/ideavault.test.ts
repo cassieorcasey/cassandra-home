@@ -4,7 +4,10 @@ import {
   CORE_URL,
   MAX_IDEA,
   addIdea,
+  boardItems,
   counterVisible,
+  noteMarkdownParts,
+  pendingCount,
   isIdea,
   isNote,
   localStamp,
@@ -160,6 +163,55 @@ describe('ideavault tagSegments', () => {
     expect(tagSegments('a#b')).toEqual([{ text: 'a#b', tag: false }]);
     // \w Python mencakup huruf Unicode
     expect(tagSegments('#café')).toEqual([{ text: '#café', tag: true }]);
+  });
+});
+
+describe('ideavault board', () => {
+  const note = (id: string, ts: string): Note => ({ id, ts, name: `${id}.md`, markdown: `# ${id}\n`, title: id, tags: [] });
+  const inbox = [idea('i3', '2026-11-30T13:00'), idea('i1', '2026-11-30T11:00')];
+  const vault = [note('n2', '2026-11-30T12:00'), note('n0', '2026-11-30T10:00')];
+  const ids = (items: ReturnType<typeof boardItems>) => items.map((b) => (b.kind === 'idea' ? b.idea.id : b.note.id));
+
+  it('all merges ideas and notes, newest first', () => {
+    expect(ids(boardItems(inbox, vault, 'all'))).toEqual(['i3', 'n2', 'i1', 'n0']);
+  });
+
+  it('pending lists only ideas, md only notes', () => {
+    const pending = boardItems(inbox, vault, 'pending');
+    expect(pending.every((b) => b.kind === 'idea')).toBe(true);
+    expect(ids(pending)).toEqual(['i3', 'i1']);
+    const md = boardItems(inbox, vault, 'md');
+    expect(md.every((b) => b.kind === 'note')).toBe(true);
+    expect(ids(md)).toEqual(['n2', 'n0']);
+  });
+
+  it('keeps input order for equal timestamps', () => {
+    const same = [idea('a', '2026-11-30T12:00'), idea('b', '2026-11-30T12:00')];
+    expect(ids(boardItems(same, [note('c', '2026-11-30T12:00')], 'all'))).toEqual(['a', 'b', 'c']);
+  });
+
+  it('counts pending ideas', () => {
+    expect(pendingCount(inbox)).toBe(2);
+    expect(pendingCount([])).toBe(0);
+  });
+});
+
+describe('ideavault noteMarkdownParts', () => {
+  it('splits a leading frontmatter block', () => {
+    const md = '---\ntitle: "A"\ntags: []\n---\n\n# A\n';
+    expect(noteMarkdownParts(md)).toEqual({ front: '---\ntitle: "A"\ntags: []\n---\n', body: '\n# A\n' });
+  });
+
+  it('returns everything as body without frontmatter', () => {
+    expect(noteMarkdownParts('# A\n\nisi\n')).toEqual({ front: '', body: '# A\n\nisi\n' });
+  });
+
+  it('ignores --- in the middle of the body', () => {
+    const md = '# A\n\n---\nbukan frontmatter\n---\n';
+    expect(noteMarkdownParts(md)).toEqual({ front: '', body: md });
+    const withFront = '---\ntitle: "A"\n---\n\n# A\n\n---\nx\n';
+    expect(noteMarkdownParts(withFront).front).toBe('---\ntitle: "A"\n---\n');
+    expect(noteMarkdownParts(withFront).body).toBe('\n# A\n\n---\nx\n');
   });
 });
 

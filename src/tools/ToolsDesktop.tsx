@@ -4,6 +4,7 @@ import { MOBILE_MAX } from '../hooks/useViewport';
 import { clearExitOnRestore, leaveTo } from '../lib/leave';
 import { Clock } from './Clock';
 import { CalculatorTool } from './CalculatorTool';
+import { IdeaVaultTool } from './IdeaVaultTool';
 import { LocalKeyTool } from './LocalKeyTool';
 import { FolderModal } from './FolderModal';
 import { FADE } from './motion';
@@ -475,8 +476,7 @@ function ToolWindowFor({
     // Calculator dan IdeaVault memfokus kolom masukannya sendiri, bukan tombol tutup
     <ToolWindow id={tool.id} title={tool.name} {...common} focusClose={tool.id === 'localkey'}>
       {/* tool native seperti di desktop cutefish (bukan iframe web app) */}
-      {/* IdeaVault: komponen menyusul di Task 6 */}
-      {tool.id === 'calculator' ? <CalculatorTool /> : tool.id === 'ideavault' ? null : <LocalKeyTool />}
+      {tool.id === 'calculator' ? <CalculatorTool /> : tool.id === 'ideavault' ? <IdeaVaultTool /> : <LocalKeyTool />}
     </ToolWindow>
   );
 }
