@@ -34,9 +34,20 @@ test('Calculator links point at its repo on main, with no separate web demo', ()
   expect(c.install.windows).toContain('.venv\\Scripts\\Activate.ps1');
 });
 
+test('IdeaVault is listed, points at its repo, and installs without dependencies', () => {
+  const iv = projects.find((p) => p.id === 'ideavault')!;
+  expect(iv).toBeDefined();
+  expect(names('markdown')).toContain('IdeaVault');
+  expect(readmeUrl(iv)).toBe('https://raw.githubusercontent.com/cassieorcasey/ideavault/main/README.md');
+  expect(iv.demoUrl).toBeNull();
+  expect(iv.install.windows).toContain('python idea.py add');
+  expect(iv.install.unix).toContain('python3 idea.py add');
+});
+
 test('projects that are also Tools can run here', () => {
   expect(isRunnable('localkey')).toBe(true);
   expect(isRunnable('calculator')).toBe(true);
+  expect(isRunnable('ideavault')).toBe(true);
   expect(isRunnable('nope')).toBe(false);
   for (const p of projects) expect(isRunnable(p.id)).toBe(true);
 });

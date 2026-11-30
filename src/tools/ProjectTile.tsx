@@ -6,7 +6,19 @@ export function ProjectTile({ id, size = 56 }: { id: Project['id'] | Runnable['i
   return (
     <span className="app-tile project-tile" data-app={id} style={{ '--tile': `${size}px` } as React.CSSProperties} aria-hidden>
       <svg viewBox="0 0 32 32">
-        {id === 'calculator' ? (
+        {id === 'ideavault' ? (
+          <>
+            {/* bohlam: bola lampu, leher, dua garis ulir */}
+            <path
+              d="M11.5 19.5a7.5 7.5 0 1 1 9 0c-.9.7-1.5 1.7-1.5 2.8v.2h-6v-.2c0-1.1-.6-2.1-1.5-2.8Z"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinejoin="round"
+            />
+            <path d="M13 26h6M14 29h4" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+          </>
+        ) : id === 'calculator' ? (
           <>
             {/* kalkulator: badan membulat, layar, keypad 3×2 */}
             <rect x="7" y="4" width="18" height="24" rx="4" fill="none" stroke="currentColor" strokeWidth="2.2" />

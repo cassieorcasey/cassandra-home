@@ -472,9 +472,11 @@ function ToolWindowFor({
   }
   const tool = runnableById(win.id);
   return (
-    <ToolWindow id={tool.id} title={tool.name} {...common} focusClose={tool.id !== 'calculator'}>
+    // Calculator dan IdeaVault memfokus kolom masukannya sendiri, bukan tombol tutup
+    <ToolWindow id={tool.id} title={tool.name} {...common} focusClose={tool.id === 'localkey'}>
       {/* tool native seperti di desktop cutefish (bukan iframe web app) */}
-      {tool.id === 'calculator' ? <CalculatorTool /> : <LocalKeyTool />}
+      {/* IdeaVault: komponen menyusul di Task 6 */}
+      {tool.id === 'calculator' ? <CalculatorTool /> : tool.id === 'ideavault' ? null : <LocalKeyTool />}
     </ToolWindow>
   );
 }

@@ -1,6 +1,6 @@
 /** Katalog project di desktop Tools. Menambah project = menambah satu entri di `projects`. */
 export interface Project {
-  id: 'localkey' | 'calculator';
+  id: 'localkey' | 'calculator' | 'ideavault';
   name: string;
   tagline: string;
   /** owner/nama repo di GitHub */
@@ -70,6 +70,22 @@ export const projects: readonly Project[] = [
         'pip install -e .',
         `python3 -c "from calculator import evaluate; print(evaluate('2sin(30)')['display'])"`,
       ].join('\n'),
+    },
+  },
+  {
+    id: 'ideavault',
+    name: 'IdeaVault',
+    tagline: 'Capture ideas fast, turn them into markdown notes.',
+    repo: 'cassieorcasey/ideavault',
+    branch: 'main',
+    version: '0.1.0',
+    language: 'Python 3.9+',
+    format: 'CLI',
+    // berjalan di folder Tools (Run it here), tanpa halaman demo sendiri
+    demoUrl: null,
+    install: {
+      windows: ['git clone https://github.com/cassieorcasey/ideavault.git', 'cd ideavault', 'python idea.py add "first idea #test"'].join('\n'),
+      unix: ['git clone https://github.com/cassieorcasey/ideavault.git', 'cd ideavault', 'python3 idea.py add "first idea #test"'].join('\n'),
     },
   },
 ];

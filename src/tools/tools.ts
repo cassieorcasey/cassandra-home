@@ -1,6 +1,6 @@
 /** Tool di folder "Tools": UI native yang langsung berjalan di jendela desktop (bukan perkenalan seperti Projects). */
 export interface Runnable {
-  id: 'localkey' | 'calculator';
+  id: 'localkey' | 'calculator' | 'ideavault';
   name: string;
   tagline: string;
   /** ukuran jendela yang diinginkan; dijepit ke layar oleh `windowRect` */
@@ -19,6 +19,12 @@ export const runnables: readonly Runnable[] = [
     name: 'Calculator',
     tagline: 'A scientific calculator, worked out in Python.',
     size: { w: 420, h: 680 },
+  },
+  {
+    id: 'ideavault',
+    name: 'IdeaVault',
+    tagline: 'Catch an idea, keep it as markdown.',
+    size: { w: 460, h: 680 },
   },
 ];
 
