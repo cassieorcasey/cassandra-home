@@ -6,6 +6,9 @@ import {
   addIdea,
   boardItems,
   counterVisible,
+  fabState,
+  parseDraft,
+  shouldDismiss,
   noteMarkdownParts,
   pendingCount,
   isIdea,
@@ -69,6 +72,19 @@ describe('ideavault capture', () => {
   it('remove of an unknown id changes nothing', () => {
     const list = [idea('a', '2026-11-30T11:00')];
     expect(removeIdea(list, 'zzz')).toEqual({ list, removed: null });
+  });
+
+  it('restores at the original index when timestamps tie', () => {
+    const list = [idea('c', '2026-11-30T13:00'), idea('b', '2026-11-30T13:00'), idea('a', '2026-11-30T13:00')];
+    const { list: rest, removed } = removeIdea(list, 'b');
+    expect(restoreIdea(rest, removed!, 1)).toEqual(list);
+  });
+
+  it('falls back to ts order when the index no longer fits', () => {
+    const list = [idea('c', '2026-11-30T13:00'), idea('a', '2026-11-30T11:00')];
+    // indeks 0 akan menaruh ide yang lebih lama di depan yang lebih baru: diabaikan
+    expect(restoreIdea(list, idea('b', '2026-11-30T12:00'), 0).map((i) => i.id)).toEqual(['c', 'b', 'a']);
+    expect(restoreIdea(list, idea('b', '2026-11-30T12:00'), 99).map((i) => i.id)).toEqual(['c', 'b', 'a']);
   });
 
   it('restore does not duplicate an idea that is already there', () => {
@@ -212,6 +228,48 @@ describe('ideavault noteMarkdownParts', () => {
     const withFront = '---\ntitle: "A"\n---\n\n# A\n\n---\nx\n';
     expect(noteMarkdownParts(withFront).front).toBe('---\ntitle: "A"\n---\n');
     expect(noteMarkdownParts(withFront).body).toBe('\n# A\n\n---\nx\n');
+  });
+});
+
+describe('ideavault draft', () => {
+  it('reads a saved draft and never throws', () => {
+    expect(parseDraft(JSON.stringify('Ide setengah jadi'))).toBe('Ide setengah jadi');
+    expect(parseDraft(null)).toBe('');
+    expect(parseDraft('{rusak')).toBe('');
+    expect(parseDraft('42')).toBe('');
+    expect(parseDraft(JSON.stringify('x'.repeat(MAX_IDEA + 10)))).toHaveLength(MAX_IDEA);
+  });
+});
+
+describe('ideavault restore notes', () => {
+  it('puts a deleted note back by ts', () => {
+    const n = (id: string, ts: string): Note => ({ id, ts, name: `${id}.md`, markdown: '', title: id, tags: [] });
+    const list = [n('c', '2026-11-30T13:00'), n('a', '2026-11-30T11:00')];
+    expect(restoreIdea(list, n('b', '2026-11-30T12:00')).map((x) => x.id)).toEqual(['c', 'b', 'a']);
+  });
+});
+
+describe('ideavault fabState', () => {
+  it('hides the FAB when nothing is pending', () => {
+    expect(fabState('ready', 0).visible).toBe(false);
+    expect(fabState('failed', 0).visible).toBe(false);
+  });
+
+  it('labels each engine state honestly', () => {
+    expect(fabState('loading', 2)).toEqual({ visible: true, kind: 'loading', label: 'Menyiapkan…' });
+    expect(fabState('failed', 2)).toEqual({ visible: true, kind: 'failed', label: 'Gagal dimuat · Coba lagi' });
+    expect(fabState('ready', 3)).toEqual({ visible: true, kind: 'ready', label: 'Ubah 3 ide' });
+    expect(fabState('ready', 1).label).toBe('Ubah 1 ide');
+  });
+});
+
+describe('ideavault shouldDismiss', () => {
+  it('closes on a long or a fast drag only', () => {
+    expect(shouldDismiss(79, 0.1)).toBe(false);
+    expect(shouldDismiss(80, 0)).toBe(true);
+    expect(shouldDismiss(30, 0.7)).toBe(true);
+    expect(shouldDismiss(10, 2)).toBe(false);
+    expect(shouldDismiss(-200, 3)).toBe(false);
   });
 });
 

@@ -4,6 +4,8 @@
  * worker; berkas ini hanya mengurus inbox, penyimpanan dan bantuan tampilan.
  */
 
+import type { EngineStatus } from './localkeyEngine';
+
 /** Inti Python yang diterbitkan GitHub Pages repo ideavault. */
 export const CORE_URL = 'https://cassieorcasey.github.io/ideavault/py/ideavault/';
 export const CORE_FILES = ['__init__.py', 'core.py'] as const;
@@ -45,9 +47,18 @@ export function removeIdea(list: Idea[], id: string): { list: Idea[]; removed: I
   return removed ? { list: list.filter((i) => i !== removed), removed } : { list, removed: null };
 }
 
-/** Kembalikan ide yang dihapus ke posisinya menurut `ts` (terbaru di depan). */
-export function restoreIdea(list: Idea[], idea: Idea): Idea[] {
+/**
+ * Kembalikan ide (atau catatan) yang dihapus ke posisinya: di indeks asal `index` bila urutan `ts`
+ * (terbaru di depan) tetap terjaga di sana (penting saat beberapa ide tercatat di menit yang sama),
+ * selain itu menurut `ts`.
+ */
+export function restoreIdea<T extends { id: string; ts: string }>(list: T[], idea: T, index?: number): T[] {
   if (list.some((i) => i.id === idea.id)) return list;
+  if (index !== undefined && index >= 0 && index <= list.length) {
+    const prev = list[index - 1];
+    const next = list[index];
+    if ((!prev || prev.ts >= idea.ts) && (!next || next.ts <= idea.ts)) return [...list.slice(0, index), idea, ...list.slice(index)];
+  }
   const at = list.findIndex((i) => i.ts < idea.ts);
   return at < 0 ? [...list, idea] : [...list.slice(0, at), idea, ...list.slice(at)];
 }
@@ -72,7 +83,17 @@ export function writeKey(storage: Pick<Storage, 'setItem'>, key: string, value: 
   }
 }
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+/** Draft composer yang tersimpan (string JSON); rusak atau bukan string menjadi kosong. */
+export function parseDraft(raw: string | null): string {
+  try {
+    const v: unknown = JSON.parse(raw ?? '""');
+    return typeof v === 'string' ? v.slice(0, MAX_IDEA) : '';
+  } catch {
+    return '';
+  }
+}
+
+const isObj =(v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 const isStr = (v: unknown): v is string => typeof v === 'string';
 
 export const isIdea = (v: unknown): v is Idea => isObj(v) && isStr(v.id) && isStr(v.ts) && isStr(v.text);
@@ -147,3 +168,12 @@ export const shouldSubmit = (e: { key: string; shiftKey: boolean; isComposing: b
   finePointer && e.key === 'Enter' && !e.shiftKey && !e.isComposing;
 
 export const counterVisible = (length: number) => length >= MAX_IDEA * 0.8;
+
+/** Keadaan extended FAB menurut status Python dan jumlah ide yang belum diubah. */
+export function fabState(engine: EngineStatus, pending: number): { visible: boolean; kind: EngineStatus; label: string } {
+  const label = engine === 'loading' ? 'Menyiapkan…' : engine === 'failed' ? 'Gagal dimuat · Coba lagi' : `Ubah ${pending} ide`;
+  return { visible: pending > 0, kind: engine, label };
+}
+
+/** Bottom sheet ponsel menutup bila diseret jauh (≥ 80 px) atau cepat (≥ 24 px dan ≥ 0.6 px/ms). */
+export const shouldDismiss = (dy: number, vy: number) => dy >= 80 || (dy >= 24 && vy >= 0.6);

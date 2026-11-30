@@ -1,16 +1,24 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useReducedMotion } from 'motion/react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { usePerfLite } from '../hooks/usePerfLite';
 import {
+  DRAFT_KEY,
   INBOX_KEY,
   MAX_IDEA,
   VAULT_KEY,
   addIdea,
   boardItems,
+  counterVisible,
+  fabState,
   isIdea,
   isNote,
+  parseDraft,
   pendingCount,
   readKey,
   relativeTime,
   removeIdea,
+  restoreIdea,
+  shouldSubmit,
   tagSegments,
   takenNames,
   writeKey,
@@ -22,12 +30,18 @@ import {
 import { convertIdeas, ensureIdeaEngine, ideaEngineStatus, retryIdeaEngine, subscribeIdeaEngine } from './ideavaultEngine';
 import { ivStyle } from './ideavaultTheme';
 import { IdeaSheet } from './IdeaSheet';
+import { EASE_SUITE } from './motion';
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'all', label: 'Semua' },
   { id: 'pending', label: 'Belum diubah' },
   { id: 'md', label: 'Markdown' },
 ];
+const EMPTY: Record<Filter, string> = {
+  all: 'Catat ide pertamamu di atas.',
+  pending: 'Semua ide sudah diubah jadi markdown.',
+  md: 'Belum ada catatan markdown.',
+};
 const STORAGE_FAIL = 'Penyimpanan penuh atau diblokir';
 
 // localStorage bisa melempar saat diakses (Safari privat); readKey/writeKey sendiri tidak melempar
@@ -46,68 +60,177 @@ const save = (key: string, value: unknown) => {
   const s = storage();
   return s ? writeKey(s, key, value) : false;
 };
+function loadDraft() {
+  try {
+    return parseDraft(storage()?.getItem(DRAFT_KEY) ?? null);
+  } catch {
+    return '';
+  }
+}
 
 const keyOf = (b: BoardItem) => (b.kind === 'idea' ? b.idea.id : b.note.id);
 
+interface Snack {
+  id: number;
+  text: string;
+  action?: { label: string; run(): void };
+}
+
 /**
  * IdeaVault sebagai tool native di jendela Tools, bergaya Google Keep (Material 3, amber):
- * composer di atas, chip filter, papan kartu tonal, extended FAB "Ubah N ide".
+ * composer di atas, chip filter, papan kartu tonal, extended FAB "Ubah N ide", sheet detail.
  * Ide disimpan langsung di localStorage tanpa menunggu Python; Python (inti
  * cassieorcasey/ideavault di worker) hanya dipakai saat mengubah ide jadi markdown.
  */
 export function IdeaVaultTool() {
   const status = useSyncExternalStore(subscribeIdeaEngine, ideaEngineStatus);
+  const reduced = !!useReducedMotion();
+  const lite = usePerfLite();
   const [inbox, setInbox] = useState<Idea[]>(() => load(INBOX_KEY, isIdea));
   const [vault, setVault] = useState<Note[]>(() => load(VAULT_KEY, isNote));
-  const [text, setText] = useState('');
+  const [text, setText] = useState(loadDraft);
   const [filter, setFilter] = useState<Filter>('all');
-  const [openId, setOpenId] = useState<string | null>(null);
+  // item disalin saat dibuka: sheet tetap utuh selama animasi keluar walau kartunya sudah dihapus
+  const [sheet, setSheet] = useState<{ item: BoardItem; closing: boolean } | null>(null);
   const [converting, setConverting] = useState(false);
   const [convertFailed, setConvertFailed] = useState(false);
-  const [snack, setSnack] = useState<string | null>(null);
+  const [snack, setSnack] = useState<Snack | null>(null);
   const [announce, setAnnounce] = useState('');
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
+  const [fabSmall, setFabSmall] = useState(false);
   const [now, setNow] = useState(() => new Date());
+
+  const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const boardRef = useRef<HTMLUListElement>(null);
+  const lastTop = useRef(0);
+  const opener = useRef<string | null>(null);
+  const snackSeq = useRef(0);
+  // daftar terkini untuk aksi yang berjalan setelah animasi atau dari snackbar
+  const inboxRef = useRef(inbox);
+  const vaultRef = useRef(vault);
+  const textRef = useRef(text);
+  useLayoutEffect(() => {
+    inboxRef.current = inbox;
+    vaultRef.current = vault;
+    textRef.current = text;
+  });
 
   useEffect(() => ensureIdeaEngine(), []);
   // fokus awal di composer (jendela tidak memfokus tombol tutup untuk tool ini)
-  useEffect(() => inputRef.current?.focus({ preventScroll: true }), []);
+  // kursor di akhir draft yang dipulihkan, supaya ketikan berikutnya melanjutkan teks
+  useEffect(() => {
+    const ta = inputRef.current;
+    if (!ta) return;
+    ta.focus({ preventScroll: true });
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  }, []);
   // waktu relatif di kartu diperbarui tiap menit
   useEffect(() => {
     const t = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(t);
   }, []);
+
+  // P1: draft disimpan 300 ms setelah berhenti mengetik, dan seketika saat jendela ditutup
+  useEffect(() => {
+    const t = window.setTimeout(() => save(DRAFT_KEY, text), 300);
+    return () => window.clearTimeout(t);
+  }, [text]);
+  useEffect(() => () => void save(DRAFT_KEY, textRef.current), []);
+
+  // composer tumbuh mengikuti isi sampai 6 baris (lalu menggulir, batasnya di CSS)
+  useLayoutEffect(() => {
+    const ta = inputRef.current;
+    if (!ta) return;
+    ta.style.height = 'auto';
+    ta.style.height = `${ta.scrollHeight}px`;
+  }, [text]);
+
+  // P8: keyboard ponsel muncul, composer yang sedang dipakai tetap terlihat
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const keep = () => {
+      if (document.activeElement === inputRef.current) inputRef.current?.scrollIntoView({ block: 'nearest' });
+    };
+    vv.addEventListener('resize', keep);
+    return () => vv.removeEventListener('resize', keep);
+  }, []);
+
+  // P7: satu snackbar pada satu waktu; dengan aksi 5 detik, info 3 detik
   useEffect(() => {
     if (!snack) return;
-    const t = window.setTimeout(() => setSnack(null), 3000);
+    const t = window.setTimeout(() => setSnack((s) => (s?.id === snack.id ? null : s)), snack.action ? 5000 : 3000);
     return () => window.clearTimeout(t);
   }, [snack]);
+  const showSnack = useCallback((text: string, action?: Snack['action']) => setSnack({ id: ++snackSeq.current, text, action }), []);
+  // teks yang sama diumumkan ulang: spasi tak terlihat berganti-ganti
+  const say = useCallback((msg: string) => setAnnounce((prev) => (prev === msg ? `${msg} ` : msg)), []);
+
+  const commitInbox = (next: Idea[]) => {
+    inboxRef.current = next;
+    setInbox(next);
+    return save(INBOX_KEY, next);
+  };
+  const commitVault = (next: Note[]) => {
+    vaultRef.current = next;
+    setVault(next);
+    return save(VAULT_KEY, next);
+  };
+  const markFresh = (ids: string[]) => setFresh((cur) => new Set([...cur, ...ids]));
 
   const items = boardItems(inbox, vault, filter);
   const pending = pendingCount(inbox);
-  const open = openId ? (boardItems(inbox, vault, 'all').find((b) => keyOf(b) === openId) ?? null) : null;
+  const sheetOpen = !!sheet && !sheet.closing;
+
+  const closeSheet = useCallback(() => setSheet((s) => (s && !s.closing ? { ...s, closing: true } : s)), []);
+  const sheetExited = useCallback(() => {
+    setSheet(null);
+    // fokus kembali ke kartu asal; bila kartunya sudah dihapus, ke composer
+    const key = opener.current;
+    opener.current = null;
+    requestAnimationFrame(() => {
+      const card = key ? rootRef.current?.querySelector<HTMLElement>(`[data-key="${key}"] .iv-card`) : null;
+      (card ?? inputRef.current)?.focus({ preventScroll: true });
+    });
+  }, []);
+
+  // P9: Esc menutup sheet dulu dan tidak diteruskan ke penutup jendela Tools (Review Focus 6)
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const active = document.activeElement;
+      if (active && active !== document.body && !rootRef.current?.contains(active)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      closeSheet();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [sheetOpen, closeSheet]);
 
   function send() {
-    const next = addIdea(inbox, text, new Date());
-    if (next === inbox) return;
+    const next = addIdea(inboxRef.current, text, new Date());
+    if (next === inboxRef.current) return;
+    markFresh([next[0].id]);
     // ide tetap hidup di memori walau gagal disimpan; kolom tidak dikosongkan supaya teksnya tidak hilang
-    setInbox(next);
-    if (save(INBOX_KEY, next)) {
+    if (commitInbox(next)) {
       setText('');
-      setAnnounce('Ide tersimpan');
-    } else setSnack(STORAGE_FAIL);
+      save(DRAFT_KEY, '');
+      say('Ide tersimpan');
+    } else showSnack(STORAGE_FAIL);
     inputRef.current?.focus();
   }
 
   async function convert() {
-    if (converting || !inbox.length) return;
-    if (status === 'failed') retryIdeaEngine();
+    const batch = inboxRef.current;
+    if (converting || !batch.length) return;
     setConverting(true);
     setConvertFailed(false);
-    const batch = inbox;
     const r = await convertIdeas(
       batch.map((i) => ({ text: i.text, ts: i.ts })),
-      takenNames(vault),
+      takenNames(vaultRef.current),
     );
     setConverting(false);
     if (!r.ok || r.notes.length !== batch.length) {
@@ -117,37 +240,80 @@ export function IdeaVaultTool() {
     }
     const notes: Note[] = batch.map((idea, i) => ({ id: idea.id, ts: idea.ts, ...r.notes[i] }));
     const done = new Set(batch.map((i) => i.id));
-    // ide yang ditambahkan selagi Python bekerja tetap di inbox
-    const nextInbox = inbox.filter((i) => !done.has(i.id));
-    const nextVault = [...notes, ...vault];
-    setInbox((cur) => cur.filter((i) => !done.has(i.id)));
-    setVault(nextVault);
+    markFresh([...done]);
+    // ide yang dicatat selagi Python bekerja tetap di inbox
+    const okVault = commitVault([...notes, ...vaultRef.current]);
+    const okInbox = commitInbox(inboxRef.current.filter((i) => !done.has(i.id)));
     const msg = `${notes.length} ide diubah jadi markdown`;
-    if (save(VAULT_KEY, nextVault) && save(INBOX_KEY, nextInbox)) setSnack(msg);
-    else setSnack(STORAGE_FAIL);
-    setAnnounce(msg);
+    showSnack(okVault && okInbox ? msg : STORAGE_FAIL);
+    say(msg);
+  }
+
+  function onFab() {
+    if (status === 'failed') {
+      setConvertFailed(false);
+      retryIdeaEngine();
+    } else if (status === 'ready') void convert();
+  }
+
+  // P4: kartu yang dihapus menutup 220 ms (reduced motion: pudar 120 ms; lite: langsung)
+  function animateOut(key: string, done: () => void) {
+    const el = boardRef.current?.querySelector<HTMLElement>(`[data-key="${key}"]`);
+    if (!el || lite || typeof el.animate !== 'function') return done();
+    const a = reduced
+      ? el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'linear', fill: 'forwards' })
+      : el.animate(
+          [
+            { opacity: 1, transform: 'scale(1)' },
+            { opacity: 0, transform: 'scale(0.92)' },
+          ],
+          { duration: 220, easing: EASE_SUITE, fill: 'forwards' },
+        );
+    a.finished.then(done, done);
   }
 
   function remove(item: BoardItem) {
-    if (item.kind === 'idea') {
-      const { list } = removeIdea(inbox, item.idea.id);
-      setInbox(list);
-      if (!save(INBOX_KEY, list)) setSnack(STORAGE_FAIL);
-    } else {
-      const list = vault.filter((n) => n.id !== item.note.id);
-      setVault(list);
-      if (!save(VAULT_KEY, list)) setSnack(STORAGE_FAIL);
-    }
-    setOpenId(null);
-    setAnnounce(item.kind === 'idea' ? 'Ide dihapus' : 'Catatan dihapus');
+    const key = keyOf(item);
+    // kartu asal ikut dihapus: fokus kembali ke composer, bukan ke kartu yang sedang menghilang
+    opener.current = null;
+    closeSheet();
+    animateOut(key, () => {
+      if (item.kind === 'idea') {
+        const index = inboxRef.current.findIndex((i) => i.id === item.idea.id);
+        const { list, removed } = removeIdea(inboxRef.current, item.idea.id);
+        if (!removed) return;
+        const ok = commitInbox(list);
+        say('Ide dihapus');
+        showSnack(ok ? 'Ide dihapus' : STORAGE_FAIL, {
+          label: 'Urungkan',
+          run: () => {
+            markFresh([removed.id]);
+            if (!commitInbox(restoreIdea(inboxRef.current, removed, index))) showSnack(STORAGE_FAIL);
+          },
+        });
+      } else {
+        const removed = item.note;
+        const index = vaultRef.current.findIndex((n) => n.id === removed.id);
+        const ok = commitVault(vaultRef.current.filter((n) => n.id !== removed.id));
+        say('Catatan dihapus');
+        showSnack(ok ? 'Catatan dihapus' : STORAGE_FAIL, {
+          label: 'Urungkan',
+          run: () => {
+            markFresh([removed.id]);
+            if (!commitVault(restoreIdea(vaultRef.current, removed, index))) showSnack(STORAGE_FAIL);
+          },
+        });
+      }
+    });
   }
 
   async function copy(markdown: string) {
     try {
       await navigator.clipboard.writeText(markdown);
-      setSnack('Tersalin');
+      showSnack('Tersalin');
+      say('Tersalin');
     } catch {
-      setSnack('Gagal menyalin');
+      showSnack('Gagal menyalin');
     }
   }
 
@@ -158,15 +324,27 @@ export function IdeaVaultTool() {
     a.download = name;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    say(`${name} diunduh`);
   }
 
-  const fabLabel = convertFailed ? 'Coba lagi' : converting ? 'Mengubah…' : `Ubah ${pending} ide`;
+  // P4: FAB menyusut jadi ikon saat papan digulir turun, melebar lagi saat digulir naik
+  function onBoardScroll(e: React.UIEvent<HTMLDivElement>) {
+    const top = e.currentTarget.scrollTop;
+    const d = top - lastTop.current;
+    if (Math.abs(d) < 6) return;
+    lastTop.current = top;
+    setFabSmall(d > 0 && top > 24);
+  }
+
+  const fab = fabState(status, pending);
+  const fabKind = converting ? 'busy' : status === 'ready' && convertFailed ? 'failed' : fab.kind;
+  const fabLabel = converting ? 'Mengubah…' : status === 'ready' && convertFailed ? 'Gagal mengubah · Coba lagi' : fab.label;
 
   return (
-    <div className="iv" style={ivStyle() as React.CSSProperties}>
-      <div className="iv-main" inert={open ? true : undefined}>
+    <div ref={rootRef} className="iv" style={ivStyle() as React.CSSProperties} data-lite={lite || undefined}>
+      <div className="iv-main" inert={sheet ? true : undefined}>
         <form
-          className="iv-composer"
+          className={text ? 'iv-composer is-open' : 'iv-composer'}
           onSubmit={(e) => {
             e.preventDefault();
             send();
@@ -180,91 +358,175 @@ export function IdeaVaultTool() {
             maxLength={MAX_IDEA}
             placeholder="Catat ide…"
             aria-label="Ide baru"
+            aria-describedby={counterVisible(text.length) ? 'iv-counter' : undefined}
             enterKeyHint="enter"
             onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              // P2: Enter mengirim hanya dengan pointer halus; di layar sentuh Enter = baris baru
+              const fine = window.matchMedia('(pointer: fine)').matches;
+              if (shouldSubmit({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing }, fine)) {
+                e.preventDefault();
+                send();
+              }
+            }}
           />
-          <button type="submit" className="iv-send" disabled={!text.trim()} aria-label="Simpan ide" title="Simpan">
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
-              <path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
+          <div className="iv-composer-side">
+            {counterVisible(text.length) && (
+              <span id="iv-counter" className="iv-counter">
+                {text.length}/{MAX_IDEA}
+              </span>
+            )}
+            <button type="submit" className="iv-send iv-state" disabled={!text.trim()} aria-label="Simpan ide" title="Simpan (Enter)">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
+                <path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          </div>
         </form>
 
         <div className="iv-filters" role="group" aria-label="Saring kartu">
           {FILTERS.map((f) => (
-            <button key={f.id} type="button" className="iv-chip" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+            <button key={f.id} type="button" className="iv-chip iv-state" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+              {filter === f.id && (
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden>
+                  <path d="m5 12 5 5 9-10" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
               {f.label}
             </button>
           ))}
         </div>
 
-        <div className="iv-board-scroll">
+        <div className="iv-board-scroll" onScroll={onBoardScroll}>
           {items.length === 0 ? (
-            <p className="iv-empty">{filter === 'md' ? 'Belum ada catatan markdown.' : 'Catat ide pertamamu di atas.'}</p>
+            <div className="iv-empty">
+              <svg viewBox="0 0 32 32" width="48" height="48" aria-hidden>
+                <path d="M11.5 19.5a7.5 7.5 0 1 1 9 0c-.9.7-1.5 1.7-1.5 2.8v.2h-6v-.2c0-1.1-.6-2.1-1.5-2.8Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+                <path d="M13 26h6M14 29h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              </svg>
+              <p>{EMPTY[filter]}</p>
+            </div>
           ) : (
-            <ul className="iv-board" aria-label="Kartu ide">
-              {items.map((b) => (
-                <li key={keyOf(b)}>
-                  <button type="button" className={b.kind === 'note' ? 'iv-card is-note' : 'iv-card'} onClick={() => setOpenId(keyOf(b))}>
-                    {b.kind === 'note' ? (
-                      <>
-                        <span className="iv-card-title">{b.note.title}</span>
-                        {b.note.tags.length > 0 && (
-                          <span className="iv-tags">
-                            {b.note.tags.map((t) => (
-                              <span key={t} className="iv-tag">
-                                #{t}
-                              </span>
-                            ))}
-                          </span>
-                        )}
-                        <span className="iv-card-meta">
-                          <span className="iv-badge">.md</span> {relativeTime(b.note.ts, now)}
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="iv-card-text">
-                          {tagSegments(b.idea.text).map((s, i) =>
-                            s.tag ? (
-                              <span key={i} className="iv-tag is-inline">
-                                {s.text}
-                              </span>
-                            ) : (
-                              s.text
-                            ),
+            <ul ref={boardRef} className="iv-board" aria-label="Kartu ide">
+              {items.map((b) => {
+                const key = keyOf(b);
+                return (
+                  <li
+                    key={key}
+                    data-key={key}
+                    className={fresh.has(key) ? 'iv-cell is-new' : 'iv-cell'}
+                    onAnimationEnd={() => fresh.has(key) && setFresh((cur) => new Set([...cur].filter((k) => k !== key)))}
+                  >
+                    <button
+                      type="button"
+                      className={b.kind === 'note' ? 'iv-card is-note iv-state' : 'iv-card iv-state'}
+                      onClick={() => {
+                        opener.current = key;
+                        setSheet({ item: b, closing: false });
+                      }}
+                      aria-haspopup="dialog"
+                    >
+                      {b.kind === 'note' ? (
+                        <>
+                          <span className="iv-card-title">{b.note.title}</span>
+                          {b.note.tags.length > 0 && (
+                            <span className="iv-tags">
+                              {b.note.tags.map((t) => (
+                                <span key={t} className="iv-tag">
+                                  #{t}
+                                </span>
+                              ))}
+                            </span>
                           )}
-                        </span>
-                        <span className="iv-card-meta">{relativeTime(b.idea.ts, now)}</span>
-                      </>
-                    )}
-                  </button>
-                </li>
-              ))}
+                          <span className="iv-card-meta">
+                            <span className="iv-badge">.md</span> {relativeTime(b.note.ts, now)}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="iv-card-text">
+                            {tagSegments(b.idea.text).map((s, i) =>
+                              s.tag ? (
+                                <span key={i} className="iv-tag is-inline">
+                                  {s.text}
+                                </span>
+                              ) : (
+                                s.text
+                              ),
+                            )}
+                          </span>
+                          <span className="iv-card-meta">Belum diubah · {relativeTime(b.idea.ts, now)}</span>
+                        </>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
 
-        {pending > 0 && (
-          <button type="button" className={convertFailed ? 'iv-fab is-error' : 'iv-fab'} onClick={() => void convert()} aria-busy={converting || undefined}>
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
-              <path d="M8 4h6l4 4v12H8zM14 4v4h4M11 13h4M11 16h4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />
-            </svg>
-            <span>{fabLabel}</span>
+        {fab.visible && (
+          <button
+            type="button"
+            className={`iv-fab iv-state is-${fabKind}`}
+            data-small={(fabSmall && fabKind === 'ready') || undefined}
+            onClick={onFab}
+            aria-disabled={fabKind === 'loading' || fabKind === 'busy' || undefined}
+            aria-describedby={fabKind === 'loading' ? 'iv-fab-why' : undefined}
+            aria-label={fabLabel}
+          >
+            {fabKind === 'loading' || fabKind === 'busy' ? (
+              <svg className="iv-spinner" viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="40 100" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+                <path d="M8 4h6l4 4v12H8zM14 4v4h4M11 13h4M11 16h4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />
+              </svg>
+            )}
+            <span className="iv-fab-label" aria-hidden>
+              {fabLabel}
+            </span>
           </button>
         )}
+        <span id="iv-fab-why" className="sr-only">
+          Python sedang dimuat; ide tetap bisa dicatat.
+        </span>
       </div>
 
       {snack && (
-        <div className="iv-snackbar" role="status">
-          {snack}
+        <div key={snack.id} className="iv-snackbar" role="status">
+          <span>{snack.text}</span>
+          {snack.action && (
+            <button
+              type="button"
+              className="iv-snack-action iv-state"
+              onClick={() => {
+                snack.action!.run();
+                setSnack(null);
+              }}
+            >
+              {snack.action.label}
+            </button>
+          )}
         </div>
       )}
       <p className="sr-only" aria-live="polite">
         {announce}
       </p>
 
-      {open && <IdeaSheet item={open} onClose={() => setOpenId(null)} onDelete={() => remove(open)} onCopy={(md) => void copy(md)} onDownload={download} />}
+      {sheet && (
+        <IdeaSheet
+          item={sheet.item}
+          closing={sheet.closing}
+          onClose={closeSheet}
+          onExited={sheetExited}
+          onDelete={() => remove(sheet.item)}
+          onCopy={(md) => void copy(md)}
+          onDownload={download}
+        />
+      )}
     </div>
   );
 }

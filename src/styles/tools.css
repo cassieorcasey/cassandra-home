@@ -1444,6 +1444,7 @@
 
 /* ---- IdeaVault (Material 3, amber; tonal tanpa bayangan; warna dari --iv-* yang dipasang ivStyle) ---- */
 .iv {
+  --iv-ease: cubic-bezier(0.16, 1, 0.3, 1);
   position: absolute;
   inset: 0;
   container-type: inline-size;
@@ -1458,14 +1459,47 @@
   display: flex;
   flex-direction: column;
 }
+
+/* lapisan keadaan Material: hover 8%, fokus 10% + cincin 2 px, ditekan 10%; tanpa ripple */
+.iv-state {
+  --iv-ink: var(--iv-on-surface);
+  --iv-layer: transparent;
+  background-image: linear-gradient(var(--iv-layer), var(--iv-layer));
+}
+@media (hover: hover) {
+  .iv-state:hover:not(:disabled, [aria-disabled='true']) {
+    --iv-layer: color-mix(in srgb, var(--iv-ink) 8%, transparent);
+  }
+}
+.iv-state:focus-visible {
+  --iv-layer: color-mix(in srgb, var(--iv-ink) 10%, transparent);
+  outline: 2px solid var(--iv-primary);
+  outline-offset: 2px;
+}
+.iv-state:active:not(:disabled, [aria-disabled='true']) {
+  --iv-layer: color-mix(in srgb, var(--iv-ink) 10%, transparent);
+}
+
+/* composer: pil radius 28, mengembang jadi kartu saat dipakai (200 ms) */
 .iv-composer {
   display: flex;
   align-items: flex-end;
-  gap: 8px;
+  gap: 4px;
   margin: 12px 16px 0;
   padding: 4px 4px 4px 20px;
   border-radius: 28px;
   background: var(--iv-surface-container-high);
+  transition:
+    border-radius 200ms var(--iv-ease),
+    padding 200ms var(--iv-ease);
+}
+.iv-composer:focus-within,
+.iv-composer.is-open {
+  padding: 8px 8px 8px 20px;
+  border-radius: 16px;
+}
+.iv-composer:focus-within {
+  outline: 2px solid var(--iv-primary);
 }
 .iv-input {
   flex: 1;
@@ -1479,7 +1513,11 @@
   font: inherit;
   line-height: 1.45;
   resize: none;
-  field-sizing: content;
+  overflow-y: auto;
+  transition: min-height 200ms var(--iv-ease);
+}
+.iv-composer:focus-within .iv-input {
+  min-height: 72px;
 }
 .iv-input::placeholder {
   color: var(--iv-on-surface-variant);
@@ -1487,9 +1525,16 @@
 .iv-input:focus {
   outline: none;
 }
-.iv-composer:focus-within {
-  outline: 2px solid var(--iv-primary);
-  outline-offset: 0;
+.iv-composer-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.iv-counter {
+  color: var(--iv-on-surface-variant);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 .iv-send {
   flex: none;
@@ -1499,38 +1544,60 @@
   height: 48px;
   border: 0;
   border-radius: 999px;
-  background: var(--iv-primary);
+  background-color: var(--iv-primary);
   color: var(--iv-on-primary);
   cursor: pointer;
+  --iv-ink: var(--iv-on-primary);
+  transition:
+    background-color 200ms var(--iv-ease),
+    color 200ms var(--iv-ease);
 }
 .iv-send:disabled {
-  background: transparent;
+  background-color: transparent;
   color: var(--iv-on-surface-variant);
   cursor: default;
 }
+
+/* chip filter radius 8, terpilih = primaryContainer; area ketuk 48 px lewat ::before */
 .iv-filters {
   display: flex;
   gap: 8px;
-  padding: 12px 16px 4px;
+  /* 8 px atas-bawah: area ketuk ::before chip (48 px) tidak terpotong wadah yang bisa digulir */
+  padding: 12px 16px 8px;
   overflow-x: auto;
+  scrollbar-width: none;
 }
 .iv-chip {
+  position: relative;
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 32px;
   padding: 0 14px;
   border: 1px solid var(--iv-outline-variant);
   border-radius: 8px;
-  background: transparent;
+  background-color: transparent;
   color: var(--iv-on-surface-variant);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
+  --iv-ink: var(--iv-on-surface-variant);
+}
+.iv-chip::before {
+  content: '';
+  position: absolute;
+  inset: -8px -4px;
 }
 .iv-chip[aria-pressed='true'] {
+  padding-left: 8px;
   border-color: transparent;
-  background: var(--iv-primary-container);
+  background-color: var(--iv-primary-container);
   color: var(--iv-on-primary-container);
+  --iv-ink: var(--iv-on-primary-container);
 }
+
+/* papan: 1 kolom, 2 kolom bila isi ≥ 400 px */
 .iv-board-scroll {
   flex: 1;
   min-height: 0;
@@ -1541,6 +1608,7 @@
 .iv-board {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-items: start;
   gap: 8px;
   margin: 0;
   padding: 0;
@@ -1549,6 +1617,15 @@
 @container (min-width: 400px) {
   .iv-board {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.iv-cell.is-new {
+  animation: iv-card-in 280ms var(--iv-ease) both;
+}
+@keyframes iv-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
   }
 }
 .iv-card {
@@ -1560,16 +1637,22 @@
   padding: 14px 16px;
   border: 1px solid var(--iv-outline-variant);
   border-radius: 16px;
-  background: var(--iv-surface-container);
+  background-color: var(--iv-surface-container);
   color: var(--iv-on-surface);
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: border-radius 120ms var(--iv-ease);
+}
+/* kartu menyusut dari radius 16 ke 12 saat ditekan, seperti tombol Calculator */
+.iv-card:active {
+  border-radius: 12px;
 }
 .iv-card.is-note {
   border-color: transparent;
-  background: var(--iv-primary-container);
+  background-color: var(--iv-primary-container);
   color: var(--iv-on-primary-container);
+  --iv-ink: var(--iv-on-primary-container);
 }
 .iv-card-text {
   display: -webkit-box;
@@ -1581,8 +1664,9 @@
   line-height: 1.45;
 }
 .iv-card-title {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 .iv-card-meta {
@@ -1628,46 +1712,117 @@
   font-weight: 700;
 }
 .iv-empty {
-  margin: 48px 16px;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin: 56px 24px;
   color: var(--iv-on-surface-variant);
   text-align: center;
 }
+.iv-empty p {
+  margin: 0;
+}
+
+/* extended FAB: menyusut jadi ikon saat papan digulir turun (200 ms) */
 .iv-fab {
   position: absolute;
   right: 16px;
   bottom: calc(16px + env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
-  gap: 10px;
+  min-width: 56px;
   min-height: 56px;
-  padding: 0 20px 0 16px;
+  padding: 0 16px;
   border: 0;
   border-radius: 16px;
-  background: var(--iv-primary-container);
+  background-color: var(--iv-primary-container);
   color: var(--iv-on-primary-container);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+  --iv-ink: var(--iv-on-primary-container);
 }
-.iv-fab.is-error {
-  background: var(--iv-error);
+.iv-fab-label {
+  overflow: hidden;
+  max-width: 260px;
+  margin-left: 10px;
+  white-space: nowrap;
+  transition:
+    max-width 200ms var(--iv-ease),
+    margin-left 200ms var(--iv-ease),
+    opacity 200ms var(--iv-ease);
+}
+.iv-fab[data-small] .iv-fab-label {
+  max-width: 0;
+  margin-left: 0;
+  opacity: 0;
+}
+.iv-fab.is-failed {
+  background-color: var(--iv-error);
   color: var(--iv-on-error);
+  --iv-ink: var(--iv-on-error);
 }
-.iv-fab[aria-busy='true'] {
+.iv-fab.is-loading,
+.iv-fab.is-busy {
   cursor: progress;
 }
+.iv-spinner {
+  flex: none;
+  animation: iv-spin 1s linear infinite;
+}
+@keyframes iv-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* snackbar: satu pada satu waktu, kiri bawah di atas area FAB */
 .iv-snackbar {
   position: absolute;
   left: 16px;
   right: 16px;
   bottom: calc(84px + env(safe-area-inset-bottom));
-  max-width: 340px;
-  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 360px;
+  min-height: 48px;
+  padding: 4px 4px 4px 16px;
+  border: 1px solid var(--iv-outline-variant);
   border-radius: 8px;
   background: var(--iv-surface-container-high);
   color: var(--iv-on-surface);
-  border: 1px solid var(--iv-outline-variant);
+  animation: iv-fade-in 200ms var(--iv-ease) both;
 }
+.iv-snackbar > span {
+  flex: 1;
+  padding: 10px 0;
+}
+.iv-snack-action {
+  flex: none;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background-color: transparent;
+  color: var(--iv-primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  --iv-ink: var(--iv-primary);
+}
+@keyframes iv-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes iv-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* sheet detail: di dalam jendela IdeaVault (tanpa z-index global); masuk 280 ms, keluar 220 ms */
 .iv-sheet-layer {
   position: absolute;
   inset: 0;
@@ -1676,6 +1831,7 @@
   position: absolute;
   inset: 0;
   background: color-mix(in srgb, var(--iv-on-surface) 32%, transparent);
+  animation: iv-fade-in 280ms var(--iv-ease) both;
 }
 .iv-sheet {
   position: absolute;
@@ -1686,10 +1842,30 @@
   flex-direction: column;
   gap: 12px;
   width: 85%;
-  padding: 16px 20px calc(16px + env(safe-area-inset-bottom));
+  padding: 12px 20px calc(16px + env(safe-area-inset-bottom));
   border-radius: 28px 0 0 28px;
   background: var(--iv-surface-container);
   color: var(--iv-on-surface);
+  animation: iv-sheet-in-x 280ms var(--iv-ease) both;
+}
+.iv-sheet-layer.is-closing .iv-scrim {
+  animation: iv-fade-out 220ms var(--iv-ease) both;
+}
+.iv-sheet-layer.is-closing .iv-sheet {
+  animation: iv-sheet-out-x 220ms var(--iv-ease) both;
+}
+@keyframes iv-sheet-in-x {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes iv-sheet-out-x {
+  to {
+    transform: translateX(100%);
+  }
+}
+.iv-sheet-grip {
+  touch-action: none;
 }
 .iv-sheet-handle {
   display: none;
@@ -1709,6 +1885,10 @@
 .iv-sheet-title:focus {
   outline: none;
 }
+.iv-sheet-title:focus-visible {
+  outline: 2px solid var(--iv-primary);
+  outline-offset: 2px;
+}
 .iv-icon-btn {
   flex: none;
   display: grid;
@@ -1717,7 +1897,7 @@
   height: 48px;
   border: 0;
   border-radius: 999px;
-  background: transparent;
+  background-color: transparent;
   color: var(--iv-on-surface-variant);
   cursor: pointer;
 }
@@ -1762,17 +1942,20 @@
   cursor: pointer;
 }
 .iv-btn.is-tonal {
-  background: var(--iv-primary-container);
+  background-color: var(--iv-primary-container);
   color: var(--iv-on-primary-container);
+  --iv-ink: var(--iv-on-primary-container);
 }
 .iv-btn.is-outlined {
   border-color: var(--iv-outline);
-  background: transparent;
+  background-color: transparent;
   color: var(--iv-primary);
+  --iv-ink: var(--iv-primary);
 }
 .iv-btn.is-text {
-  background: transparent;
+  background-color: transparent;
   color: var(--iv-error);
+  --iv-ink: var(--iv-error);
 }
 @media (max-width: 767px) {
   .iv-sheet {
@@ -1780,14 +1963,18 @@
     left: 0;
     width: auto;
     max-height: 85%;
+    padding-top: 8px;
     border-radius: 28px 28px 0 0;
+    animation-name: iv-sheet-in-y;
+  }
+  .iv-sheet-layer.is-closing .iv-sheet {
+    animation-name: iv-sheet-out-y;
   }
   .iv-sheet-handle {
     display: block;
-    align-self: center;
     width: 32px;
     height: 4px;
-    margin-top: -4px;
+    margin: 4px auto 8px;
     border-radius: 2px;
     background: var(--iv-outline);
   }
@@ -1795,9 +1982,61 @@
     min-height: 120px;
   }
 }
+@keyframes iv-sheet-in-y {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes iv-sheet-out-y {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+/* lite: animasi dekoratif (kartu, FAB) mati; sheet tetap bergerak karena menandai lapisan baru */
+.iv[data-lite] .iv-cell.is-new,
+.iv[data-lite] .iv-snackbar,
+.iv[data-lite] .iv-spinner {
+  animation: none;
+}
+.iv[data-lite] .iv-fab-label,
+.iv[data-lite] .iv-composer,
+.iv[data-lite] .iv-input,
+.iv[data-lite] .iv-card {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .iv-cell.is-new,
+  .iv-snackbar,
+  .iv-scrim,
+  .iv-sheet,
+  .iv-sheet-layer.is-closing .iv-scrim {
+    animation: iv-fade-in 120ms linear both;
+  }
+  .iv-sheet-layer.is-closing .iv-sheet,
+  .iv-sheet-layer.is-closing .iv-scrim {
+    animation: iv-fade-out 120ms linear both;
+  }
+  .iv-spinner {
+    animation: none;
+  }
+  .iv-composer,
+  .iv-input,
+  .iv-send,
+  .iv-card,
+  .iv-fab-label {
+    transition: none;
+  }
+  .iv-card:active {
+    border-radius: 16px;
+  }
+}
 @media (prefers-reduced-transparency: reduce) {
   .iv-scrim {
     background: var(--iv-on-surface-variant);
+  }
+  .iv-card.is-note .iv-tag {
+    background: var(--iv-surface);
   }
 }
 @media (prefers-contrast: more) {
@@ -1806,11 +2045,14 @@
   .iv-chip,
   .iv-fab,
   .iv-sheet,
-  .iv-snackbar {
+  .iv-snackbar,
+  .iv-preview {
     border: 1px solid var(--iv-on-surface);
   }
   .iv-card-meta,
   .iv-front,
+  .iv-counter,
+  .iv-empty,
   .iv-input::placeholder {
     color: var(--iv-on-surface);
   }
@@ -1823,7 +2065,9 @@
   .iv-sheet,
   .iv-snackbar,
   .iv-btn,
-  .iv-send {
+  .iv-send,
+  .iv-snack-action,
+  .iv-icon-btn {
     border: 1px solid CanvasText;
   }
   .iv-chip[aria-pressed='true'],
@@ -1831,6 +2075,9 @@
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
+  }
+  .iv-state:focus-visible {
+    outline-color: Highlight;
   }
   .iv-scrim {
     background: Canvas;

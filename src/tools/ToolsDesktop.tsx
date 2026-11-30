@@ -283,9 +283,12 @@ export function ToolsDesktop() {
     if (wasFolder.current && !folder && winId) {
       if (picked.current === null) document.querySelector<HTMLElement>('.dock-item[data-folder="tools"]')?.focus({ preventScroll: true });
       else if (picked.current === winId) {
-        // Calculator: kembali ke kolom masukannya; tool lain: tombol tutup
-        const target = winId === 'calculator' ? '.calc-input' : '.tw-close';
-        document.querySelector<HTMLElement>(`.tool-window[data-win="${winId}"] ${target}`)?.focus({ preventScroll: true });
+        // Calculator dan IdeaVault: kembali ke kolom masukannya; tool lain: tombol tutup
+        const target = winId === 'calculator' ? '.calc-input' : winId === 'ideavault' ? '.iv-input' : '.tw-close';
+        const el = document.querySelector<HTMLElement>(`.tool-window[data-win="${winId}"] ${target}`);
+        el?.focus({ preventScroll: true });
+        // draft IdeaVault yang dipulihkan: kursor di akhir teks
+        if (el instanceof HTMLTextAreaElement) el.setSelectionRange(el.value.length, el.value.length);
       }
     }
     if (!folder) picked.current = null;
