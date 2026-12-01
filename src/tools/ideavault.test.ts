@@ -437,7 +437,7 @@ describe('ideavault branchList', () => {
   });
 
   it('builds a one line hint', () => {
-    expect(branchHint(branchList(''))).toBe('t: Tujuan · l: Langkah · ?: Pertanyaan terbuka · 2 spasi = anak');
+    expect(branchHint(branchList(''))).toBe('t: Tujuan · l: Langkah · ?: Pertanyaan terbuka · ## Nama = cabang sendiri · 2 spasi = anak');
     expect(branchHint([])).toBe('Belum ada cabang yang sah');
   });
 });

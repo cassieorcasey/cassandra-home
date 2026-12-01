@@ -269,7 +269,7 @@ export function branchList(text: string): Branch[] {
 }
 
 export const branchHint = (list: Branch[]) =>
-  list.length ? [...list.map(([code, name]) => `${code}: ${name}`), '2 spasi = anak'].join(' · ') : 'Belum ada cabang yang sah';
+  list.length ? [...list.map(([code, name]) => `${code}: ${name}`), '## Nama = cabang sendiri', '2 spasi = anak'].join(' · ') : 'Belum ada cabang yang sah';
 
 export interface MindNode {
   text: string;
