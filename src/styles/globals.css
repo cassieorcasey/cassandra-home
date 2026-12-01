@@ -279,6 +279,11 @@ body {
   height: 0.2em;
   overflow: visible;
 }
+/* tebal garis mengikuti ukuran huruf (seperti cutefish: ~0.2em), tidak ikut melar bersama viewBox */
+.squiggle path {
+  stroke-width: 0.2em;
+  vector-effect: non-scaling-stroke;
+}
 .prompt {
   margin: 0;
   font-family: var(--font-body);

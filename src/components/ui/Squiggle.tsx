@@ -21,7 +21,6 @@ export function Squiggle({ reduced }: { reduced: boolean }) {
       <motion.path
         d={WAVE_D}
         stroke={`url(#${id}-g)`}
-        strokeWidth="6"
         fill="none"
         strokeLinecap="round"
         initial={reduced ? false : { pathLength: 0, opacity: 0 }}
