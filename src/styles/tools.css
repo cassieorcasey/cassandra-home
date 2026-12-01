@@ -1558,7 +1558,7 @@
   cursor: default;
 }
 
-/* petunjuk kode cabang: tampil saat composer aktif, paling banyak dua baris. Disembunyikan
+/* petunjuk cabang ##: tampil saat composer aktif, paling banyak dua baris. Disembunyikan
    dengan jeda supaya kartu di bawahnya tidak bergeser di tengah klik */
 .iv-hint {
   display: -webkit-box;
@@ -1630,7 +1630,7 @@
   color: var(--iv-on-primary-container);
   --iv-ink: var(--iv-on-primary-container);
 }
-/* jendela sempit (ponsel): tiga chip filter dan tombol cabang tetap muat sebaris */
+/* jendela sempit (ponsel): tiga chip filter tetap muat sebaris */
 @container (max-width: 420px) {
   .iv-filterbar {
     padding-right: 4px;
@@ -2054,47 +2054,6 @@
 .iv-map ul ul ul ul ul {
   padding-left: 0;
 }
-.iv-branches {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  /* ruang cincin fokus textarea */
-  padding: 2px;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.iv-branches textarea {
-  flex: none;
-  min-height: 144px;
-  padding: 12px 16px;
-  border: 1px solid var(--iv-outline);
-  border-radius: 16px;
-  background: var(--iv-surface);
-  color: inherit;
-  font: 14px/1.6 ui-monospace, 'SFMono-Regular', Consolas, monospace;
-  resize: vertical;
-}
-.iv-branches textarea:focus-visible {
-  outline: 2px solid var(--iv-primary);
-  outline-offset: 0;
-}
-.iv-branches p {
-  margin: 0;
-  color: var(--iv-on-surface-variant);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.iv-branch-errors {
-  margin: 0;
-  padding: 10px 14px 10px 30px;
-  border: 1px solid var(--iv-error);
-  border-radius: 12px;
-  color: var(--iv-error);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
 /* mode edit di lembar detail: kolom teks mengisi sisa tinggi sheet */
 .iv-edit {
   flex: 1;
@@ -2134,16 +2093,6 @@
   color: var(--iv-error);
   font-size: 13px;
   font-weight: 700;
-}
-.iv-edit .iv-branch-errors {
-  padding-left: 14px;
-}
-.iv-edit .iv-branch-errors p {
-  margin: 0 0 4px;
-}
-.iv-edit .iv-branch-errors ul {
-  margin: 0;
-  padding-left: 16px;
 }
 .iv-edit-retry {
   min-height: 32px;
@@ -2219,7 +2168,6 @@
     min-height: 120px;
   }
   /* di bawah 16 px iOS memperbesar halaman saat kolom difokus */
-  .iv-branches textarea,
   .iv-edit textarea {
     font-size: 16px;
   }
@@ -2299,7 +2247,6 @@
   .iv-empty,
   .iv-input::placeholder,
   .iv-hint,
-  .iv-branches p,
   .iv-edit-hint {
     color: var(--iv-on-surface);
   }
@@ -2325,7 +2272,6 @@
   .iv-map-root,
   .iv-map-branch,
   .iv-map-node,
-  .iv-branches textarea,
   .iv-edit textarea {
     border: 1px solid CanvasText;
   }

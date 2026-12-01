@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BRANCHES_KEY,
+  BRANCH_HINT,
   CORE_FILES,
   CORE_URL,
-  DEFAULT_BRANCH_TEXT,
   INBOX_KEY,
   MAX_IDEA,
   VAULT_KEY,
@@ -13,8 +12,6 @@ import {
   noteSource,
   replaceIdea,
   replaceNote,
-  branchHint,
-  branchList,
   parseMindmap,
   escAction,
   mergeLists,
@@ -402,43 +399,10 @@ describe('ideavault input helpers', () => {
   });
 });
 
-describe('ideavault branchList', () => {
-  const defaults = [
-    ['t', 'Tujuan'],
-    ['l', 'Langkah'],
-    ['?', 'Pertanyaan terbuka'],
-  ];
-
-  it('falls back to the default branches for blank text', () => {
-    expect(branchList('')).toEqual(defaults);
-    expect(branchList('  \n\n')).toEqual(defaults);
-    expect(branchList(DEFAULT_BRANCH_TEXT)).toEqual(defaults);
-    expect(BRANCHES_KEY).toBe('tools.ideavault.branches');
-  });
-
-  it('keeps the line order and splits at the first colon', () => {
-    expect(branchList('b: Biaya\n\n t :  Tujuan: utama \r\n')).toEqual([
-      ['b', 'Biaya'],
-      ['t', 'Tujuan: utama'],
-    ]);
-  });
-
-  it('drops a byte order mark', () => {
-    expect(branchList('﻿t: Tujuan')).toEqual([['t', 'Tujuan']]);
-  });
-
-  it('skips broken lines', () => {
-    expect(branchList('tanpa titik dua\n: Nama\ndua kata: N\nx:\nt: Tujuan')).toEqual([['t', 'Tujuan']]);
-    expect(branchList('rusak')).toEqual([]);
-  });
-
-  it('lets the first duplicate code win regardless of case', () => {
-    expect(branchList('t: Satu\nT: Dua')).toEqual([['t', 'Satu']]);
-  });
-
-  it('builds a one line hint', () => {
-    expect(branchHint(branchList(''))).toBe('t: Tujuan · l: Langkah · ?: Pertanyaan terbuka · ## Nama = cabang sendiri · 2 spasi = anak');
-    expect(branchHint([])).toBe('Belum ada cabang yang sah');
+describe('ideavault branch hint', () => {
+  it('explains the ## syntax and no longer mentions codes', () => {
+    expect(BRANCH_HINT).toBe('## Nama = cabang baru · baris di bawahnya = isinya · 2 spasi = anak');
+    expect(BRANCH_HINT).not.toMatch(/t: |cabang\.txt/);
   });
 });
 

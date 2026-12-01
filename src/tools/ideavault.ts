@@ -13,9 +13,7 @@ export const CORE_FILES = ['__init__.py', 'core.py'] as const;
 export const INBOX_KEY = 'tools.ideavault.inbox';
 export const VAULT_KEY = 'tools.ideavault.vault';
 export const DRAFT_KEY = 'tools.ideavault.draft';
-export const BRANCHES_KEY = 'tools.ideavault.branches';
 export const MAX_IDEA = 5000;
-export const MAX_BRANCHES_TEXT = 2000;
 
 /** `ts` = YYYY-MM-DDTHH:MM waktu lokal, sama dengan CLI. */
 export interface Idea {
@@ -242,34 +240,8 @@ export function noteMarkdownParts(markdown: string): { front: string; body: stri
 
 // ---- mind map ----
 
-/** Sama dengan DEFAULT_BRANCHES inti Python; hanya untuk petunjuk dan isian awal. */
-export const DEFAULT_BRANCH_TEXT = 't: Tujuan\nl: Langkah\n?: Pertanyaan terbuka';
-
-export type Branch = [code: string, name: string];
-
-/**
- * Cabang yang terbaca dari teks berformat cabang.txt, meniru parse_branch_list inti Python
- * (teks kosong = cabang bawaan). Hanya untuk petunjuk dan pratinjau sebelum Python dimuat;
- * konversi tetap memakai inti Python.
- */
-export function branchList(text: string): Branch[] {
-  const seen = new Set<string>();
-  const out: Branch[] = [];
-  for (const line of (text.trim() ? text : DEFAULT_BRANCH_TEXT).split(/\r\n|\r|\n/)) {
-    const at = line.indexOf(':');
-    if (at < 0) continue;
-    const code = line.slice(0, at).trim();
-    const name = line.slice(at + 1).trim();
-    const key = code.toLowerCase();
-    if (!code || /\s/.test(code) || !name || seen.has(key)) continue;
-    seen.add(key);
-    out.push([code, name]);
-  }
-  return out;
-}
-
-export const branchHint = (list: Branch[]) =>
-  list.length ? [...list.map(([code, name]) => `${code}: ${name}`), '## Nama = cabang sendiri', '2 spasi = anak'].join(' · ') : 'Belum ada cabang yang sah';
+/** Cabang mind map ditulis di teks ide sendiri (aturan di inti Python, parse_branches). */
+export const BRANCH_HINT = '## Nama = cabang baru · baris di bawahnya = isinya · 2 spasi = anak';
 
 export interface MindNode {
   text: string;

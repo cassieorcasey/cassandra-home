@@ -5,8 +5,8 @@ import type { EngineStatus } from './localkeyEngine';
  * Satu worker Python IdeaVault untuk seluruh halaman Tools: dibuat saat jendela IdeaVault
  * pertama dibuka, dipakai ulang saat dibuka lagi (Python tidak dimuat dua kali).
  */
-export type ConvertOutcome = { ok: true; notes: ConvertedNote[]; warnings: string[] } | { ok: false; branchErrors?: string[] };
-export type RenderOutcome = { ok: true; note: RenderedNote; warnings: string[] } | { ok: false; branchErrors?: string[] };
+export type ConvertOutcome = { ok: true; notes: ConvertedNote[] } | { ok: false };
+export type RenderOutcome = { ok: true; note: RenderedNote } | { ok: false };
 
 type Kind = 'convert' | 'render';
 type Answer = Extract<FromWorker, { id: number }>;
@@ -79,19 +79,14 @@ function ask(kind: Kind, message: (id: number) => ToWorker, answer: (a: Answer |
 
 /**
  * Ubah ide jadi markdown dengan Python. `notes` searah dengan `items`, nama sudah unik terhadap
- * `taken` dan satu sama lain. `branches` = teks cabang mind map (kosong = bawaan); bila tidak ada
- * baris yang sah, jawabannya membawa `branchErrors`. Galat apa pun dijawab `{ ok: false }`, tidak
- * pernah ditolak.
+ * `taken` dan satu sama lain. Galat apa pun dijawab `{ ok: false }`, tidak pernah ditolak.
  */
-export function convertIdeas(items: ConvertItem[], taken: string[], branches: string): Promise<ConvertOutcome> {
+export function convertIdeas(items: ConvertItem[], taken: string[]): Promise<ConvertOutcome> {
   return new Promise((resolve) =>
     ask(
       'convert',
-      (id) => ({ type: 'convert', id, items, taken, branches }),
-      (a) => {
-        if (a?.type === 'result') resolve({ ok: true, notes: a.notes, warnings: a.warnings });
-        else resolve(a?.type === 'rejected' ? { ok: false, branchErrors: a.reasons } : { ok: false });
-      },
+      (id) => ({ type: 'convert', id, items, taken }),
+      (a) => resolve(a?.type === 'result' ? { ok: true, notes: a.notes } : { ok: false }),
     ),
   );
 }
@@ -100,15 +95,12 @@ export function convertIdeas(items: ConvertItem[], taken: string[], branches: st
  * Render ulang satu catatan dari teks hasil edit dengan `created` aslinya. Menyimpan edit tidak
  * menggugurkan Convert yang sedang berjalan, dan sebaliknya.
  */
-export function renderNote(text: string, created: string, branches: string): Promise<RenderOutcome> {
+export function renderNote(text: string, created: string): Promise<RenderOutcome> {
   return new Promise((resolve) =>
     ask(
       'render',
-      (id) => ({ type: 'render', id, text, created, branches }),
-      (a) => {
-        if (a?.type === 'rendered') resolve({ ok: true, note: a.note, warnings: a.warnings });
-        else resolve(a?.type === 'rejected' ? { ok: false, branchErrors: a.reasons } : { ok: false });
-      },
+      (id) => ({ type: 'render', id, text, created }),
+      (a) => resolve(a?.type === 'rendered' ? { ok: true, note: a.note } : { ok: false }),
     ),
   );
 }

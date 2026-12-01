@@ -10,8 +10,8 @@ interface FrameProps {
   onExited(): void;
 }
 
-/** Hasil menyimpan edit: tersimpan, gagal (pesan lewat snackbar), atau cabang tidak sah. */
-export type SaveResult = 'saved' | 'failed' | { branchErrors: string[] };
+/** Hasil menyimpan edit: tersimpan, atau gagal (pesan lewat snackbar). */
+export type SaveResult = 'saved' | 'failed';
 
 interface Props extends FrameProps {
   item: BoardItem;
@@ -24,7 +24,7 @@ interface Props extends FrameProps {
   onDirtyChange(dirty: boolean): void;
   /** bertambah setiap kali menutup ditahan karena suntingan belum disimpan */
   held: number;
-  /** petunjuk kode cabang, sama dengan di kotak tulis */
+  /** petunjuk cabang ##, sama dengan di kotak tulis */
   hint: string;
   engine: EngineStatus;
   onRetryEngine(): void;
@@ -137,7 +137,6 @@ export function IdeaSheet({ item, onDelete, onCopy, onDownload, onSave, onDirtyC
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
-  const [branchErrors, setBranchErrors] = useState<string[]>([]);
   const editBtn = useRef<HTMLButtonElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const ids = useId();
@@ -161,21 +160,16 @@ export function IdeaSheet({ item, onDelete, onCopy, onDownload, onSave, onDirtyC
 
   const start = () => {
     setDraft(original ?? '');
-    setBranchErrors([]);
     setEditing(true);
   };
-  const stop = () => {
-    setEditing(false);
-    setBranchErrors([]);
-  };
+  const stop = () => setEditing(false);
   async function save() {
     if (saving || !cleaned || needsPython) return;
     if (!dirty) return stop();
     setSaving(true);
     const r = await onSave(cleaned);
     setSaving(false);
-    if (r === 'saved') stop();
-    else if (r !== 'failed') setBranchErrors(r.branchErrors);
+    if (r === 'saved') setEditing(false);
   }
 
   if (editing) {
@@ -203,18 +197,8 @@ export function IdeaSheet({ item, onDelete, onCopy, onDownload, onSave, onDirtyC
           />
           <p id={`${ids}-hint`} className="iv-edit-hint">
             {hint}
-            {isNote && ' · catatan disusun ulang dengan cabang sekarang'} · Ctrl+Enter simpan
+ · Ctrl+Enter simpan
           </p>
-          {branchErrors.length > 0 && (
-            <div className="iv-branch-errors" role="alert">
-              <p>Daftar cabang tidak sah, catatan belum disimpan. Salin teksmu, batalkan, perbaiki lewat tombol Cabang, lalu edit lagi.</p>
-              <ul>
-                {branchErrors.map((e) => (
-                  <li key={e}>{e}</li>
-                ))}
-              </ul>
-            </div>
-          )}
           {dirty && held > 0 && (
             <p className="iv-edit-held" role="alert">
               Simpan atau batalkan suntingan dulu.
