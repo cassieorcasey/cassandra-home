@@ -1,14 +1,20 @@
-/** Garis bergelombang di bawah "cassandra" (Squiggle): viewBox 300×18. */
-const HALVES = 8; // empat gelombang penuh, seperti referensi
-const HALF = 294 / HALVES;
+const HALVES = 8; // empat gelombang penuh, seperti cutefish
 
-/** Gelombang dari x = 3 sampai tepat 297, diam setelah tergambar. */
-function wavePath() {
-  let d = `M 3 9 Q ${3 + HALF / 2} 3 ${3 + HALF} 9`;
-  for (let k = 2; k <= HALVES; k++) d += ` T ${+(3 + k * HALF).toFixed(2)} 9`;
+/**
+ * Garis bergelombang di bawah "cassandra" (Squiggle), dalam piksel asli `w`×`h` supaya tidak melar:
+ * dari x = 0 sampai w, titik kendali 0.42·h dari garis tengah (sama dengan squiggle cutefish).
+ */
+export function squigglePath(w: number, h: number): string {
+  const half = w / HALVES;
+  const mid = h / 2;
+  const ctrl = 0.42 * h;
+  let d = `M 0 ${mid.toFixed(2)}`;
+  for (let k = 0; k < HALVES; k++) {
+    const cy = k % 2 === 0 ? mid - ctrl : mid + ctrl;
+    d += ` Q ${(half * k + half / 2).toFixed(2)} ${cy.toFixed(2)} ${(half * (k + 1)).toFixed(2)} ${mid.toFixed(2)}`;
+  }
   return d;
 }
-export const WAVE_D = wavePath();
 
 /** Panjang gelombang dan simpangan gelombang progres dialog Tools (drawWave di landing.js cutefish). */
 const LIVE_WAVELENGTH = 32;
