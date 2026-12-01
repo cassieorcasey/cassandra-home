@@ -156,7 +156,7 @@ function LaunchpadView({ dim, barShown, running, reduced, onLaunch, registerTile
 
         <section className="quick-apps" aria-labelledby="quick-apps-label" lang="en">
           <p id="quick-apps-label" className="quick-apps-label enter" style={{ '--d': '420ms' } as React.CSSProperties}>
-            Spaces
+            Vault
           </p>
           <div className="quick-apps-grid">
             {ordered.map((app, i) => (
