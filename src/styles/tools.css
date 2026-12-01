@@ -1966,9 +1966,6 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.iv-front {
-  color: var(--iv-on-surface-variant);
-}
 .iv-views {
   display: flex;
   gap: 8px;
@@ -2234,7 +2231,6 @@
     border: 1px solid var(--iv-on-surface);
   }
   .iv-card-meta,
-  .iv-front,
   .iv-counter,
   .iv-empty,
   .iv-input::placeholder,

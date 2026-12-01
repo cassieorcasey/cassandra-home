@@ -202,12 +202,11 @@ export function ChipCheck() {
   );
 }
 
+/** Frontmatter tidak ditampilkan; Salin dan Unduh tetap memakai markdown utuh. */
 function NotePreview({ markdown }: { markdown: string }) {
-  const { front, body } = noteMarkdownParts(markdown);
   return (
     <pre className="iv-preview" tabIndex={0} aria-label="Pratinjau markdown">
-      {front && <span className="iv-front">{front}</span>}
-      {body}
+      {noteMarkdownParts(markdown).body.replace(/^\n+/, '')}
     </pre>
   );
 }
