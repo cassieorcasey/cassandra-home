@@ -1,12 +1,16 @@
-import { useEffect, useRef } from 'react';
-import { noteMarkdownParts, shouldDismiss, tagSegments, type BoardItem } from './ideavault';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { IdeaMap } from './IdeaMap';
+import { noteMarkdownParts, parseMindmap, shouldDismiss, tagSegments, type BoardItem, type Note } from './ideavault';
 
-interface Props {
-  item: BoardItem;
+interface FrameProps {
   closing: boolean;
   onClose(): void;
   /** animasi keluar selesai: sheet boleh dilepas */
   onExited(): void;
+}
+
+interface Props extends FrameProps {
+  item: BoardItem;
   onDelete(): void;
   onCopy(markdown: string): void;
   onDownload(name: string, markdown: string): void;
@@ -15,11 +19,11 @@ interface Props {
 const MOBILE = '(max-width: 767px)';
 
 /**
- * Detail satu kartu: sheet samping (desktop) atau bottom sheet (ponsel), hidup di dalam jendela
+ * Kerangka sheet: sheet samping (desktop) atau bottom sheet (ponsel), hidup di dalam jendela
  * IdeaVault sehingga tidak menambah lapisan z-index di tumpukan Tools. Masuk 280 ms, keluar 220 ms
  * (CSS, kurva suite); reduced motion: pudar 120 ms.
  */
-export function IdeaSheet({ item, closing, onClose, onExited, onDelete, onCopy, onDownload }: Props) {
+export function SheetFrame({ closing, onClose, onExited, label, title, children }: FrameProps & { label: string; title: string; children: ReactNode }) {
   const sheetRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const drag = useRef<{ y: number; t: number; dy: number; vy: number } | null>(null);
@@ -61,8 +65,6 @@ export function IdeaSheet({ item, closing, onClose, onExited, onDelete, onCopy, 
     if (shouldDismiss(d.dy, d.vy)) onClose();
   };
 
-  const isNote = item.kind === 'note';
-  const title = isNote ? item.note.title : 'Ide mentah';
   return (
     <div className={closing ? 'iv-sheet-layer is-closing' : 'iv-sheet-layer'}>
       <div className="iv-scrim" onClick={onClose} aria-hidden />
@@ -71,14 +73,14 @@ export function IdeaSheet({ item, closing, onClose, onExited, onDelete, onCopy, 
         className="iv-sheet"
         role="dialog"
         aria-modal="true"
-        aria-label={isNote ? `Catatan: ${title}` : 'Ide yang belum diubah'}
+        aria-label={label}
         onAnimationEnd={(e) => {
           if (closing && e.target === e.currentTarget) onExited();
         }}
         onKeyDown={(e) => {
           // Tab berputar di dalam sheet: tidak keluar ke kepala jendela atau jendela lain
           if (e.key !== 'Tab') return;
-          const f = [...e.currentTarget.querySelectorAll<HTMLElement>('button, [tabindex="0"]')];
+          const f = [...e.currentTarget.querySelectorAll<HTMLElement>('button, textarea, [tabindex="0"]')];
           if (!f.length) return;
           const first = f[0];
           const last = f[f.length - 1];
@@ -106,52 +108,97 @@ export function IdeaSheet({ item, closing, onClose, onExited, onDelete, onCopy, 
           </header>
         </div>
 
-        {isNote ? (
-          <>
-            {item.note.tags.length > 0 && (
-              <ul className="iv-tags" aria-label="Tag">
-                {item.note.tags.map((t) => (
-                  <li key={t} className="iv-tag">
-                    #{t}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <NotePreview markdown={item.note.markdown} />
-            <div className="iv-sheet-actions">
-              <button type="button" className="iv-btn is-tonal iv-state" onClick={() => onCopy(item.note.markdown)}>
-                Salin
-              </button>
-              <button type="button" className="iv-btn is-outlined iv-state" onClick={() => onDownload(item.note.name, item.note.markdown)}>
-                Unduh .md
-              </button>
-              <button type="button" className="iv-btn is-text iv-state" onClick={onDelete}>
-                Hapus
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="iv-sheet-raw" tabIndex={0}>
-              {tagSegments(item.idea.text).map((s, i) =>
-                s.tag ? (
-                  <span key={i} className="iv-tag is-inline">
-                    {s.text}
-                  </span>
-                ) : (
-                  s.text
-                ),
-              )}
-            </p>
-            <div className="iv-sheet-actions">
-              <button type="button" className="iv-btn is-text iv-state" onClick={onDelete}>
-                Hapus
-              </button>
-            </div>
-          </>
-        )}
+        {children}
       </section>
     </div>
+  );
+}
+
+/** Detail satu kartu. */
+export function IdeaSheet({ item, onDelete, onCopy, onDownload, ...frame }: Props) {
+  const isNote = item.kind === 'note';
+  const title = isNote ? item.note.title : 'Ide mentah';
+  return (
+    <SheetFrame {...frame} label={isNote ? `Catatan: ${title}` : 'Ide yang belum diubah'} title={title}>
+      {isNote ? (
+        <>
+          {item.note.tags.length > 0 && (
+            <ul className="iv-tags" aria-label="Tag">
+              {item.note.tags.map((t) => (
+                <li key={t} className="iv-tag">
+                  #{t}
+                </li>
+              ))}
+            </ul>
+          )}
+          <NoteBody note={item.note} />
+          <div className="iv-sheet-actions">
+            <button type="button" className="iv-btn is-tonal iv-state" onClick={() => onCopy(item.note.markdown)}>
+              Salin
+            </button>
+            <button type="button" className="iv-btn is-outlined iv-state" onClick={() => onDownload(item.note.name, item.note.markdown)}>
+              Unduh .md
+            </button>
+            <button type="button" className="iv-btn is-text iv-state" onClick={onDelete}>
+              Hapus
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="iv-sheet-raw" tabIndex={0}>
+            {tagSegments(item.idea.text).map((s, i) =>
+              s.tag ? (
+                <span key={i} className="iv-tag is-inline">
+                  {s.text}
+                </span>
+              ) : (
+                s.text
+              ),
+            )}
+          </p>
+          <div className="iv-sheet-actions">
+            <button type="button" className="iv-btn is-text iv-state" onClick={onDelete}>
+              Hapus
+            </button>
+          </div>
+        </>
+      )}
+    </SheetFrame>
+  );
+}
+
+const VIEWS = [
+  { id: 'map', label: 'Peta' },
+  { id: 'md', label: 'Markdown' },
+] as const;
+
+/** Catatan mind map bisa dilihat sebagai peta atau markdown; catatan lain hanya markdown. */
+function NoteBody({ note }: { note: Note }) {
+  const [view, setView] = useState<'map' | 'md'>('map');
+  const sections = note.mindmap ? parseMindmap(note.markdown) : null;
+  if (!sections) return <NotePreview markdown={note.markdown} />;
+  return (
+    <>
+      <div className="iv-views" role="group" aria-label="Tampilan catatan">
+        {VIEWS.map((v) => (
+          <button key={v.id} type="button" className="iv-chip iv-state" aria-pressed={view === v.id} onClick={() => setView(v.id)}>
+            {view === v.id && <ChipCheck />}
+            {v.label}
+          </button>
+        ))}
+      </div>
+      {view === 'map' ? <IdeaMap title={note.title} sections={sections} /> : <NotePreview markdown={note.markdown} />}
+    </>
+  );
+}
+
+/** Centang chip Material yang terpilih. */
+export function ChipCheck() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden>
+      <path d="m5 12 5 5 9-10" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 

@@ -13,7 +13,9 @@ export const CORE_FILES = ['__init__.py', 'core.py'] as const;
 export const INBOX_KEY = 'tools.ideavault.inbox';
 export const VAULT_KEY = 'tools.ideavault.vault';
 export const DRAFT_KEY = 'tools.ideavault.draft';
+export const BRANCHES_KEY = 'tools.ideavault.branches';
 export const MAX_IDEA = 5000;
+export const MAX_BRANCHES_TEXT = 2000;
 
 /** `ts` = YYYY-MM-DDTHH:MM waktu lokal, sama dengan CLI. */
 export interface Idea {
@@ -28,6 +30,8 @@ export interface Note {
   markdown: string;
   title: string;
   tags: string[];
+  /** diisi inti Python saat mengubah; catatan lama tidak punya dan tampil sebagai markdown */
+  mindmap?: boolean;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -142,7 +146,7 @@ export function applyConversion(
   inbox: Idea[],
   vault: Note[],
   batch: Idea[],
-  notes: { name: string; markdown: string; title: string; tags: string[] }[],
+  notes: Omit<Note, 'id' | 'ts'>[],
 ): { inbox: Idea[]; vault: Note[]; converted: number } {
   const still = new Set(inbox.map((i) => i.id));
   const made: Note[] = [];
@@ -190,6 +194,78 @@ const FRONT_RE = /^---\n[\s\S]*?\n---\n/;
 export function noteMarkdownParts(markdown: string): { front: string; body: string } {
   const m = FRONT_RE.exec(markdown);
   return m ? { front: m[0], body: markdown.slice(m[0].length) } : { front: '', body: markdown };
+}
+
+// ---- mind map ----
+
+/** Sama dengan DEFAULT_BRANCHES inti Python; hanya untuk petunjuk dan isian awal. */
+export const DEFAULT_BRANCH_TEXT = 't: Tujuan\nl: Langkah\n?: Pertanyaan terbuka';
+
+export type Branch = [code: string, name: string];
+
+/**
+ * Cabang yang terbaca dari teks berformat cabang.txt, meniru parse_branch_list inti Python
+ * (teks kosong = cabang bawaan). Hanya untuk petunjuk dan pratinjau sebelum Python dimuat;
+ * konversi tetap memakai inti Python.
+ */
+export function branchList(text: string): Branch[] {
+  const seen = new Set<string>();
+  const out: Branch[] = [];
+  for (const line of (text.trim() ? text : DEFAULT_BRANCH_TEXT).split(/\r\n|\r|\n/)) {
+    const at = line.indexOf(':');
+    if (at < 0) continue;
+    const code = line.slice(0, at).trim();
+    const name = line.slice(at + 1).trim();
+    const key = code.toLowerCase();
+    if (!code || /\s/.test(code) || !name || seen.has(key)) continue;
+    seen.add(key);
+    out.push([code, name]);
+  }
+  return out;
+}
+
+export const branchHint = (list: Branch[]) =>
+  list.length ? [...list.map(([code, name]) => `${code}: ${name}`), '2 spasi = anak'].join(' · ') : 'Belum ada cabang yang sah';
+
+export interface MindNode {
+  text: string;
+  children: MindNode[];
+}
+export interface MindSection {
+  name: string;
+  nodes: MindNode[];
+}
+
+const HEADING_RE = /^## (.+)$/;
+const ITEM_RE = /^((?: {2})*)- (.+)$/;
+
+/**
+ * Baca badan markdown mind map buatan inti Python ("# ide", lalu "## Cabang" berisi daftar "-"
+ * menjorok 2 spasi per tingkat) menjadi pohon. Ketat: bentuk lain mengembalikan null.
+ */
+export function parseMindmap(markdown: string): MindSection[] | null {
+  const [title, ...lines] = noteMarkdownParts(markdown).body.split('\n').filter(Boolean);
+  if (!title?.startsWith('# ')) return null;
+  const sections: MindSection[] = [];
+  let path: MindNode[] = []; // simpul terakhir di tiap tingkat
+  for (const line of lines) {
+    const heading = HEADING_RE.exec(line);
+    if (heading) {
+      sections.push({ name: heading[1], nodes: [] });
+      path = [];
+      continue;
+    }
+    const item = ITEM_RE.exec(line);
+    const section = sections[sections.length - 1];
+    if (!item || !section) return null;
+    const depth = item[1].length / 2;
+    if (depth > path.length) return null;
+    const node: MindNode = { text: item[2], children: [] };
+    path.length = depth;
+    (depth ? path[depth - 1].children : section.nodes).push(node);
+    path.push(node);
+  }
+  return sections.length && sections.every((s) => s.nodes.length) ? sections : null;
 }
 
 // ---- tampilan ----

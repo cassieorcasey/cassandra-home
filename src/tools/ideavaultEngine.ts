@@ -5,7 +5,7 @@ import type { EngineStatus } from './localkeyEngine';
  * Satu worker Python IdeaVault untuk seluruh halaman Tools: dibuat saat jendela IdeaVault
  * pertama dibuka, dipakai ulang saat dibuka lagi (Python tidak dimuat dua kali).
  */
-export type ConvertOutcome = { ok: true; notes: ConvertedNote[] } | { ok: false };
+export type ConvertOutcome = { ok: true; notes: ConvertedNote[]; warnings: string[] } | { ok: false; branchErrors?: string[] };
 
 let worker: Worker | null = null;
 let status: EngineStatus = 'loading';
@@ -36,7 +36,8 @@ function start() {
     } else {
       const resolve = pending.get(data.id);
       pending.delete(data.id);
-      resolve?.(data.type === 'result' ? { ok: true, notes: data.notes } : { ok: false });
+      if (data.type === 'result') resolve?.({ ok: true, notes: data.notes, warnings: data.warnings });
+      else resolve?.(data.type === 'rejected' ? { ok: false, branchErrors: data.reasons } : { ok: false });
     }
   };
   w.onerror = () => {
@@ -62,16 +63,18 @@ export const ideaEngineStatus = () => status;
 
 /**
  * Ubah ide jadi markdown dengan Python. `notes` searah dengan `items`, nama sudah unik terhadap
- * `taken` dan satu sama lain. Galat apa pun dijawab `{ ok: false }`, tidak pernah ditolak.
+ * `taken` dan satu sama lain. `branches` = teks cabang mind map (kosong = bawaan); bila tidak ada
+ * baris yang sah, jawabannya membawa `branchErrors`. Galat apa pun dijawab `{ ok: false }`, tidak
+ * pernah ditolak.
  */
-export function convertIdeas(items: ConvertItem[], taken: string[]): Promise<ConvertOutcome> {
+export function convertIdeas(items: ConvertItem[], taken: string[], branches: string): Promise<ConvertOutcome> {
   ensureIdeaEngine();
   const id = ++seq;
   return new Promise((resolve) => {
     // hanya jawaban permintaan terakhir yang dipakai: permintaan lama dijawab gagal
     dropPending();
     pending.set(id, resolve);
-    worker!.postMessage({ type: 'convert', id, items, taken } satisfies ToWorker);
+    worker!.postMessage({ type: 'convert', id, items, taken, branches } satisfies ToWorker);
   });
 }
 

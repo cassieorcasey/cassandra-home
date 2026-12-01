@@ -2,6 +2,7 @@ import { useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { usePerfLite } from '../hooks/usePerfLite';
 import {
+  BRANCHES_KEY,
   DRAFT_KEY,
   INBOX_KEY,
   MAX_IDEA,
@@ -9,6 +10,8 @@ import {
   addIdea,
   applyConversion,
   boardItems,
+  branchHint,
+  branchList,
   counterVisible,
   escAction,
   fabState,
@@ -34,7 +37,8 @@ import {
 } from './ideavault';
 import { convertIdeas, ensureIdeaEngine, ideaEngineStatus, retryIdeaEngine, subscribeIdeaEngine } from './ideavaultEngine';
 import { ivStyle } from './ideavaultTheme';
-import { IdeaSheet } from './IdeaSheet';
+import { IdeaBranches } from './IdeaBranches';
+import { ChipCheck, IdeaSheet } from './IdeaSheet';
 import { EASE_SUITE } from './motion';
 
 const FILTERS: { id: Filter; label: string }[] = [
@@ -65,15 +69,22 @@ const save = (key: string, value: unknown) => {
   const s = storage();
   return s ? writeKey(s, key, value) : false;
 };
-function loadDraft() {
+// teks tersimpan (draft composer, daftar cabang); rusak atau tak terbaca menjadi kosong
+function loadText(key: string) {
   try {
-    return parseDraft(storage()?.getItem(DRAFT_KEY) ?? null);
+    return parseDraft(storage()?.getItem(key) ?? null);
   } catch {
     return '';
   }
 }
+const loadDraft = () => loadText(DRAFT_KEY);
+const loadBranches = () => loadText(BRANCHES_KEY);
 
 const keyOf = (b: BoardItem) => (b.kind === 'idea' ? b.idea.id : b.note.id);
+
+/** penanda `opener` untuk tombol cabang (kartu memakai id acak) */
+const BRANCHES_OPENER = 'branches';
+type SheetView = { kind: 'card'; item: BoardItem } | { kind: 'branches'; errors: string[] };
 
 interface Snack {
   id: number;
@@ -95,8 +106,9 @@ export function IdeaVaultTool() {
   const [vault, setVault] = useState<Note[]>(() => load(VAULT_KEY, isNote));
   const [text, setText] = useState(loadDraft);
   const [filter, setFilter] = useState<Filter>('all');
+  const [branchText, setBranchText] = useState(loadBranches);
   // item disalin saat dibuka: sheet tetap utuh selama animasi keluar walau kartunya sudah dihapus
-  const [sheet, setSheet] = useState<{ item: BoardItem; closing: boolean } | null>(null);
+  const [sheet, setSheet] = useState<{ view: SheetView; closing: boolean } | null>(null);
   const [converting, setConverting] = useState(false);
   const [convertFailed, setConvertFailed] = useState(false);
   const [snack, setSnack] = useState<Snack | null>(null);
@@ -110,6 +122,7 @@ export function IdeaVaultTool() {
   const boardRef = useRef<HTMLUListElement>(null);
   const lastTop = useRef(0);
   const opener = useRef<string | null>(null);
+  const branchButtonRef = useRef<HTMLButtonElement>(null);
   const snackSeq = useRef(0);
   // daftar terkini untuk aksi yang berjalan setelah animasi atau dari snackbar
   const inboxRef = useRef(inbox);
@@ -154,12 +167,13 @@ export function IdeaVaultTool() {
     };
   }, []);
 
-  // tab lain menulis inbox atau vault: papan ini ikut diperbarui (review I1)
+  // tab lain menulis inbox, vault atau cabang: tampilan ini ikut diperbarui (review I1)
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       const s = storage();
       if (!s) return;
-      if (e.key === INBOX_KEY) {
+      if (e.key === BRANCHES_KEY) setBranchText(parseDraft(e.newValue));
+      else if (e.key === INBOX_KEY) {
         const list = tryReadKey(s, INBOX_KEY, isIdea);
         if (list) {
           inboxRef.current = prevInbox.current = list;
@@ -245,8 +259,13 @@ export function IdeaVaultTool() {
     const key = opener.current;
     opener.current = null;
     requestAnimationFrame(() => {
-      const card = key ? rootRef.current?.querySelector<HTMLElement>(`[data-key="${key}"] .iv-card`) : null;
-      (card ?? inputRef.current)?.focus({ preventScroll: true });
+      const from =
+        key === BRANCHES_OPENER
+          ? branchButtonRef.current
+          : key
+            ? rootRef.current?.querySelector<HTMLElement>(`[data-key="${key}"] .iv-card`)
+            : null;
+      (from ?? inputRef.current)?.focus({ preventScroll: true });
     });
   }, []);
 
@@ -288,8 +307,17 @@ export function IdeaVaultTool() {
     const r = await convertIdeas(
       batch.map((i) => ({ text: i.text, ts: i.ts })),
       takenNames(vaultRef.current),
+      branchText,
     );
     setConverting(false);
+    if (!r.ok && r.branchErrors) {
+      // cabang tidak sah: inbox utuh, alasannya ditampilkan di sheet cabang
+      showSnack('Cabang tidak sah, ide belum diubah');
+      const errors = r.branchErrors;
+      opener.current ??= BRANCHES_OPENER;
+      setSheet((cur) => cur ?? { view: { kind: 'branches', errors }, closing: false });
+      return;
+    }
     if (!r.ok || r.notes.length !== batch.length) {
       // inbox tidak diubah sama sekali (Review Focus 5)
       setConvertFailed(true);
@@ -315,7 +343,8 @@ export function IdeaVaultTool() {
     setVault(nextVault);
     const doneIds = new Set(batch.map((i) => i.id));
     markFresh(next.vault.filter((n) => doneIds.has(n.id)).map((n) => n.id));
-    const msg = `${next.converted} ide diubah jadi markdown`;
+    const skipped = r.warnings.length ? ` · ${r.warnings.length} baris cabang diabaikan` : '';
+    const msg = `${next.converted} ide diubah jadi markdown${skipped}`;
     showSnack(saved === 'ok' ? msg : STORAGE_FAIL);
     say(msg);
   }
@@ -402,6 +431,12 @@ export function IdeaVaultTool() {
     say(`${name} diunduh`);
   }
 
+  function saveBranches(next: string) {
+    setBranchText(next);
+    showSnack(save(BRANCHES_KEY, next) ? 'Cabang disimpan' : STORAGE_FAIL);
+    closeSheet();
+  }
+
   // P4: FAB menyusut jadi ikon saat papan digulir turun, melebar lagi saat digulir naik
   function onBoardScroll(e: React.UIEvent<HTMLDivElement>) {
     const top = e.currentTarget.scrollTop;
@@ -433,7 +468,7 @@ export function IdeaVaultTool() {
             maxLength={MAX_IDEA}
             placeholder="Catat ide…"
             aria-label="Ide baru"
-            aria-describedby={counterVisible(text.length) ? 'iv-counter' : undefined}
+            aria-describedby={counterVisible(text.length) ? 'iv-hint iv-counter' : 'iv-hint'}
             enterKeyHint="enter"
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
@@ -458,18 +493,38 @@ export function IdeaVaultTool() {
             </button>
           </div>
         </form>
+        <p id="iv-hint" className="iv-hint">
+          {branchHint(branchList(branchText))}
+        </p>
 
-        <div className="iv-filters" role="group" aria-label="Saring kartu">
-          {FILTERS.map((f) => (
-            <button key={f.id} type="button" className="iv-chip iv-state" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
-              {filter === f.id && (
-                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden>
-                  <path d="m5 12 5 5 9-10" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              )}
-              {f.label}
-            </button>
-          ))}
+        <div className="iv-filterbar">
+          <div className="iv-filters" role="group" aria-label="Saring kartu">
+            {FILTERS.map((f) => (
+              <button key={f.id} type="button" className="iv-chip iv-state" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+                {filter === f.id && <ChipCheck />}
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <button
+            ref={branchButtonRef}
+            type="button"
+            className="iv-icon-btn iv-state"
+            aria-haspopup="dialog"
+            aria-label="Cabang mind map"
+            title="Cabang mind map"
+            onClick={() => {
+              opener.current = BRANCHES_OPENER;
+              setSheet({ view: { kind: 'branches', errors: [] }, closing: false });
+            }}
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
+              <path d="M6 5v11a3 3 0 0 0 3 3h5M6 11h8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              <circle cx="6" cy="4.5" r="2" fill="currentColor" />
+              <circle cx="17" cy="11" r="2.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+              <circle cx="17" cy="19" r="2.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+            </svg>
+          </button>
         </div>
 
         <div className="iv-board-scroll" onScroll={onBoardScroll}>
@@ -497,7 +552,7 @@ export function IdeaVaultTool() {
                       className={b.kind === 'note' ? 'iv-card is-note iv-state' : 'iv-card iv-state'}
                       onClick={() => {
                         opener.current = key;
-                        setSheet({ item: b, closing: false });
+                        setSheet({ view: { kind: 'card', item: b }, closing: false });
                       }}
                       aria-haspopup="dialog"
                     >
@@ -591,15 +646,25 @@ export function IdeaVaultTool() {
         {announce}
       </p>
 
-      {sheet && (
+      {sheet?.view.kind === 'card' && (
         <IdeaSheet
-          item={sheet.item}
+          item={sheet.view.item}
           closing={sheet.closing}
           onClose={closeSheet}
           onExited={sheetExited}
-          onDelete={() => remove(sheet.item)}
+          onDelete={() => sheet.view.kind === 'card' && remove(sheet.view.item)}
           onCopy={(md) => void copy(md)}
           onDownload={download}
+        />
+      )}
+      {sheet?.view.kind === 'branches' && (
+        <IdeaBranches
+          text={branchText}
+          errors={sheet.view.errors}
+          closing={sheet.closing}
+          onClose={closeSheet}
+          onExited={sheetExited}
+          onSave={saveBranches}
         />
       )}
     </div>

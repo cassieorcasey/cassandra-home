@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BRANCHES_KEY,
   CORE_FILES,
   CORE_URL,
+  DEFAULT_BRANCH_TEXT,
   INBOX_KEY,
   MAX_IDEA,
   VAULT_KEY,
   addIdea,
   applyConversion,
+  branchHint,
+  branchList,
+  parseMindmap,
   escAction,
   mergeLists,
   persistConversion,
@@ -384,5 +389,93 @@ describe('ideavault input helpers', () => {
   it('shows the counter from 80% of the limit', () => {
     expect(counterVisible(3999)).toBe(false);
     expect(counterVisible(4000)).toBe(true);
+  });
+});
+
+describe('ideavault branchList', () => {
+  const defaults = [
+    ['t', 'Tujuan'],
+    ['l', 'Langkah'],
+    ['?', 'Pertanyaan terbuka'],
+  ];
+
+  it('falls back to the default branches for blank text', () => {
+    expect(branchList('')).toEqual(defaults);
+    expect(branchList('  \n\n')).toEqual(defaults);
+    expect(branchList(DEFAULT_BRANCH_TEXT)).toEqual(defaults);
+    expect(BRANCHES_KEY).toBe('tools.ideavault.branches');
+  });
+
+  it('keeps the line order and splits at the first colon', () => {
+    expect(branchList('b: Biaya\n\n t :  Tujuan: utama \r\n')).toEqual([
+      ['b', 'Biaya'],
+      ['t', 'Tujuan: utama'],
+    ]);
+  });
+
+  it('drops a byte order mark', () => {
+    expect(branchList('﻿t: Tujuan')).toEqual([['t', 'Tujuan']]);
+  });
+
+  it('skips broken lines', () => {
+    expect(branchList('tanpa titik dua\n: Nama\ndua kata: N\nx:\nt: Tujuan')).toEqual([['t', 'Tujuan']]);
+    expect(branchList('rusak')).toEqual([]);
+  });
+
+  it('lets the first duplicate code win regardless of case', () => {
+    expect(branchList('t: Satu\nT: Dua')).toEqual([['t', 'Satu']]);
+  });
+
+  it('builds a one line hint', () => {
+    expect(branchHint(branchList(''))).toBe('t: Tujuan · l: Langkah · ?: Pertanyaan terbuka · 2 spasi = anak');
+    expect(branchHint([])).toBe('Belum ada cabang yang sah');
+  });
+});
+
+describe('ideavault parseMindmap', () => {
+  // keluaran asli render_note inti Python (commit ee9d409) dengan cabang bawaan
+  const front = (title: string) => `---\ntitle: "${title}"\ncreated: 2026-11-30 13:58\ntags: []\n---\n\n`;
+  const leaf = (text: string) => ({ text, children: [] });
+
+  it('reads the design example', () => {
+    const md = `${front('Aplikasi kebiasaan harian')}# Aplikasi kebiasaan harian\n\n## Tujuan\n\n- konsisten 30 hari\n\n## Langkah\n\n- tentukan 3 kebiasaan\n  - pilih tempat catat\n\n## Pertanyaan terbuka\n\n- pengingat atau tidak?\n`;
+    expect(parseMindmap(md)).toEqual([
+      { name: 'Tujuan', nodes: [leaf('konsisten 30 hari')] },
+      { name: 'Langkah', nodes: [{ text: 'tentukan 3 kebiasaan', children: [leaf('pilih tempat catat')] }] },
+      { name: 'Pertanyaan terbuka', nodes: [leaf('pengingat atau tidak?')] },
+    ]);
+  });
+
+  it('reads deep levels, siblings after a dedent, and text starting with ##', () => {
+    const md = `${front('Ide')}# Ide\n\n## Langkah\n\n- a\n  - b\n    - c\n  - d\n- ## juga teks\n\n## Lain-lain\n\n- bebas\n  - ## bukan judul\n`;
+    expect(parseMindmap(md)).toEqual([
+      { name: 'Langkah', nodes: [{ text: 'a', children: [{ text: 'b', children: [leaf('c')] }, leaf('d')] }, leaf('## juga teks')] },
+      { name: 'Lain-lain', nodes: [{ text: 'bebas', children: [leaf('## bukan judul')] }] },
+    ]);
+  });
+
+  it('returns null for anything that is not a mind map body', () => {
+    expect(parseMindmap(`${front('Judul')}# Judul\n\nparagraf biasa\n`)).toBeNull();
+    expect(parseMindmap(`${front('Ide')}# Ide\n`)).toBeNull();
+    expect(parseMindmap('# A\n\n- tanpa cabang\n')).toBeNull();
+    expect(parseMindmap('# A\n\n## Kosong\n')).toBeNull();
+    expect(parseMindmap('# A\n\n## B\n\n- a\n    - lompat\n')).toBeNull();
+    expect(parseMindmap('# A\n\n## B\n\n - ganjil\n')).toBeNull();
+    expect(parseMindmap('## B\n\n- a\n')).toBeNull();
+  });
+});
+
+describe('ideavault mind map flag', () => {
+  const made = { name: 'a.md', markdown: '# a\n', title: 'a', tags: [] };
+
+  it('keeps the flag from Python on the stored note', () => {
+    const batch = [idea('i1', '2026-11-30T12:00')];
+    expect(applyConversion(batch, [], batch, [{ ...made, mindmap: true }]).vault[0].mindmap).toBe(true);
+  });
+
+  it('accepts stored notes with and without the flag', () => {
+    const old = { id: 'n', ts: '2026-11-30T12:00', ...made };
+    expect(isNote(old)).toBe(true);
+    expect(isNote({ ...old, mindmap: true })).toBe(true);
   });
 });

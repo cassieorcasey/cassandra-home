@@ -1558,12 +1558,46 @@
   cursor: default;
 }
 
+/* petunjuk kode cabang: tampil saat composer aktif, paling banyak dua baris. Disembunyikan
+   dengan jeda supaya kartu di bawahnya tidak bergeser di tengah klik */
+.iv-hint {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  flex: none;
+  max-height: 0;
+  margin: 0 20px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  visibility: hidden;
+  color: var(--iv-on-surface-variant);
+  font-size: 12px;
+  line-height: 1.4;
+  transition:
+    max-height 0s 250ms,
+    margin 0s 250ms,
+    visibility 0s 250ms;
+}
+.iv-composer:focus-within + .iv-hint {
+  max-height: 2.8em;
+  margin-top: 6px;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
 /* chip filter radius 8, terpilih = primaryContainer; area ketuk 48 px lewat ::before */
+.iv-filterbar {
+  display: flex;
+  align-items: center;
+  padding-right: 8px;
+}
 .iv-filters {
+  flex: 1;
+  min-width: 0;
   display: flex;
   gap: 8px;
   /* 8 px atas-bawah: area ketuk ::before chip (48 px) tidak terpotong wadah yang bisa digulir */
-  padding: 12px 16px 8px;
+  padding: 12px 8px 8px 16px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -1595,6 +1629,23 @@
   background-color: var(--iv-primary-container);
   color: var(--iv-on-primary-container);
   --iv-ink: var(--iv-on-primary-container);
+}
+/* jendela sempit (ponsel): tiga chip filter dan tombol cabang tetap muat sebaris */
+@container (max-width: 420px) {
+  .iv-filterbar {
+    padding-right: 4px;
+  }
+  .iv-filters {
+    gap: 6px;
+    padding-left: 12px;
+    padding-right: 4px;
+  }
+  .iv-filters .iv-chip {
+    padding-right: 10px;
+  }
+  .iv-filters .iv-chip[aria-pressed='false'] {
+    padding-left: 10px;
+  }
 }
 
 /* papan: 1 kolom, 2 kolom bila isi ≥ 400 px */
@@ -1918,6 +1969,131 @@
 .iv-front {
   color: var(--iv-on-surface-variant);
 }
+.iv-views {
+  display: flex;
+  gap: 8px;
+  /* ruang area ketuk ::before chip */
+  padding: 8px 0;
+}
+/* mind map: pohon vertikal; garis lengkung = tepi kiri dan bawah ::before tiap butir */
+.iv-map {
+  flex: 1;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 16px;
+  background: var(--iv-surface);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.iv-map:focus-visible {
+  outline: 2px solid var(--iv-primary);
+  outline-offset: -2px;
+}
+.iv-map-root,
+.iv-map-branch,
+.iv-map-node {
+  display: inline-block;
+  max-width: 100%;
+  border: 1px solid transparent;
+}
+.iv-map-root {
+  margin: 0;
+  padding: 7px 15px;
+  border-radius: 18px;
+  background: var(--iv-primary);
+  color: var(--iv-on-primary);
+  font-weight: 700;
+}
+.iv-map-branch {
+  padding: 3px 13px;
+  border-radius: 999px;
+  background: var(--iv-primary-container);
+  color: var(--iv-on-primary-container);
+  font-weight: 700;
+}
+.iv-map-node {
+  min-width: 6em;
+  padding: 3px 9px;
+  border-radius: 12px;
+  background: var(--iv-surface-container);
+  white-space: pre-wrap;
+}
+.iv-map ul {
+  margin: 0;
+  padding: 0 0 0 12px;
+  list-style: none;
+}
+.iv-map li {
+  position: relative;
+  padding: 8px 0 0 16px;
+}
+/* siku melengkung ke tengah baris pertama butir (8 px jarak + 14 px setengah pil) */
+.iv-map li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 14px;
+  height: 22px;
+  border-bottom: 2px solid var(--iv-outline-variant);
+  border-left: 2px solid var(--iv-outline-variant);
+  border-bottom-left-radius: 12px;
+}
+.iv-map li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-left: 2px solid var(--iv-outline-variant);
+}
+/* tingkat dalam: indentasi dirapatkan supaya teks tetap punya ruang */
+.iv-map ul ul ul ul ul {
+  padding-left: 0;
+}
+.iv-branches {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* ruang cincin fokus textarea */
+  padding: 2px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.iv-branches textarea {
+  flex: none;
+  min-height: 144px;
+  padding: 12px 16px;
+  border: 1px solid var(--iv-outline);
+  border-radius: 16px;
+  background: var(--iv-surface);
+  color: inherit;
+  font: 14px/1.6 ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  resize: vertical;
+}
+.iv-branches textarea:focus-visible {
+  outline: 2px solid var(--iv-primary);
+  outline-offset: 0;
+}
+.iv-branches p {
+  margin: 0;
+  color: var(--iv-on-surface-variant);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.iv-branch-errors {
+  margin: 0;
+  padding: 10px 14px 10px 30px;
+  border: 1px solid var(--iv-error);
+  border-radius: 12px;
+  color: var(--iv-error);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
 .iv-sheet-raw {
   flex: 1;
   min-height: 0;
@@ -1978,8 +2154,13 @@
     border-radius: 2px;
     background: var(--iv-outline);
   }
-  .iv-preview {
+  .iv-preview,
+  .iv-map {
     min-height: 120px;
+  }
+  /* di bawah 16 px iOS memperbesar halaman saat kolom difokus */
+  .iv-branches textarea {
+    font-size: 16px;
   }
 }
 @keyframes iv-sheet-in-y {
@@ -2046,15 +2227,24 @@
   .iv-fab,
   .iv-sheet,
   .iv-snackbar,
-  .iv-preview {
+  .iv-preview,
+  .iv-map,
+  .iv-map-branch,
+  .iv-map-node {
     border: 1px solid var(--iv-on-surface);
   }
   .iv-card-meta,
   .iv-front,
   .iv-counter,
   .iv-empty,
-  .iv-input::placeholder {
+  .iv-input::placeholder,
+  .iv-hint,
+  .iv-branches p {
     color: var(--iv-on-surface);
+  }
+  .iv-map li::before,
+  .iv-map li::after {
+    border-color: var(--iv-on-surface);
   }
 }
 @media (forced-colors: active) {
@@ -2067,7 +2257,11 @@
   .iv-btn,
   .iv-send,
   .iv-snack-action,
-  .iv-icon-btn {
+  .iv-icon-btn,
+  .iv-map-root,
+  .iv-map-branch,
+  .iv-map-node,
+  .iv-branches textarea {
     border: 1px solid CanvasText;
   }
   .iv-chip[aria-pressed='true'],
