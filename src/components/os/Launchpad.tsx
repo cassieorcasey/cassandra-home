@@ -146,7 +146,7 @@ function LaunchpadView({ dim, barShown, running, reduced, onLaunch, registerTile
 
         <div className="home-tabs enter" role="group" aria-label="Bagian" lang="en" style={{ '--d': '420ms' } as React.CSSProperties}>
           <button type="button" aria-pressed="true" className="home-tab is-active">
-            Apps
+            Vault
           </button>
           <button ref={toolsTab} type="button" className="home-tab" aria-haspopup="dialog" onClick={() => setGate(true)}>
             Projects
@@ -154,10 +154,7 @@ function LaunchpadView({ dim, barShown, running, reduced, onLaunch, registerTile
         </div>
         {gate && <ToolsGate reduced={reduced} onClose={closeGate} />}
 
-        <section className="quick-apps" aria-labelledby="quick-apps-label" lang="en">
-          <p id="quick-apps-label" className="quick-apps-label enter" style={{ '--d': '420ms' } as React.CSSProperties}>
-            Vault
-          </p>
+        <section className="quick-apps" aria-label="Vault" lang="en">
           <div className="quick-apps-grid">
             {ordered.map((app, i) => (
               <SpaceCard

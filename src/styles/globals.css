@@ -447,7 +447,7 @@ body {
   }
 }
 
-/* ---- tab Apps | Tools (pintu ke desktop Tools) ---- */
+/* ---- tab Vault | Projects (pintu ke desktop Tools) ---- */
 .home-tabs {
   display: flex;
   justify-content: center;
@@ -777,14 +777,6 @@ body.page-is-exiting {
   align-items: center;
   gap: 12px;
 }
-.quick-apps-label {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
 .quick-apps-grid {
   width: 100%;
   max-width: 760px;
@@ -794,7 +786,7 @@ body.page-is-exiting {
   gap: 22px 30px;
 }
 
-/* ---- kartu SPACES: ikon kaca saja (tanpa kotak luar) dengan nama di bawahnya, seperti layar utama ponsel ----
+/* ---- kartu Vault: ikon kaca saja (tanpa kotak luar) dengan nama di bawahnya, seperti layar utama ponsel ----
    .app-card-face tetap ada sebagai jangkar morph, tetapi kini sebesar ikonnya dan bersudut sama
    (radius dibaca morph dari elemen ini), sehingga jendela tumbuh dari ikon dan pulang ke ikon */
 .app-card {

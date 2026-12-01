@@ -2,7 +2,7 @@ import type { AppId, CassandraApp } from '../../types/os';
 import { AppTile } from '../ui/AppTile';
 
 /**
- * Kartu SPACES: ikon kaca aplikasi tanpa kotak luar, nama di bawahnya (seperti layar utama
+ * Kartu Vault: ikon kaca aplikasi tanpa kotak luar, nama di bawahnya (seperti layar utama
  * ponsel). Tagline tetap tersedia untuk pembaca layar dan tooltip.
  * `.app-card-face` adalah jangkar morph: titik asal saat dibuka dan titik pulang saat
  * jendela ditutup atau di-collapse (radiusnya dibaca langsung dari elemen ini); ukuran dan
