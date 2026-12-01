@@ -479,3 +479,27 @@ describe('ideavault mind map flag', () => {
     expect(isNote({ ...old, mindmap: true })).toBe(true);
   });
 });
+
+describe('ideavault notes with a source line', () => {
+  // frontmatter seperti buatan inti Python sejak ada `source` (teks asli ide, satu baris JSON)
+  const front = '---\ntitle: "Ide"\ncreated: 2026-11-30 13:58\ntags: []\nsource: "Ide\nt: x\nl: a\n  b"\n---\n';
+  const markdown = `${front}\n# Ide\n\n## Tujuan\n\n- x\n\n## Langkah\n\n- a\n  - b\n`;
+
+  it('keeps the source line in the frontmatter part', () => {
+    const parts = noteMarkdownParts(markdown);
+    expect(parts.front).toBe(front);
+    expect(parts.front).toContain('\nsource: "Ide\nt: x\nl: a\n  b"\n');
+    expect(parts.body.replace(/^\n+/, '').startsWith('# Ide\n')).toBe(true);
+  });
+
+  it('still reads the mind map body', () => {
+    expect(parseMindmap(markdown)).toEqual([
+      { name: 'Tujuan', nodes: [{ text: 'x', children: [] }] },
+      { name: 'Langkah', nodes: [{ text: 'a', children: [{ text: 'b', children: [] }] }] },
+    ]);
+  });
+
+  it('accepts the note as stored', () => {
+    expect(isNote({ id: 'n', ts: '2026-11-30T13:58', name: '2026-11-30-1358-ide.md', markdown, title: 'Ide', tags: [], mindmap: true })).toBe(true);
+  });
+});
