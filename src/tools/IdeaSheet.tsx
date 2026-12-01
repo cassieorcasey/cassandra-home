@@ -271,11 +271,11 @@ export function IdeaSheet({ item, onDelete, onCopy, onDownload, onSave, onDirtyC
           <NoteBody note={item.note} />
           {original === null && <p className="iv-edit-hint">Catatan ini dibuat sebelum fitur edit; teks aslinya tidak tersimpan.</p>}
           <div className="iv-sheet-actions">
-            <button type="button" className="iv-btn is-tonal iv-state" onClick={() => onCopy(item.note.markdown)}>
+            <button type="button" className="iv-btn is-tonal iv-state" onClick={() => onCopy(noteBody(item.note.markdown))}>
               Salin
             </button>
             {editButton}
-            <button type="button" className="iv-btn is-outlined iv-state" onClick={() => onDownload(item.note.name, item.note.markdown)}>
+            <button type="button" className="iv-btn is-outlined iv-state" onClick={() => onDownload(item.note.name, noteBody(item.note.markdown))}>
               Unduh .md
             </button>
             <button type="button" className="iv-btn is-text iv-state" onClick={onDelete}>
@@ -342,11 +342,15 @@ export function ChipCheck() {
   );
 }
 
-/** Frontmatter tidak ditampilkan; Salin dan Unduh tetap memakai markdown utuh. */
+/** Isi catatan tanpa frontmatter. Frontmatter (termasuk source untuk Edit) tetap tersimpan di browser. */
+function noteBody(markdown: string): string {
+  return noteMarkdownParts(markdown).body.replace(/^\n+/, '');
+}
+
 function NotePreview({ markdown }: { markdown: string }) {
   return (
     <pre className="iv-preview" tabIndex={0} aria-label="Pratinjau markdown">
-      {noteMarkdownParts(markdown).body.replace(/^\n+/, '')}
+      {noteBody(markdown)}
     </pre>
   );
 }
