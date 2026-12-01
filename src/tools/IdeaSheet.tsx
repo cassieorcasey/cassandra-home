@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { IdeaMap } from './IdeaMap';
-import { noteMarkdownParts, parseMindmap, shouldDismiss, tagSegments, type BoardItem, type Note } from './ideavault';
+import { cleanEdit, noteMarkdownParts, noteSource, parseMindmap, shouldDismiss, tagSegments, type BoardItem, type Note } from './ideavault';
+import type { EngineStatus } from './localkeyEngine';
 
 interface FrameProps {
   closing: boolean;
@@ -9,11 +10,24 @@ interface FrameProps {
   onExited(): void;
 }
 
+/** Hasil menyimpan edit: tersimpan, gagal (pesan lewat snackbar), atau cabang tidak sah. */
+export type SaveResult = 'saved' | 'failed' | { branchErrors: string[] };
+
 interface Props extends FrameProps {
   item: BoardItem;
   onDelete(): void;
   onCopy(markdown: string): void;
   onDownload(name: string, markdown: string): void;
+  /** teks sudah dibersihkan dan berbeda dari yang lama */
+  onSave(text: string): Promise<SaveResult>;
+  /** ada suntingan yang belum disimpan: sheet tidak boleh ditutup */
+  onDirtyChange(dirty: boolean): void;
+  /** bertambah setiap kali menutup ditahan karena suntingan belum disimpan */
+  held: number;
+  /** petunjuk kode cabang, sama dengan di kotak tulis */
+  hint: string;
+  engine: EngineStatus;
+  onRetryEngine(): void;
 }
 
 const MOBILE = '(max-width: 767px)';
@@ -114,10 +128,133 @@ export function SheetFrame({ closing, onClose, onExited, label, title, children 
   );
 }
 
-/** Detail satu kartu. */
-export function IdeaSheet({ item, onDelete, onCopy, onDownload, ...frame }: Props) {
+/** Detail satu kartu, dengan mode edit untuk ide mentah dan catatan yang menyimpan teks aslinya. */
+export function IdeaSheet({ item, onDelete, onCopy, onDownload, onSave, onDirtyChange, held, hint, engine, onRetryEngine, ...frame }: Props) {
   const isNote = item.kind === 'note';
   const title = isNote ? item.note.title : 'Ide mentah';
+  // teks yang diedit: teks ide, atau teks asli catatan (null = catatan lama tanpa `source`)
+  const original = isNote ? (noteSource(item.note.markdown)?.source ?? null) : item.idea.text;
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [branchErrors, setBranchErrors] = useState<string[]>([]);
+  const editBtn = useRef<HTMLButtonElement>(null);
+  const area = useRef<HTMLTextAreaElement>(null);
+  const ids = useId();
+  const cleaned = cleanEdit(draft);
+  const dirty = editing && original !== null && cleaned !== cleanEdit(original);
+  const needsPython = isNote && engine !== 'ready';
+
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
+
+  // fokus pindah setelah render (bukan per frame): masuk edit ke kolom teks, keluar ke tombol Edit
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    if (editing) {
+      const ta = area.current;
+      ta?.focus({ preventScroll: true });
+      ta?.setSelectionRange(ta.value.length, ta.value.length);
+    } else if (wasEditing.current) editBtn.current?.focus({ preventScroll: true });
+    wasEditing.current = editing;
+  }, [editing]);
+
+  const start = () => {
+    setDraft(original ?? '');
+    setBranchErrors([]);
+    setEditing(true);
+  };
+  const stop = () => {
+    setEditing(false);
+    setBranchErrors([]);
+  };
+  async function save() {
+    if (saving || !cleaned || needsPython) return;
+    if (!dirty) return stop();
+    setSaving(true);
+    const r = await onSave(cleaned);
+    setSaving(false);
+    if (r === 'saved') stop();
+    else if (r !== 'failed') setBranchErrors(r.branchErrors);
+  }
+
+  if (editing) {
+    const why = needsPython ? (engine === 'failed' ? 'Python gagal dimuat; catatan belum bisa disimpan.' : 'Menyiapkan Python… teksmu tetap aman.') : '';
+    return (
+      <SheetFrame {...frame} label={isNote ? `Edit catatan: ${title}` : 'Edit ide'} title={isNote ? `Edit: ${title}` : 'Edit ide'}>
+        <div className="iv-edit">
+          <label htmlFor={`${ids}-text`} className="sr-only">
+            Teks ide
+          </label>
+          <textarea
+            ref={area}
+            id={`${ids}-text`}
+            value={draft}
+            spellCheck
+            aria-describedby={`${ids}-hint`}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              // Ctrl/Cmd+Enter menyimpan; Enter biasa tetap baris baru
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void save();
+              }
+            }}
+          />
+          <p id={`${ids}-hint`} className="iv-edit-hint">
+            {hint}
+            {isNote && ' · catatan disusun ulang dengan cabang sekarang'} · Ctrl+Enter simpan
+          </p>
+          {branchErrors.length > 0 && (
+            <div className="iv-branch-errors" role="alert">
+              <p>Daftar cabang tidak sah, catatan belum disimpan. Salin teksmu, batalkan, perbaiki lewat tombol Cabang, lalu edit lagi.</p>
+              <ul>
+                {branchErrors.map((e) => (
+                  <li key={e}>{e}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {dirty && held > 0 && (
+            <p className="iv-edit-held" role="alert">
+              Simpan atau batalkan suntingan dulu.
+            </p>
+          )}
+          {why && (
+            <p id={`${ids}-why`} className="iv-edit-hint">
+              {why}
+              {engine === 'failed' && (
+                <button type="button" className="iv-btn is-text iv-state iv-edit-retry" onClick={onRetryEngine}>
+                  Coba lagi
+                </button>
+              )}
+            </p>
+          )}
+        </div>
+        <div className="iv-sheet-actions">
+          <button
+            type="button"
+            className="iv-btn is-tonal iv-state"
+            onClick={() => void save()}
+            aria-disabled={saving || !cleaned || needsPython || undefined}
+            aria-describedby={why ? `${ids}-why` : undefined}
+          >
+            {saving ? 'Menyimpan…' : 'Simpan'}
+          </button>
+          <button type="button" className="iv-btn is-outlined iv-state" onClick={stop} disabled={saving}>
+            Batal
+          </button>
+        </div>
+      </SheetFrame>
+    );
+  }
+
+  const editButton =
+    original === null ? null : (
+      <button ref={editBtn} type="button" className="iv-btn is-outlined iv-state" onClick={start}>
+        Edit
+      </button>
+    );
   return (
     <SheetFrame {...frame} label={isNote ? `Catatan: ${title}` : 'Ide yang belum diubah'} title={title}>
       {isNote ? (
@@ -132,10 +269,12 @@ export function IdeaSheet({ item, onDelete, onCopy, onDownload, ...frame }: Prop
             </ul>
           )}
           <NoteBody note={item.note} />
+          {original === null && <p className="iv-edit-hint">Catatan ini dibuat sebelum fitur edit; teks aslinya tidak tersimpan.</p>}
           <div className="iv-sheet-actions">
             <button type="button" className="iv-btn is-tonal iv-state" onClick={() => onCopy(item.note.markdown)}>
               Salin
             </button>
+            {editButton}
             <button type="button" className="iv-btn is-outlined iv-state" onClick={() => onDownload(item.note.name, item.note.markdown)}>
               Unduh .md
             </button>
@@ -158,6 +297,7 @@ export function IdeaSheet({ item, onDelete, onCopy, onDownload, ...frame }: Prop
             )}
           </p>
           <div className="iv-sheet-actions">
+            {editButton}
             <button type="button" className="iv-btn is-text iv-state" onClick={onDelete}>
               Hapus
             </button>

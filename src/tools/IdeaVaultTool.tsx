@@ -18,7 +18,10 @@ import {
   isIdea,
   isNote,
   mergeLists,
+  noteSource,
   parseDraft,
+  replaceIdea,
+  replaceNote,
   persistConversion,
   pendingCount,
   readKey,
@@ -35,10 +38,10 @@ import {
   type Idea,
   type Note,
 } from './ideavault';
-import { convertIdeas, ensureIdeaEngine, ideaEngineStatus, retryIdeaEngine, subscribeIdeaEngine } from './ideavaultEngine';
+import { convertIdeas, ensureIdeaEngine, ideaEngineStatus, renderNote, retryIdeaEngine, subscribeIdeaEngine } from './ideavaultEngine';
 import { ivStyle } from './ideavaultTheme';
 import { IdeaBranches } from './IdeaBranches';
-import { ChipCheck, IdeaSheet } from './IdeaSheet';
+import { ChipCheck, IdeaSheet, type SaveResult } from './IdeaSheet';
 import { EASE_SUITE } from './motion';
 
 const FILTERS: { id: Filter; label: string }[] = [
@@ -252,7 +255,22 @@ export function IdeaVaultTool() {
   const items = boardItems(inbox, vault, filter);
   const pending = pendingCount(inbox);
 
-  const closeSheet = useCallback(() => setSheet((s) => (s && !s.closing ? { ...s, closing: true } : s)), []);
+  // suntingan yang belum disimpan menahan sheet tetap terbuka (×, Esc, scrim, seret turun)
+  const dirtyRef = useRef(false);
+  const [dirty, setDirty] = useState(false);
+  const [held, setHeld] = useState(0);
+  const onDirtyChange = useCallback((d: boolean) => {
+    dirtyRef.current = d;
+    setDirty(d);
+    if (!d) setHeld(0);
+  }, []);
+  const closeSheet = useCallback(() => {
+    if (dirtyRef.current) {
+      setHeld((h) => h + 1);
+      return;
+    }
+    setSheet((s) => (s && !s.closing ? { ...s, closing: true } : s));
+  }, []);
   const sheetExited = useCallback(() => {
     setSheet(null);
     // fokus kembali ke kartu asal; bila kartunya sudah dihapus, ke composer
@@ -271,7 +289,7 @@ export function IdeaVaultTool() {
 
   // P9: Esc menutup sheet dulu dan tidak diteruskan ke penutup jendela Tools (Review Focus 6)
   // selama sheet masih beranimasi keluar, Esc kedua ditelan supaya jendela tidak ikut tertutup
-  const escMode = escAction(sheet ? { closing: sheet.closing } : null);
+  const escMode = escAction(sheet ? { closing: sheet.closing, dirty } : null);
   useEffect(() => {
     if (escMode === 'pass') return;
     const onKey = (e: KeyboardEvent) => {
@@ -280,7 +298,7 @@ export function IdeaVaultTool() {
       if (active && active !== document.body && !rootRef.current?.contains(active)) return;
       e.preventDefault();
       e.stopPropagation();
-      if (escMode === 'close-sheet') closeSheet();
+      if (escMode === 'close-sheet' || escMode === 'hold') closeSheet();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
@@ -435,6 +453,73 @@ export function IdeaVaultTool() {
     setBranchText(next);
     showSnack(save(BRANCHES_KEY, next) ? 'Cabang disimpan' : STORAGE_FAIL);
     closeSheet();
+  }
+
+  // ---- edit ----
+
+  /** Sheet yang sedang menampilkan kartu `key` ikut memakai isi terbarunya. */
+  function showInSheet(key: string, item: BoardItem) {
+    setSheet((s) => (s && s.view.kind === 'card' && keyOf(s.view.item) === key ? { ...s, view: { kind: 'card', item } } : s));
+  }
+  const GONE = 'Kartu ini sudah tidak ada (dihapus atau diubah di tab lain)';
+
+  /** Simpan daftar baru; bila penyimpanan gagal, memori dikembalikan supaya tetap sama dengan yang tersimpan. */
+  function commitOrRevert<T>(commit: (next: T[]) => boolean, ref: { current: T[] }, set: (list: T[]) => void, next: T[]) {
+    const prev = ref.current;
+    if (commit(next)) return true;
+    ref.current = prev;
+    set(prev);
+    showSnack(STORAGE_FAIL);
+    return false;
+  }
+
+  function saveIdea(old: Idea, text: string): SaveResult {
+    const next = replaceIdea(inboxRef.current, old.id, text);
+    if (next === inboxRef.current) {
+      showSnack(GONE);
+      return 'failed';
+    }
+    if (!commitOrRevert(commitInbox, inboxRef, setInbox, next)) return 'failed';
+    showInSheet(old.id, { kind: 'idea', idea: { ...old, text } });
+    say('Ide diubah');
+    showSnack('Ide diubah', {
+      label: 'Urungkan',
+      run: () => {
+        const back = replaceIdea(inboxRef.current, old.id, old.text);
+        if (back !== inboxRef.current && commitOrRevert(commitInbox, inboxRef, setInbox, back)) showInSheet(old.id, { kind: 'idea', idea: old });
+      },
+    });
+    return 'saved';
+  }
+
+  async function saveNote(old: Note, text: string): Promise<SaveResult> {
+    const meta = noteSource(old.markdown);
+    if (!meta) return 'failed';
+    const r = await renderNote(text, meta.created, branchText);
+    if (!r.ok) {
+      if (r.branchErrors) return { branchErrors: r.branchErrors };
+      showSnack('Gagal menyimpan catatan');
+      return 'failed';
+    }
+    // dicek setelah Python selesai: catatan bisa dihapus selagi menunggu
+    const next = replaceNote(vaultRef.current, old.id, r.note);
+    if (next === vaultRef.current) {
+      showSnack(GONE);
+      return 'failed';
+    }
+    if (!commitOrRevert(commitVault, vaultRef, setVault, next)) return 'failed';
+    const updated = next.find((n) => n.id === old.id)!;
+    showInSheet(old.id, { kind: 'note', note: updated });
+    const skipped = r.warnings.length ? ` · ${r.warnings.length} baris cabang diabaikan` : '';
+    say('Catatan diperbarui');
+    showSnack(`Catatan diperbarui${skipped}`, {
+      label: 'Urungkan',
+      run: () => {
+        const back = replaceNote(vaultRef.current, old.id, old);
+        if (back !== vaultRef.current && commitOrRevert(commitVault, vaultRef, setVault, back)) showInSheet(old.id, { kind: 'note', note: old });
+      },
+    });
+    return 'saved';
   }
 
   // P4: FAB menyusut jadi ikon saat papan digulir turun, melebar lagi saat digulir naik
@@ -625,6 +710,43 @@ export function IdeaVaultTool() {
         </span>
       </div>
 
+      <p className="sr-only" aria-live="polite">
+        {announce}
+      </p>
+
+      {sheet?.view.kind === 'card' && (
+        <IdeaSheet
+          item={sheet.view.item}
+          closing={sheet.closing}
+          onClose={closeSheet}
+          onExited={sheetExited}
+          onDelete={() => sheet.view.kind === 'card' && remove(sheet.view.item)}
+          onCopy={(md) => void copy(md)}
+          onDownload={download}
+          onSave={async (edited) => {
+            const item = sheet.view.kind === 'card' ? sheet.view.item : null;
+            if (!item) return 'failed';
+            return item.kind === 'idea' ? saveIdea(item.idea, edited) : saveNote(item.note, edited);
+          }}
+          onDirtyChange={onDirtyChange}
+          held={held}
+          hint={branchHint(branchList(branchText))}
+          engine={status}
+          onRetryEngine={retryIdeaEngine}
+        />
+      )}
+      {sheet?.view.kind === 'branches' && (
+        <IdeaBranches
+          text={branchText}
+          errors={sheet.view.errors}
+          closing={sheet.closing}
+          onClose={closeSheet}
+          onExited={sheetExited}
+          onSave={saveBranches}
+        />
+      )}
+
+      {/* setelah sheet: Urungkan hasil edit tetap bisa diketuk selagi sheet masih terbuka */}
       {snack && (
         <div key={snack.id} className="iv-snackbar" role="status">
           <span>{snack.text}</span>
@@ -641,31 +763,6 @@ export function IdeaVaultTool() {
             </button>
           )}
         </div>
-      )}
-      <p className="sr-only" aria-live="polite">
-        {announce}
-      </p>
-
-      {sheet?.view.kind === 'card' && (
-        <IdeaSheet
-          item={sheet.view.item}
-          closing={sheet.closing}
-          onClose={closeSheet}
-          onExited={sheetExited}
-          onDelete={() => sheet.view.kind === 'card' && remove(sheet.view.item)}
-          onCopy={(md) => void copy(md)}
-          onDownload={download}
-        />
-      )}
-      {sheet?.view.kind === 'branches' && (
-        <IdeaBranches
-          text={branchText}
-          errors={sheet.view.errors}
-          closing={sheet.closing}
-          onClose={closeSheet}
-          onExited={sheetExited}
-          onSave={saveBranches}
-        />
       )}
     </div>
   );

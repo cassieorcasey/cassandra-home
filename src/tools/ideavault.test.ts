@@ -9,6 +9,10 @@ import {
   VAULT_KEY,
   addIdea,
   applyConversion,
+  cleanEdit,
+  noteSource,
+  replaceIdea,
+  replaceNote,
   branchHint,
   branchList,
   parseMindmap,
@@ -347,6 +351,12 @@ describe('ideavault escape routing (review minor 1)', () => {
     // sheet masih beranimasi keluar: Esc ditelan, jendela tidak ikut tertutup
     expect(escAction({ closing: true })).toBe('swallow');
   });
+
+  it('holds the sheet open while an edit is unsaved', () => {
+    expect(escAction({ closing: false, dirty: true })).toBe('hold');
+    expect(escAction({ closing: false, dirty: false })).toBe('close-sheet');
+    expect(escAction({ closing: true, dirty: true })).toBe('swallow');
+  });
 });
 
 describe('ideavault fabState', () => {
@@ -482,13 +492,15 @@ describe('ideavault mind map flag', () => {
 
 describe('ideavault notes with a source line', () => {
   // frontmatter seperti buatan inti Python sejak ada `source` (teks asli ide, satu baris JSON)
-  const front = '---\ntitle: "Ide"\ncreated: 2026-11-30 13:58\ntags: []\nsource: "Ide\nt: x\nl: a\n  b"\n---\n';
+  const front = '---\ntitle: "Ide"\ncreated: 2026-11-30 13:58\ntags: []\nsource: "Ide\\nt: x\\nl: a\\n  b"\n---\n';
   const markdown = `${front}\n# Ide\n\n## Tujuan\n\n- x\n\n## Langkah\n\n- a\n  - b\n`;
 
   it('keeps the source line in the frontmatter part', () => {
     const parts = noteMarkdownParts(markdown);
     expect(parts.front).toBe(front);
-    expect(parts.front).toContain('\nsource: "Ide\nt: x\nl: a\n  b"\n');
+    expect(parts.front).toContain('\nsource: "Ide\\nt: x\\nl: a\\n  b"\n');
+    expect(parts.front.split('\n')).toHaveLength(7);
+    expect(noteSource(markdown)).toEqual({ created: '2026-11-30T13:58', source: 'Ide\nt: x\nl: a\n  b' });
     expect(parts.body.replace(/^\n+/, '').startsWith('# Ide\n')).toBe(true);
   });
 
@@ -501,5 +513,63 @@ describe('ideavault notes with a source line', () => {
 
   it('accepts the note as stored', () => {
     expect(isNote({ id: 'n', ts: '2026-11-30T13:58', name: '2026-11-30-1358-ide.md', markdown, title: 'Ide', tags: [], mindmap: true })).toBe(true);
+  });
+});
+
+describe('ideavault noteSource', () => {
+  // keluaran render_note inti Python sejak ae40acf
+  const md = '---\ntitle: "Ide"\ncreated: 2026-11-30 13:58\ntags: []\nsource: "Ide\\nt: x\\n  \\"kutip\\" \\u2028"\n---\n\n# Ide\n\n## Tujuan\n\n- x\n  - "kutip" \u2028\n';
+  const expected = { created: '2026-11-30T13:58', source: 'Ide\nt: x\n  "kutip" \u2028' };
+
+  it('reads created and the original text', () => {
+    expect(noteSource(md)).toEqual(expected);
+  });
+
+  it('accepts CRLF and a byte order mark', () => {
+    expect(noteSource(md.replace(/\n/g, '\r\n'))).toEqual(expected);
+    expect(noteSource(`\ufeff${md}`)).toEqual(expected);
+  });
+
+  it('returns null for notes made before source existed', () => {
+    expect(noteSource('---\ntitle: "A"\ncreated: 2026-11-30 13:58\ntags: []\n---\n\n# A\n')).toBeNull();
+    expect(noteSource('# A\n\nisi\n')).toBeNull();
+  });
+
+  it('returns null for broken or non-string source', () => {
+    for (const bad of ['"A', 'A', '123', 'null', '["A"]']) {
+      expect(noteSource(`---\ncreated: 2026-11-30 13:58\nsource: ${bad}\n---\n`)).toBeNull();
+    }
+    expect(noteSource('---\ncreated: kemarin\nsource: "A"\n---\n')).toBeNull();
+    expect(noteSource('---\ncreated: 2026-11-30 13:58\nsource: "A"\n')).toBeNull();
+  });
+
+  it('ignores a source line in the body', () => {
+    expect(noteSource('---\ntitle: "A"\ncreated: 2026-11-30 13:58\ntags: []\n---\n\nsource: "palsu"\n')).toBeNull();
+  });
+
+  it('keeps the first value of a repeated field, like read_meta', () => {
+    expect(noteSource('---\ncreated: 2026-11-30 13:58\nsource: "A"\nsource: "B"\n---\n')?.source).toBe('A');
+  });
+});
+
+describe('ideavault edits', () => {
+  const note = (id: string, ts: string): Note => ({ id, ts, name: `${id}.md`, markdown: `# ${id}\n`, title: id, tags: [] });
+
+  it('cleans edited text like the CLI', () => {
+    expect(cleanEdit('  A\r\nb\rc\n\n')).toBe('A\nb\nc');
+    expect(cleanEdit(' \n ')).toBe('');
+  });
+
+  it('replaces only the text of an idea', () => {
+    const list = [idea('a', '2026-11-30T12:00', 'satu'), idea('b', '2026-11-30T11:00', 'dua')];
+    expect(replaceIdea(list, 'b', 'dua baru')).toEqual([list[0], { id: 'b', ts: '2026-11-30T11:00', text: 'dua baru' }]);
+    expect(replaceIdea(list, 'x', 'apa')).toBe(list);
+  });
+
+  it('replaces a note but keeps its id, time and file name', () => {
+    const list = [note('a', '2026-11-30T12:00'), note('b', '2026-11-30T11:00')];
+    const rendered = { markdown: '# Baru\n', title: 'Baru', tags: ['x'], mindmap: true };
+    expect(replaceNote(list, 'b', rendered)).toEqual([list[0], { id: 'b', ts: '2026-11-30T11:00', name: 'b.md', ...rendered }]);
+    expect(replaceNote(list, 'x', rendered)).toBe(list);
   });
 });

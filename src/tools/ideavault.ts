@@ -167,8 +167,52 @@ export function persistConversion(storage: Pick<Storage, 'setItem'>, inbox: Idea
 }
 
 /** Esc: tutup sheet bila terbuka, telan selama sheet beranimasi keluar, selain itu teruskan. */
-export const escAction = (sheet: { closing: boolean } | null): 'pass' | 'close-sheet' | 'swallow' =>
-  !sheet ? 'pass' : sheet.closing ? 'swallow' : 'close-sheet';
+export const escAction = (sheet: { closing: boolean; dirty?: boolean } | null): 'pass' | 'close-sheet' | 'swallow' | 'hold' =>
+  !sheet ? 'pass' : sheet.closing ? 'swallow' : sheet.dirty ? 'hold' : 'close-sheet';
+
+// ---- edit ----
+
+const CREATED_RE = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})$/;
+
+/**
+ * Teks asli dan waktu dibuat dari frontmatter catatan, meniru read_meta inti Python: hanya blok
+ * `---` pembuka yang dibaca, nilai pertama tiap kunci menang. Null untuk catatan tanpa `source`
+ * (dibuat sebelum fitur edit) atau JSON yang rusak.
+ */
+export function noteSource(markdown: string): { created: string; source: string } | null {
+  const lines = markdown.replace(/^﻿/, '').replace(/\r\n|\r/g, '\n').split('\n');
+  const end = lines.indexOf('---', 1);
+  if (lines[0] !== '---' || end < 0) return null;
+  const fields = new Map<string, string>();
+  for (const line of lines.slice(1, end)) {
+    const at = line.indexOf(':');
+    if (at < 0) continue;
+    const key = line.slice(0, at).trim();
+    if (!fields.has(key)) fields.set(key, line.slice(at + 1).trim());
+  }
+  const created = CREATED_RE.exec(fields.get('created') ?? '');
+  const raw = fields.get('source');
+  if (!created || raw === undefined) return null;
+  try {
+    const source: unknown = JSON.parse(raw);
+    return typeof source === 'string' ? { created: `${created[1]}T${created[2]}`, source } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Teks hasil edit: akhir baris jadi \n, spasi di ujung dibuang (sama dengan CLI). */
+export const cleanEdit = (text: string) => text.replace(/\r\n|\r/g, '\n').trim();
+
+/** Ganti teks satu ide; `id` dan `ts` tetap. Id tak dikenal mengembalikan `list` yang sama. */
+export function replaceIdea(list: Idea[], id: string, text: string): Idea[] {
+  return list.some((i) => i.id === id) ? list.map((i) => (i.id === id ? { ...i, text } : i)) : list;
+}
+
+/** Ganti isi satu catatan hasil render ulang; `id`, `ts` dan nama berkas tetap. */
+export function replaceNote(list: Note[], id: string, rendered: Pick<Note, 'markdown' | 'title' | 'tags' | 'mindmap'>): Note[] {
+  return list.some((n) => n.id === id) ? list.map((n) => (n.id === id ? { ...n, ...rendered } : n)) : list;
+}
 
 // ---- papan gaya Keep ----
 

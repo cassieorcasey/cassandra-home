@@ -1845,6 +1845,10 @@
   color: var(--iv-on-surface);
   animation: iv-fade-in 200ms var(--iv-ease) both;
 }
+/* sheet terbuka (snackbar dirender sesudahnya): naik melewati baris tombol sheet, bisa dua baris */
+.iv-sheet-layer ~ .iv-snackbar {
+  bottom: calc(140px + env(safe-area-inset-bottom));
+}
 .iv-snackbar > span {
   flex: 1;
   padding: 10px 0;
@@ -2091,6 +2095,65 @@
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+/* mode edit di lembar detail: kolom teks mengisi sisa tinggi sheet */
+.iv-edit {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* ruang cincin fokus kolom teks */
+  padding: 2px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.iv-edit textarea {
+  flex: 1;
+  min-height: 160px;
+  padding: 12px 16px;
+  border: 1px solid var(--iv-outline);
+  border-radius: 16px;
+  background: var(--iv-surface);
+  color: inherit;
+  font: 14px/1.6 ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  resize: none;
+}
+.iv-edit textarea:focus-visible {
+  outline: 2px solid var(--iv-primary);
+  outline-offset: 0;
+}
+.iv-edit-hint {
+  margin: 0;
+  color: var(--iv-on-surface-variant);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.iv-edit-held {
+  margin: 0;
+  color: var(--iv-error);
+  font-size: 13px;
+  font-weight: 700;
+}
+.iv-edit .iv-branch-errors {
+  padding-left: 14px;
+}
+.iv-edit .iv-branch-errors p {
+  margin: 0 0 4px;
+}
+.iv-edit .iv-branch-errors ul {
+  margin: 0;
+  padding-left: 16px;
+}
+.iv-edit-retry {
+  min-height: 32px;
+  margin-left: 4px;
+  padding: 0 10px;
+}
+.iv-btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
 .iv-sheet-raw {
   flex: 1;
   min-height: 0;
@@ -2156,7 +2219,8 @@
     min-height: 120px;
   }
   /* di bawah 16 px iOS memperbesar halaman saat kolom difokus */
-  .iv-branches textarea {
+  .iv-branches textarea,
+  .iv-edit textarea {
     font-size: 16px;
   }
 }
@@ -2235,8 +2299,12 @@
   .iv-empty,
   .iv-input::placeholder,
   .iv-hint,
-  .iv-branches p {
+  .iv-branches p,
+  .iv-edit-hint {
     color: var(--iv-on-surface);
+  }
+  .iv-edit textarea {
+    border-color: var(--iv-on-surface);
   }
   .iv-map li::before,
   .iv-map li::after {
@@ -2257,8 +2325,13 @@
   .iv-map-root,
   .iv-map-branch,
   .iv-map-node,
-  .iv-branches textarea {
+  .iv-branches textarea,
+  .iv-edit textarea {
     border: 1px solid CanvasText;
+  }
+  .iv-btn[aria-disabled='true'] {
+    color: GrayText;
+    opacity: 1;
   }
   .iv-chip[aria-pressed='true'],
   .iv-badge {
