@@ -279,9 +279,10 @@ body {
   height: 0.2em;
   overflow: visible;
 }
-/* tebal garis mengikuti ukuran huruf (seperti cutefish: ~0.2em), tidak ikut melar bersama viewBox */
+/* tebal garis mengikuti ukuran huruf, tidak ikut melar bersama viewBox. Di ponsel setebal
+   cutefish (~0.2em); di layar besar dibatasi supaya tidak lebih berat dari huruf "cassandra" */
 .squiggle path {
-  stroke-width: 0.2em;
+  stroke-width: clamp(5px, 0.16em, 11px);
   vector-effect: non-scaling-stroke;
 }
 .prompt {
