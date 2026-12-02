@@ -1650,6 +1650,13 @@
   }
 }
 
+/* jendela sangat sempit: ujung kanan chip memudar, tanda baris filter bisa digeser */
+@container (max-width: 360px) {
+  .iv-filters {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+}
 /* tombol Unggah di ujung baris filter: chip boleh menggulir di bawahnya, tidak pernah bertumpuk */
 .iv-upload {
   position: relative;
