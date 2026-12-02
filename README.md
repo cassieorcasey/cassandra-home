@@ -1,42 +1,287 @@
 # cassandra.suite
 
-Landing page bergaya OS untuk ekosistem web app Cassandra: Lemma, Synthesis, Conway, Subset, dan Wishy. Setiap aplikasi dibuka sebagai jendela di dalam halaman, tumbuh langsung dari kartunya di Launchpad dan pulang ke sana saat ditutup (Tile-to-Window Morph).
+[English](#english) · [Bahasa Indonesia](#bahasa-indonesia)
 
 Live: https://cassieorcasey.github.io/cassandra-home/
 
-## Fitur
+---
 
-- **Launchpad**: sapaan berganti bahasa, judul cassandra.suite dengan garis ombak yang tergambar sekali saat dimuat, dan kartu SPACES. Titik hijau di kartu menandai aplikasi yang sesinya masih hidup.
-- **Tile-to-Window Morph**: jendela tumbuh dari kartu SPACES (atau baris Spotlight) dan menyusut ke tabnya saat diperkecil, dengan animasi gaya cutefish (transform + opacity di compositor, 280 ms) supaya tetap mulus di desktop dan ponsel. Bisa dibatalkan di tengah jalan tanpa melompat.
-- **Split Screens**: beberapa aplikasi tampil berdampingan dalam grid otomatis: sampai 4 per layar di desktop/tablet (1 penuh, 2 berdampingan, 3 = satu besar + dua bertumpuk, 4 = 2×2) dan 2 bertumpuk atas-bawah di ponsel. Aplikasi berikutnya membuka layar baru di sebelah kanan, dan tepi layar tetangga selalu mengintip di samping. Arahkan kursor ke tepi layar untuk langsung pindah (tanpa klik), geser dua jari di trackpad, ketuk panah atau swipe header ke samping di ponsel, lewat bar, atau `Ctrl + ←/→`.
-- **Atur ukuran**: seret celah di antara jendela untuk melebarkan satu sisi dan menyempitkan sisi lain (klik dua kali untuk kembali rata); di ponsel berlaku untuk dua jendela yang bertumpuk. Jendela yang sendirian di layarnya (desktop) bisa ditarik dari tepi kiri/kanan/bawah atau busur di sudut bawah.
-- **Atur posisi** (desktop): seret header jendela, jendela mengikuti kursor; lepas di atas jendela lain untuk bertukar tempat, atau tahan di tepi layar sebentar untuk memindahkannya ke layar sebelah. Klik jendela (atau di dalam aplikasinya) untuk memfokusnya; tombol ⤢ membuat jendela itu memenuhi layar sementara.
-- **Multitask Bar**: pil di bawah layar berisi tab aplikasi yang sedang berjalan, seperti tab browser. Satu halaman bar = satu layar; geser ke kiri/kanan (atau shift + roda) untuk halaman berikutnya. Gulir ke bawah (tarik ke atas di layar sentuh) untuk baris kedua berisi semua aplikasi. Saat aplikasi dibuka dari kartu, ikonnya terbang ke tab barunya bersamaan dengan jendela yang tumbuh. Klik tab untuk berpindah; klik tab yang aktif untuk mengecilkannya. Iframe tidak pernah dimuat ulang saat berpindah.
-- **Ponsel**: swipe header ke bawah untuk mengecilkan jendela itu ke tab, ke samping untuk pindah layar (kedua jendela ikut bergeser).
-- **Projects** (`/tools/`): tab **Projects** di bawah pertanyaan Home membuka dialog yang menghitung mundur 3 detik lalu membawa ke desktop kedua: jam besar yang berjalan (klik tanggal untuk berganti WIB/WITA/WIT), folder **Projects** berisi perkenalan project buatan sendiri (versi, perintah instal per platform, unduh ZIP, README yang dibaca langsung dari GitHub), dan folder **Python Tools** berisi tool yang langsung berjalan di halaman. Animasinya meniru desktop cutefish: jendela tumbuh dari ikonnya, jam turun ke tengah di belakang jendela, dan ikon pindah ke dock. Beberapa jendela bisa terbuka bersamaan (4 di desktop dengan susunan otomatis, 2 bertumpuk di ponsel); di desktop jendela bisa diseret dari kepalanya dan diubah ukurannya dari tepi atau sudut bawah. `Esc` menutup jendela paling depan. Saat ini berisi tiga tool native (bukan halaman web), semuanya menjalankan Python asli di browser lewat Pyodide:
-  - **LocalKey:** password dibuat oleh kode Python asli LocalKey.
-  - **Calculator:** kalkulator ilmiah bergaya Kalkulator Ilmiah Desmos (keypad Main/Functions, DEG/RAD, riwayat, `ans`). Ekspresinya dihitung parser Python milik [cassieorcasey/calculator](https://github.com/cassieorcasey/calculator).
-  - **IdeaVault:** tangkap ide secepat mengetik (tersimpan di browser), lalu ubah jadi catatan markdown oleh inti Python milik [cassieorcasey/ideavault](https://github.com/cassieorcasey/ideavault). Baris `## Nama` di dalam ide membuka cabang, dan baris di bawahnya menjadi isinya, sehingga catatan menjadi mind map yang bisa dibaca sebagai pohon. Ide dan catatan bisa diedit dari lembar detailnya; catatan disusun ulang dari teks aslinya (catatan yang dibuat sebelum fitur ini tidak menyimpan teks asli, jadi tidak bisa diedit).
-- **Spotlight** (`⌘/Ctrl + K`): cari aplikasi berdasarkan nama atau fungsi.
-- `Esc` (atau tombol −) mengecilkan jendela yang difokus ke tab-nya tanpa menutup sesi; tombol × menutup sesi dan jendela pulang ke kartunya.
-- Dukungan reduced motion (morph diganti crossfade 120 ms), reduced transparency, increased contrast, dan forced colors.
+<a id="english"></a>
 
-## Stack
+## English
 
-React 19, TypeScript, Vite (dua halaman: `index.html` dan `tools/index.html`), `motion`, `marked` + `dompurify` untuk README di Tools. Deploy otomatis ke GitHub Pages lewat GitHub Actions setiap push ke `main`.
+### What this is
 
-## Menambah aplikasi
+cassandra.suite is the landing page for my web apps: Lemma, Synthesis, Conway, Subset and Wishy. It looks like a small operating system. Each app opens in its own window that grows out of its card, and when you close it, the window shrinks back to the same card.
 
-Daftarkan di `src/config/apps.config.ts` dan taruh ikon tanpa latar di `public/icons/<id>-mark.webp`. Aplikasi di `cassieorcasey.github.io/<repo>/` berbagi origin dengan halaman ini, jadi sesi login dan pintasan keyboard (`Esc`, `⌘/Ctrl + K`) bekerja di dalam iframe. Bila aplikasi sendiri memakai `Esc` (mis. menutup dialog) dan memanggil `preventDefault()`, jendelanya tidak ikut dikecilkan.
+There is a second desktop at `/tools/` for my Python projects, which run in the browser.
 
-## Menambah project di Tools
+### Contents
 
-Tambahkan satu entri di `src/tools/projects.ts` untuk perkenalan (repo, branch, versi, perintah instal, URL demo bila ada) dan, bila tool-nya bisa dijalankan di browser, di `src/tools/tools.ts` (id, nama, ukuran jendela `size`) beserta komponen native-nya di `ToolWindowFor` (`ToolsDesktop.tsx`) dan blok swatch `.app-tile[data-app='<id>']` di `src/styles/globals.css`. README diambil dari `raw.githubusercontent.com/<repo>/<branch>/README.md` setiap detail dibuka.
+1. [The two pages](#the-two-pages)
+2. [Home: the Vault](#home-the-vault)
+3. [Projects desktop](#projects-desktop)
+4. [Keyboard and accessibility](#keyboard-and-accessibility)
+5. [Stack](#stack)
+6. [Folder map](#folder-map)
+7. [Adding an app](#adding-an-app)
+8. [Adding a project to Projects](#adding-a-project-to-projects)
+9. [Running it locally](#running-it-locally)
 
-## Menjalankan lokal
+### The two pages
+
+| Page | URL | What it holds |
+| --- | --- | --- |
+| Home | `/` | The Vault tab: five web apps as cards, opened as windows |
+| Projects | `/tools/` | A second desktop with a clock, two folders and a dock |
+
+The tab pill on Home switches between them. Choosing Projects opens a dialog with a 3-second countdown, then loads the second desktop.
+
+### Home: the Vault
+
+The Vault shows each app as a glass icon with its name underneath. A green dot marks an app whose session is still running.
+
+Opening an app:
+
+- The window grows out of the card (the tile-to-window morph, 280 ms, cancellable) and goes back into the card when closed.
+- Apps are iframes. They are never reloaded when you move between windows or screens.
+- Apps hosted on `cassieorcasey.github.io/<repo>/` share the origin, so login sessions and keyboard shortcuts keep working inside the window.
+
+Working with several windows:
+
+| Action | Desktop and tablet | Phone |
+| --- | --- | --- |
+| Windows per screen | Up to 4: 1 is full, 2 are side by side, 3 are one big plus two stacked, 4 are a 2×2 grid | 2, stacked |
+| Resize | Drag the gap between windows, double-click the gap to reset | Not available |
+| Move a window | Drag its header. Drop it on another window to swap. Hold at the screen edge to move it to the next screen | Swipe sideways to change screen |
+| Minimize | `Esc` or the − button | Swipe the header down |
+| End the session | The × button | The × button |
+| Temporary full screen | The ⤢ button | Not available |
+
+A single window can also be pulled from its edges to resize it. Edges of the neighbouring screens peek in, and you can switch screens by hovering them, with a two-finger swipe, with the arrows, or with `Ctrl+←` and `Ctrl+→`.
+
+The Multitask Bar is a pill with one tab per open app, one page per screen. Scroll down on it to see every app. When you minimize a window, its icon flies to its tab.
+
+Spotlight opens with `⌘K` or `Ctrl+K`.
+
+### Projects desktop
+
+The second desktop has a large running clock. Click the date to switch between WIB, WITA and WIT. A dock sits at the bottom, and there are two folders.
+
+**Projects folder.** Introductions to my repos. Each one shows the version, install commands for Windows and Unix, a ZIP download and the project's own README, fetched from GitHub every time the detail opens.
+
+**Python Tools folder.** Three tools that run real Python in the browser through Pyodide, inside web workers:
+
+| Tool | What it does |
+| --- | --- |
+| LocalKey | Generates passwords with LocalKey's Python code. It refuses weak ones. |
+| Calculator | A scientific calculator with its own parser and no `eval`, taken from `cassieorcasey/calculator`. |
+| IdeaVault | Capture ideas fast and turn them into markdown notes, using the core of `cassieorcasey/ideavault`. Notes are stored in your browser. |
+
+IdeaVault details:
+
+- Lines that start with `## ` open branches, so one note can become a small tree. The board draws each idea as a little tree.
+- You can upload a markdown file. A summary appears before you save it.
+- Ideas and notes can be edited from the detail sheet. Notes saved before editing existed do not keep their original text, so those cannot be edited.
+- The Markdown view shows only the note body. Frontmatter is left out of copies and downloads.
+
+On desktop the Projects page allows up to 4 windows, and 2 stacked on a phone. Windows can be dragged and resized. `Esc` closes the front window.
+
+### Keyboard and accessibility
+
+| Key | Where | Effect |
+| --- | --- | --- |
+| `⌘K` / `Ctrl+K` | Home | Open Spotlight |
+| `Esc` | Home window | Minimize without ending the session |
+| `Ctrl+←` / `Ctrl+→` | Home | Move between screens |
+| `Esc` | Projects window | Close the front window |
+
+If an app inside a window uses `Esc` and calls `preventDefault()`, the window will not minimize.
+
+The page follows these system settings: reduced motion (the morph becomes a 120 ms crossfade), reduced transparency, increased contrast and forced colors.
+
+### Stack
+
+- React 19, TypeScript, Vite 8 with two pages (`index.html` and `tools/index.html`)
+- `motion` for animation, plus the Web Animations API for window morphs
+- `marked` and `dompurify` to render project READMEs in Projects
+- Pyodide for the Python tools
+- Vitest for tests, oxlint for linting
+- GitHub Actions deploys to GitHub Pages on every push to `main`
+
+### Folder map
+
+| Path | Holds |
+| --- | --- |
+| `src/config/apps.config.ts` | The list of apps on Home |
+| `src/components/os/` | Launchpad, cards and window pieces for Home |
+| `src/hooks/useWindowManager.ts` | The window state reducer |
+| `src/tools/` | Everything for the Projects page, including the three Python tools |
+| `src/styles/globals.css` | Shared styles and per-app colours |
+| `public/icons/` | App icons |
+| `docs/superpowers/` | Design notes and plans |
+
+### Adding an app
+
+1. Add the app to `src/config/apps.config.ts`.
+2. Put its icon, without a background, at `public/icons/<id>-mark.webp`.
+
+### Adding a project to Projects
+
+1. Add an entry to `src/tools/projects.ts`: repo, branch, version, install commands and demo URL.
+2. For a tool that runs in the page, also add:
+   - an entry in `src/tools/tools.ts` with the id, name and window `size`
+   - the native component in `ToolWindowFor` (`ToolsDesktop.tsx`)
+   - a `.app-tile[data-app='<id>']` color block in `src/styles/globals.css`
+
+### Running it locally
 
 ```bash
 npm install
-npm run dev
-npm test        # uji logika (Vitest)
+npm run dev      # development server
+npm test         # Vitest
+npm run lint     # oxlint
+npm run build    # type check and production build
+```
+
+---
+
+<a id="bahasa-indonesia"></a>
+
+## Bahasa Indonesia
+
+### Ini apa
+
+cassandra.suite adalah halaman depan untuk aplikasi web saya: Lemma, Synthesis, Conway, Subset, dan Wishy. Tampilannya seperti sistem operasi kecil. Setiap aplikasi terbuka di jendela sendiri yang tumbuh dari kartunya, dan saat ditutup, jendela itu menyusut kembali ke kartu yang sama.
+
+Ada desktop kedua di `/tools/` untuk proyek Python saya, yang jalan langsung di browser.
+
+### Isi
+
+1. [Dua halaman](#dua-halaman)
+2. [Home: Vault](#home-vault)
+3. [Desktop Projects](#desktop-projects)
+4. [Keyboard dan aksesibilitas](#keyboard-dan-aksesibilitas)
+5. [Stack](#stack-1)
+6. [Peta folder](#peta-folder)
+7. [Menambah aplikasi](#menambah-aplikasi)
+8. [Menambah project di Projects](#menambah-project-di-projects)
+9. [Menjalankan lokal](#menjalankan-lokal)
+
+### Dua halaman
+
+| Halaman | URL | Isinya |
+| --- | --- | --- |
+| Home | `/` | Tab Vault: lima aplikasi web sebagai kartu, dibuka sebagai jendela |
+| Projects | `/tools/` | Desktop kedua dengan jam, dua folder, dan dock |
+
+Pil tab di Home berpindah di antara keduanya. Memilih Projects membuka dialog dengan hitung mundur 3 detik, lalu desktop kedua dimuat.
+
+### Home: Vault
+
+Vault menampilkan tiap aplikasi sebagai ikon kaca dengan namanya di bawah. Titik hijau menandai aplikasi yang sesinya masih berjalan.
+
+Membuka aplikasi:
+
+- Jendela tumbuh dari kartunya (morph tile ke jendela, 280 ms, bisa dibatalkan) dan kembali ke kartu saat ditutup.
+- Aplikasi berupa iframe. Iframe tidak dimuat ulang saat kamu berpindah jendela atau layar.
+- Aplikasi yang ada di `cassieorcasey.github.io/<repo>/` berbagi origin, jadi sesi login dan pintasan keyboard tetap jalan di dalam jendela.
+
+Bekerja dengan beberapa jendela:
+
+| Aksi | Desktop dan tablet | Ponsel |
+| --- | --- | --- |
+| Jendela per layar | Sampai 4: 1 penuh, 2 berdampingan, 3 berupa satu besar dan dua bertumpuk, 4 berupa grid 2×2 | 2, bertumpuk |
+| Ubah ukuran | Tarik celah di antara jendela, klik dua kali pada celah untuk mengembalikan | Tidak tersedia |
+| Pindahkan jendela | Tarik headernya. Lepas di atas jendela lain untuk bertukar. Tahan di tepi layar untuk pindah ke layar berikutnya | Geser ke samping untuk ganti layar |
+| Minimalkan | `Esc` atau tombol − | Geser header ke bawah |
+| Akhiri sesi | Tombol × | Tombol × |
+| Layar penuh sementara | Tombol ⤢ | Tidak tersedia |
+
+Satu jendela juga bisa ditarik dari tepinya untuk mengubah ukuran. Tepi layar di sebelahnya mengintip, dan kamu bisa berpindah layar dengan mengarahkan kursor ke sana, geser dua jari, tombol panah, atau `Ctrl+←` dan `Ctrl+→`.
+
+Multitask Bar adalah pil berisi satu tab per aplikasi yang terbuka, satu halaman per layar. Gulir ke bawah di sana untuk melihat semua aplikasi. Saat jendela diminimalkan, ikonnya terbang ke tabnya.
+
+Spotlight terbuka dengan `⌘K` atau `Ctrl+K`.
+
+### Desktop Projects
+
+Desktop kedua punya jam besar yang berjalan. Klik tanggalnya untuk berganti antara WIB, WITA, dan WIT. Dock ada di bawah, dan ada dua folder.
+
+**Folder Projects.** Perkenalan repo saya. Tiap proyek menampilkan versi, perintah instal untuk Windows dan Unix, unduhan ZIP, dan README proyek itu sendiri, yang diambil dari GitHub setiap kali detailnya dibuka.
+
+**Folder Python Tools.** Tiga alat yang menjalankan Python sungguhan di browser lewat Pyodide, di dalam web worker:
+
+| Alat | Fungsinya |
+| --- | --- |
+| LocalKey | Membuat password dengan kode Python LocalKey. Password lemah ditolak. |
+| Calculator | Kalkulator ilmiah dengan parser sendiri dan tanpa `eval`, dari `cassieorcasey/calculator`. |
+| IdeaVault | Catat ide dengan cepat lalu ubah jadi catatan markdown, memakai inti `cassieorcasey/ideavault`. Catatan disimpan di browsermu. |
+
+Rincian IdeaVault:
+
+- Baris yang diawali `## ` membuka cabang, jadi satu catatan bisa menjadi pohon kecil. Papan menggambar tiap ide sebagai pohon mungil.
+- Kamu bisa mengunggah file markdown. Ringkasannya muncul sebelum disimpan.
+- Ide dan catatan bisa diedit dari lembar detail. Catatan yang disimpan sebelum fitur edit ada tidak menyimpan teks aslinya, jadi tidak bisa diedit.
+- Tampilan Markdown hanya menunjukkan isi catatan. Frontmatter tidak ikut tersalin atau terunduh.
+
+Di desktop, halaman Projects mengizinkan sampai 4 jendela, dan 2 bertumpuk di ponsel. Jendela bisa ditarik dan diubah ukurannya. `Esc` menutup jendela paling depan.
+
+### Keyboard dan aksesibilitas
+
+| Tombol | Di mana | Efek |
+| --- | --- | --- |
+| `⌘K` / `Ctrl+K` | Home | Buka Spotlight |
+| `Esc` | Jendela di Home | Minimalkan tanpa mengakhiri sesi |
+| `Ctrl+←` / `Ctrl+→` | Home | Pindah antar layar |
+| `Esc` | Jendela di Projects | Tutup jendela paling depan |
+
+Kalau aplikasi di dalam jendela memakai `Esc` dan memanggil `preventDefault()`, jendela tidak akan terminimalkan.
+
+Halaman mengikuti pengaturan sistem ini: kurangi gerakan (morph menjadi crossfade 120 ms), kurangi transparansi, kontras tinggi, dan forced colors.
+
+<a id="stack-1"></a>
+
+### Stack
+
+- React 19, TypeScript, Vite 8 dengan dua halaman (`index.html` dan `tools/index.html`)
+- `motion` untuk animasi, ditambah Web Animations API untuk morph jendela
+- `marked` dan `dompurify` untuk menampilkan README proyek di Projects
+- Pyodide untuk alat Python
+- Vitest untuk tes, oxlint untuk lint
+- GitHub Actions mendeploy ke GitHub Pages setiap push ke `main`
+
+### Peta folder
+
+| Path | Isinya |
+| --- | --- |
+| `src/config/apps.config.ts` | Daftar aplikasi di Home |
+| `src/components/os/` | Launchpad, kartu, dan bagian jendela untuk Home |
+| `src/hooks/useWindowManager.ts` | Reducer status jendela |
+| `src/tools/` | Semua yang dipakai halaman Projects, termasuk tiga alat Python |
+| `src/styles/globals.css` | Gaya bersama dan warna tiap aplikasi |
+| `public/icons/` | Ikon aplikasi |
+| `docs/superpowers/` | Catatan desain dan rencana |
+
+### Menambah aplikasi
+
+1. Daftarkan aplikasinya di `src/config/apps.config.ts`.
+2. Taruh ikonnya, tanpa latar, di `public/icons/<id>-mark.webp`.
+
+### Menambah project di Projects
+
+1. Tambah satu entri di `src/tools/projects.ts`: repo, branch, versi, perintah instal, dan URL demo.
+2. Untuk alat yang jalan di halaman, tambahkan juga:
+   - entri di `src/tools/tools.ts` berisi id, nama, dan `size` jendela
+   - komponen native di `ToolWindowFor` (`ToolsDesktop.tsx`)
+   - blok warna `.app-tile[data-app='<id>']` di `src/styles/globals.css`
+
+### Menjalankan lokal
+
+```bash
+npm install
+npm run dev      # server pengembangan
+npm test         # Vitest
+npm run lint     # oxlint
+npm run build    # cek tipe dan build produksi
 ```
