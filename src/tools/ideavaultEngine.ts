@@ -1,5 +1,6 @@
 import type { ConvertItem, ConvertedNote, FromWorker, RenderedNote, ToWorker } from './ideavault.worker';
 import type { EngineStatus } from './localkeyEngine';
+import { MAX_IDEA, type ImportFile, type ImportResult } from './ideavault';
 
 /*
  * Satu worker Python IdeaVault untuk seluruh halaman Tools: dibuat saat jendela IdeaVault
@@ -8,7 +9,9 @@ import type { EngineStatus } from './localkeyEngine';
 export type ConvertOutcome = { ok: true; notes: ConvertedNote[] } | { ok: false };
 export type RenderOutcome = { ok: true; note: RenderedNote } | { ok: false };
 
-type Kind = 'convert' | 'render';
+export type ImportOutcome = { ok: true; results: ImportResult[] } | { ok: false };
+
+type Kind = 'convert' | 'render' | 'import';
 type Answer = Extract<FromWorker, { id: number }>;
 
 let worker: Worker | null = null;
@@ -101,6 +104,20 @@ export function renderNote(text: string, created: string): Promise<RenderOutcome
       'render',
       (id) => ({ type: 'render', id, text, created }),
       (a) => resolve(a?.type === 'rendered' ? { ok: true, note: a.note } : { ok: false }),
+    ),
+  );
+}
+
+/**
+ * Jalankan `import_markdown` Python untuk tiap file; `results` searah dengan `files`. Tidak
+ * menggugurkan Convert maupun render edit. Galat apa pun dijawab `{ ok: false }`.
+ */
+export function importMarkdown(files: ImportFile[]): Promise<ImportOutcome> {
+  return new Promise((resolve) =>
+    ask(
+      'import',
+      (id) => ({ type: 'import', id, files, max: MAX_IDEA }),
+      (a) => resolve(a?.type === 'imported' ? { ok: true, results: a.results } : { ok: false }),
     ),
   );
 }

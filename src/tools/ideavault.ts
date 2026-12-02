@@ -35,7 +35,7 @@ export interface Note {
 const pad = (n: number) => String(n).padStart(2, '0');
 export const localStamp = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
-const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+export const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
 
 /** Tambah ide di depan; teks kosong atau melebihi MAX_IDEA mengembalikan `list` yang sama. */
 export function addIdea(list: Idea[], text: string, now: Date): Idea[] {
@@ -336,3 +336,57 @@ export function fabState(engine: EngineStatus, pending: number): { visible: bool
 
 /** Bottom sheet ponsel menutup bila diseret jauh (≥ 80 px) atau cepat (≥ 24 px dan ≥ 0.6 px/ms). */
 export const shouldDismiss = (dy: number, vy: number) => dy >= 80 || (dy >= 24 && vy >= 0.6);
+
+/** Satu file .md yang dipilih pengguna; `modified` = YYYY-MM-DDTHH:MM waktu lokal. */
+export interface ImportFile {
+  name: string;
+  text: string;
+  modified: string;
+}
+
+/** Hasil `import_markdown` Python untuk satu file. */
+export type ImportResult =
+  | { kind: 'ideavault' | 'converted'; name: string; markdown: string; title: string; tags: string[]; created: string; mindmap: boolean }
+  | { kind: 'skipped'; reason: string };
+
+export interface ImportPlan {
+  /** yang akan ditambahkan, urutan masukan, id unik, ts = created */
+  notes: Note[];
+  skipped: { file: string; reason: string }[];
+  counts: { ideavault: number; converted: number; skipped: number };
+}
+
+/** Satukan hasil Python dengan vault: nama sudah ada di vault atau di batch lebih dulu → duplikat. */
+export function planImport(vault: Note[], files: ImportFile[], results: ImportResult[], makeId: () => string): ImportPlan {
+  const taken = new Set(vault.map((x) => x.name));
+  const plan: ImportPlan = { notes: [], skipped: [], counts: { ideavault: 0, converted: 0, skipped: 0 } };
+  const skip = (file: string, reason: string) => {
+    plan.skipped.push({ file, reason });
+    plan.counts.skipped++;
+  };
+  files.forEach((f, i) => {
+    const r = results[i];
+    if (!r) return skip(f.name, 'tidak terbaca');
+    if (r.kind === 'skipped') return skip(f.name, r.reason);
+    if (taken.has(r.name)) return skip(f.name, 'duplikat');
+    taken.add(r.name);
+    plan.counts[r.kind]++;
+    plan.notes.push({ id: makeId(), ts: r.created, name: r.name, markdown: r.markdown, title: r.title, tags: r.tags, mindmap: r.mindmap });
+  });
+  return plan;
+}
+
+/** Tambahkan catatan hasil rencana ke vault, terbaru di depan (byTsDesc). */
+export const applyImport = (vault: Note[], plan: ImportPlan): Note[] => byTsDesc([...vault, ...plan.notes]);
+
+export const importSummary = (plan: ImportPlan): string => {
+  const total = plan.notes.length + plan.skipped.length;
+  if (!total) return 'Tidak ada file';
+  const { ideavault, converted, skipped } = plan.counts;
+  const parts = [
+    ideavault && `${ideavault} format IdeaVault`,
+    converted && `${converted} dikonversi`,
+    skipped && `${skipped} dilewati`,
+  ].filter(Boolean);
+  return `${total} file: ${parts.join(', ')}`;
+};

@@ -9,15 +9,20 @@ import {
   VAULT_KEY,
   addIdea,
   applyConversion,
+  applyImport,
   boardItems,
   counterVisible,
   escAction,
   fabState,
+  importSummary,
   isIdea,
   isNote,
+  localStamp,
   mergeLists,
+  newId,
   noteSource,
   parseDraft,
+  planImport,
   replaceIdea,
   replaceNote,
   persistConversion,
@@ -34,11 +39,15 @@ import {
   type BoardItem,
   type Filter,
   type Idea,
+  type ImportFile,
+  type ImportPlan,
+  type ImportResult,
   type Note,
 } from './ideavault';
-import { convertIdeas, ensureIdeaEngine, ideaEngineStatus, renderNote, retryIdeaEngine, subscribeIdeaEngine } from './ideavaultEngine';
+import { convertIdeas, ensureIdeaEngine, ideaEngineStatus, importMarkdown, renderNote, retryIdeaEngine, subscribeIdeaEngine } from './ideavaultEngine';
 import { ivStyle } from './ideavaultTheme';
 import { ChipCheck, IdeaSheet, type SaveResult } from './IdeaSheet';
+import { ImportSheet } from './ImportSheet';
 import { EASE_SUITE } from './motion';
 
 const FILTERS: { id: Filter; label: string }[] = [
@@ -111,6 +120,14 @@ export function IdeaVaultTool() {
   const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
   const [fabSmall, setFabSmall] = useState(false);
   const [now, setNow] = useState(() => new Date());
+  // unggah .md: menu File/Folder, lalu lembar ringkasan sebelum disimpan
+  const [uploadMenu, setUploadMenu] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importSheet, setImportSheet] = useState<{ plan: ImportPlan; closing: boolean } | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
+  // browser tanpa pemilih folder: pilihan Folder disembunyikan
+  const canPickFolder = typeof HTMLInputElement !== 'undefined' && 'webkitdirectory' in HTMLInputElement.prototype;
 
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -349,6 +366,58 @@ export function IdeaVaultTool() {
     } else if (status === 'ready') void convert();
   }
 
+  // ---- unggah .md ----
+
+  async function onPicked(list: FileList | null) {
+    setUploadMenu(false);
+    const picked = list ? [...list] : [];
+    if (!picked.length || importing) return;
+    setImporting(true);
+    // file yang gagal dibaca tidak dikirim ke Python dan tercatat 'tidak terbaca'
+    const read = await Promise.all(
+      picked.map(async (f): Promise<{ file: ImportFile; ok: boolean }> => {
+        const file = { name: f.name, text: '', modified: localStamp(new Date(f.lastModified)) };
+        try {
+          return { file: { ...file, text: await f.text() }, ok: true };
+        } catch {
+          return { file, ok: false };
+        }
+      }),
+    );
+    const readable = read.filter((x) => x.ok).map((x) => x.file);
+    const r = readable.length ? await importMarkdown(readable) : { ok: true as const, results: [] };
+    setImporting(false);
+    if (!r.ok || r.results.length !== readable.length) {
+      showSnack('Gagal membaca file markdown');
+      return;
+    }
+    let next = 0;
+    const results = read.map((x): ImportResult => (x.ok ? r.results[next++]! : { kind: 'skipped', reason: 'tidak terbaca' }));
+    const plan = planImport(
+      vaultRef.current,
+      read.map((x) => x.file),
+      results,
+      newId,
+    );
+    setImportSheet({ plan, closing: false });
+  }
+
+  const closeImport = useCallback(() => setImportSheet((s) => (s && !s.closing ? { ...s, closing: true } : s)), []);
+  const importExited = useCallback(() => {
+    setImportSheet(null);
+    requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+  }, []);
+
+  function saveImport(plan: ImportPlan) {
+    // gagal simpan: vault di memori dikembalikan, pesan galat lewat snackbar
+    if (!commitOrRevert(commitVault, vaultRef, setVault, applyImport(vaultRef.current, plan))) return;
+    markFresh(plan.notes.map((n) => n.id));
+    const msg = importSummary(plan);
+    showSnack(msg);
+    say(msg);
+    closeImport();
+  }
+
   // P4: kartu yang dihapus menutup 220 ms (reduced motion: pudar 120 ms; lite: langsung)
   function animateOut(key: string, done: () => void) {
     const el = boardRef.current?.querySelector<HTMLElement>(`[data-key="${key}"]`);
@@ -504,7 +573,7 @@ export function IdeaVaultTool() {
 
   return (
     <div ref={rootRef} className="iv" style={ivStyle() as React.CSSProperties} data-lite={lite || undefined}>
-      <div className="iv-main" inert={sheet ? true : undefined}>
+      <div className="iv-main" inert={sheet || importSheet ? true : undefined}>
         <form
           className={text ? 'iv-composer is-open' : 'iv-composer'}
           onSubmit={(e) => {
@@ -558,6 +627,54 @@ export function IdeaVaultTool() {
               </button>
             ))}
           </div>
+          <div className="iv-filters" role="group" aria-label="Unggah markdown" style={{ flex: 'none', paddingLeft: 0 }}>
+            {uploadMenu ? (
+              <>
+                <button type="button" className="iv-chip iv-state" onClick={() => fileInput.current?.click()}>
+                  File
+                </button>
+                {canPickFolder && (
+                  <button type="button" className="iv-chip iv-state" onClick={() => folderInput.current?.click()}>
+                    Folder
+                  </button>
+                )}
+              </>
+            ) : (
+              <button
+                type="button"
+                className="iv-chip iv-state"
+                aria-expanded={false}
+                aria-disabled={status !== 'ready' || importing || undefined}
+                onClick={() => status === 'ready' && !importing && setUploadMenu(true)}
+                title="Unggah file .md atau satu folder"
+              >
+                {importing ? 'Membaca…' : 'Unggah'}
+              </button>
+            )}
+          </div>
+          <input
+            ref={fileInput}
+            type="file"
+            hidden
+            multiple
+            accept=".md,text/markdown"
+            onChange={(e) => {
+              void onPicked(e.currentTarget.files);
+              e.currentTarget.value = '';
+            }}
+          />
+          {canPickFolder && (
+            <input
+              ref={folderInput}
+              type="file"
+              hidden
+              {...{ webkitdirectory: '' }}
+              onChange={(e) => {
+                void onPicked(e.currentTarget.files);
+                e.currentTarget.value = '';
+              }}
+            />
+          )}
         </div>
 
         <div className="iv-board-scroll" onScroll={onBoardScroll}>
@@ -680,6 +797,17 @@ export function IdeaVaultTool() {
           hint={BRANCH_HINT}
           engine={status}
           onRetryEngine={retryIdeaEngine}
+        />
+      )}
+
+      {importSheet && (
+        <ImportSheet
+          plan={importSheet.plan}
+          closing={importSheet.closing}
+          saving={false}
+          onSave={() => saveImport(importSheet.plan)}
+          onCancel={closeImport}
+          onExited={importExited}
         />
       )}
 

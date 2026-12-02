@@ -18,6 +18,11 @@ import {
   persistConversion,
   tryReadKey,
   boardItems,
+  planImport,
+  applyImport,
+  importSummary,
+  type ImportFile,
+  type ImportResult,
   counterVisible,
   fabState,
   parseDraft,
@@ -535,5 +540,58 @@ describe('ideavault edits', () => {
     const rendered = { markdown: '# Baru\n', title: 'Baru', tags: ['x'], mindmap: true };
     expect(replaceNote(list, 'b', rendered)).toEqual([list[0], { id: 'b', ts: '2026-11-30T11:00', name: 'b.md', ...rendered }]);
     expect(replaceNote(list, 'x', rendered)).toBe(list);
+  });
+});
+
+describe('ideavault import', () => {
+  const file = (name: string): ImportFile => ({ name, text: '', modified: '2026-12-02T09:30' });
+  const ok = (name: string, kind: 'ideavault' | 'converted' = 'converted'): ImportResult => ({
+    kind, name, markdown: `# ${name}`, title: name, tags: [], created: '2026-12-01T13:05', mindmap: false,
+  });
+  let n = 0;
+  const makeId = () => `id${++n}`;
+
+  it('adds new notes with ts from created', () => {
+    const plan = planImport([], [file('a.md')], [ok('a.md')], makeId);
+    expect(plan.notes).toHaveLength(1);
+    expect(plan.notes[0]).toMatchObject({ name: 'a.md', ts: '2026-12-01T13:05' });
+  });
+  it('skips a name already in the vault as duplicate', () => {
+    const vault = [{ id: 'x', ts: 't', name: 'a.md', markdown: '', title: 'a', tags: [] }];
+    const plan = planImport(vault, [file('f.md')], [ok('a.md')], makeId);
+    expect(plan.notes).toHaveLength(0);
+    expect(plan.skipped).toEqual([{ file: 'f.md', reason: 'duplikat' }]);
+  });
+  it('skips a repeated name inside one batch', () => {
+    const plan = planImport([], [file('1.md'), file('2.md')], [ok('a.md'), ok('a.md')], makeId);
+    expect(plan.notes).toHaveLength(1);
+    expect(plan.skipped[0]).toEqual({ file: '2.md', reason: 'duplikat' });
+  });
+  it('carries Python skip reasons with the file name', () => {
+    const plan = planImport([], [file('x.txt')], [{ kind: 'skipped', reason: 'bukan .md' }], makeId);
+    expect(plan.skipped).toEqual([{ file: 'x.txt', reason: 'bukan .md' }]);
+  });
+  it('counts kinds and writes the summary', () => {
+    const plan = planImport([], [file('a'), file('b'), file('c')], [ok('a.md', 'ideavault'), ok('b.md'), { kind: 'skipped', reason: 'kosong' }], makeId);
+    expect(plan.counts).toEqual({ ideavault: 1, converted: 1, skipped: 1 });
+    expect(importSummary(plan)).toBe('3 file: 1 format IdeaVault, 1 dikonversi, 1 dilewati');
+  });
+  it('gives each note a distinct id and keeps the mindmap flag', () => {
+    const r = { ...ok('a.md'), mindmap: true };
+    const plan = planImport([], [file('a'), file('b')], [r, ok('b.md')], makeId);
+    expect(new Set(plan.notes.map((x) => x.id)).size).toBe(2);
+    expect(plan.notes[0]!.mindmap).toBe(true);
+  });
+  it('applyImport puts newest first and never drops old notes', () => {
+    const old = { id: 'o', ts: '2026-12-02T00:00', name: 'o.md', markdown: '', title: 'o', tags: [] };
+    const plan = planImport([old], [file('a')], [ok('a.md')], makeId);
+    expect(applyImport([old], plan).map((x) => x.name)).toEqual(['o.md', 'a.md']);
+  });
+  it('treats a missing result as unreadable instead of throwing', () => {
+    const plan = planImport([], [file('a'), file('b')], [ok('a.md')], makeId);
+    expect(plan.skipped).toEqual([{ file: 'b', reason: 'tidak terbaca' }]);
+  });
+  it('says there are no files for an empty batch', () => {
+    expect(importSummary(planImport([], [], [], makeId))).toBe('Tidak ada file');
   });
 });

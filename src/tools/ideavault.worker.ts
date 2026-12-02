@@ -3,7 +3,7 @@
  * mematahkan animasi jendela di thread utama. Terpisah dari worker LocalKey dan Calculator
  * supaya keduanya tidak berubah.
  */
-import { CORE_FILES, CORE_URL } from './ideavault';
+import { CORE_FILES, CORE_URL, type ImportFile, type ImportResult } from './ideavault';
 import { PYODIDE_URL } from './localkey';
 
 export interface ConvertItem {
@@ -28,12 +28,14 @@ export type RenderedNote = Omit<ConvertedNote, 'name'>;
 export type ToWorker =
   | { type: 'load' }
   | { type: 'convert'; id: number; items: ConvertItem[]; taken: string[] }
-  | { type: 'render'; id: number; text: string; created: string };
+  | { type: 'render'; id: number; text: string; created: string }
+  | { type: 'import'; id: number; files: ImportFile[]; max: number };
 export type FromWorker =
   | { type: 'ready' }
   | { type: 'failed' }
   | { type: 'result'; id: number; notes: ConvertedNote[] }
   | { type: 'rendered'; id: number; note: RenderedNote }
+  | { type: 'imported'; id: number; results: ImportResult[] }
   | { type: 'error'; id: number };
 
 const ctx = self as unknown as { postMessage(m: FromWorker): void; onmessage: ((e: MessageEvent<ToWorker>) => void) | null };
@@ -44,7 +46,7 @@ const RUNNER = `
 import json
 import sys
 sys.path.insert(0, "${ROOT}")
-from ideavault.core import parse_branches, render_note, unique_name
+from ideavault.core import import_markdown, parse_branches, render_note, unique_name
 
 def _iv_note(text, created):
     note = render_note(text, created)
@@ -65,11 +67,17 @@ def _iv_render(text, created):
     note = _iv_note(text, created)
     del note["name"]
     return json.dumps(note, ensure_ascii=False)
+
+def _iv_import(files_json, max_source):
+    return json.dumps(
+        [import_markdown(f["text"], f["name"], f["modified"], int(max_source)) for f in json.loads(files_json)],
+        ensure_ascii=False,
+    )
 `;
 
 type PyFn = ReturnType<Pyodide['globals']['get']>;
 
-let core: Promise<{ run: PyFn; render: PyFn }> | null = null;
+let core: Promise<{ run: PyFn; render: PyFn; importer: PyFn }> | null = null;
 
 async function load() {
   const [{ loadPyodide }, files] = await Promise.all([
@@ -88,7 +96,7 @@ async function load() {
   py.FS.mkdirTree(`${ROOT}/ideavault`);
   for (const [name, text] of files) py.FS.writeFile(`${ROOT}/ideavault/${name}`, text);
   py.runPython(RUNNER);
-  return { run: py.globals.get('_iv_run'), render: py.globals.get('_iv_render') };
+  return { run: py.globals.get('_iv_run'), render: py.globals.get('_iv_render'), importer: py.globals.get('_iv_import') };
 }
 
 ctx.onmessage = async ({ data }) => {
@@ -108,6 +116,12 @@ ctx.onmessage = async ({ data }) => {
     const py = await (core ??= load());
     if (data.type === 'render') {
       ctx.postMessage({ type: 'rendered', id: data.id, note: JSON.parse(py.render(data.text, data.created)) as RenderedNote });
+      return;
+    }
+    if (data.type === 'import') {
+      // max dikirim sebagai string; Python mengubahnya dengan int()
+      const results = JSON.parse(py.importer(JSON.stringify(data.files), String(data.max))) as ImportResult[];
+      ctx.postMessage({ type: 'imported', id: data.id, results });
       return;
     }
     const notes = JSON.parse(py.run(JSON.stringify(data.items), JSON.stringify(data.taken))) as ConvertedNote[];
