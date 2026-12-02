@@ -1,121 +1,304 @@
 # AGENTS.md: cassandra-home (cassandra.suite)
 
-Peluncur bergaya OS untuk lima web app (Lemma, Synthesis, Conway, Subset, Wishy) yang dibuka sebagai jendela iframe, plus desktop kedua **Tools** (`/tools/`) untuk project pribadi. Nama yang tampil ke pengguna: tab Home, dialog pengalihan dan judul halaman = **Projects**; folder Tools di halaman itu = **Python Tools** (folder perkenalan tetap **Projects**). Id internal (`'tools'`, `ToolsDesktop`, `tools.ts`) dan URL `/tools/` sengaja tidak diganti supaya tautan lama tetap jalan. React 19 + TypeScript 7 + Vite 8 + `motion` 14. Dideploy ke GitHub Pages lewat `.github/workflows` (Node 22, `npm ci`, `npm run build`) di base `/cassandra-home/`. Acuan kebenaran adalah kode di `src/`; `docs/superpowers/` hanya riwayat desain.
+Acuan kebenaran adalah kode di `src/`. `docs/superpowers/` hanya riwayat desain; jangan menyalin klaim dari sana tanpa mengecek kodenya.
 
-## Perintah dan verifikasi (wajib lolos sebelum menyatakan selesai)
+## 1. Ringkasan proyek & penamaan
 
-- `npm ci`, `npm run dev`, `npm run preview` (selalu di path `/cassandra-home/`).
-- `npm test`: Vitest, `src/lib/*.test.ts` + `src/hooks/*.test.ts` + `src/tools/*.test.ts`.
-- `npm run lint`: oxlint, target **0 error dan 0 warning** (`react/rules-of-hooks` = error; `react/set-state-in-effect` muncul sebagai warning dan tetap harus nol).
-- `npm run build` = `tsc -b && vite build`. `npx vite build` saja bukan bukti: CI gagal di `tsc`.
-- Aturan compiler yang memengaruhi cara menulis kode (`tsconfig.app.json`):
+- Peluncur bergaya OS untuk lima web app (Lemma, Synthesis, Conway, Subset, Wishy) yang dibuka sebagai jendela iframe, plus desktop kedua di `/tools/` berisi project pribadi dan tiga tool Python native (LocalKey, Calculator, IdeaVault).
+- Stack (`package.json`): react / react-dom `^19.3.1`, typescript `~7.0.2`, vite `^8.4.0` + `@vitejs/plugin-react` `^6.3.0`, motion `^14.14.0`, marked `^18.3.0`, dompurify `^3.5.0`, vitest `^5.1.2`, oxlint `^1.94.0`. Python berjalan lewat Pyodide dari CDN, bukan dependensi npm.
+- Dua entry Vite (`vite.config.ts`, `build.rolldownOptions.input`): `index.html` → `src/main.tsx` (Home), `tools/index.html` → `src/tools/main.tsx` (desktop Tools). Base `/cassandra-home/`.
+- Deploy: `.github/workflows/deploy.yml` (push ke `main` atau dispatch manual, Node 22, `npm ci`, `npm run build`, unggah `dist` ke GitHub Pages).
+
+| Label yang tampil ke pengguna | Id / file / URL internal (dilarang diganti, supaya tautan lama tetap jalan) |
+|---|---|
+| Tab Home **Vault** (aktif) | `.home-tab.is-active`, `.quick-apps` di `Launchpad.tsx` |
+| Tab Home **Projects**, judul dialog gate **Projects**, `<title>` "Projects · cassandra.suite" | `ToolsGate`, `TOOLS_URL` = `${BASE_URL}tools/`, `ToolsDesktop`, `.tools-*` |
+| Folder **Projects** (perkenalan) | `data-folder="projects"`, jendela `id="projects"` |
+| Folder **Python Tools** | `data-folder="tools"`, `runnables` di `src/tools/tools.ts` |
+
+## 2. Perintah verifikasi & aturan compiler
+
+Wajib lolos sebelum menyatakan selesai:
+
+- `npm ci` (Node 22 seperti CI), `npm run dev`, `npm run preview`. Selalu buka di path `/cassandra-home/`.
+- `npm test` = `vitest run`. Tes ada di `src/lib/*.test.ts`, `src/hooks/*.test.ts`, dan `src/tools/*.test.ts`. Fokus satu berkas: `npx vitest run src/tools/windows.test.ts`.
+- `npm run lint` = oxlint (`.oxlintrc.json`: plugin react/typescript/oxc; `react/rules-of-hooks` = error; `react/only-export-components` = warn dengan `allowConstantExport`). Target **0 error, 0 warning**. Aturan bawaan `react/exhaustive-deps` dan `react/set-state-in-effect` aktif dan juga harus nol.
+- `npm run build` = `tsc -b && vite build`. `npx vite build` saja tidak membuktikan apa-apa, karena CI gagal di `tsc`.
+- Regresi browser `scripts/tbstale.py` (Playwright Python, tidak dijalankan CI):
+  - Langkah: jalankan `npm run dev`, lalu `python scripts/tbstale.py [URL]` (bawaan `http://localhost:5173/cassandra-home/`). Butuh `pip install playwright && python -m playwright install chromium`.
+  - Skenarionya: tutup jendela Synthesis lalu kembalikan fokus ke iframe-nya. Sesudah itu setiap ketukan tile harus menghasilkan tepat 1 jendela dan 1 tab. Diulang 3 siklus di 390×844, sekali dengan gerak normal dan sekali dengan reduced motion. Keluar dengan kode 1 bila gagal.
+  - Jalankan bila menyentuh `launch`/`focus`/`close` di reducer, `useIframeFocus`, atau exit `StageWindow`.
+- Aturan `tsconfig.app.json` yang memengaruhi sintaks:
   - `verbatimModuleSyntax`: tipe diimpor dengan `import type` atau `type` inline (`import { stageRect, type Viewport }`).
   - `erasableSyntaxOnly`: dilarang `enum`, `namespace`, dan parameter property di constructor. Pakai union string + objek `as const`.
-  - `noUnusedLocals` / `noUnusedParameters`: variabel/parameter tak terpakai menggagalkan build. Hapus; parameter posisi yang wajib ada (callback) boleh diawali `_`.
-- Aset `public/` dirujuk lewat `import.meta.env.BASE_URL` (contoh di `AppTile.tsx`), tidak dengan path absolut.
-- Interaksi (morph, bar, seret, resize, ganti layar) tidak dicakup Vitest. Periksa manual di `npm run preview` pada 1440×900, 768 dan 390, sekali dengan reduced motion.
+  - `noUnusedLocals` / `noUnusedParameters`: variabel atau parameter tak terpakai menggagalkan build. Hapus; parameter posisi yang wajib ada (callback) boleh diawali `_`.
+  - `noFallthroughCasesInSwitch`, `allowImportingTsExtensions`, `jsx: react-jsx`.
+- Aset `public/` dirujuk lewat `import.meta.env.BASE_URL` (`AppTile.tsx`, `ToolsGate.tsx`, `ToolsDesktop.tsx`), tidak dengan path absolut.
+- Interaksi (morph, bar, seret, resize, ganti layar/zona, sheet IdeaVault) tidak dicakup Vitest. Periksa manual di `npm run preview` pada 1440×900, 768 dan 390, lalu sekali lagi dengan `prefers-reduced-motion: reduce`.
 
-## Pembagian lapisan
+## 3. Arsitektur & pembagian lapisan
 
-- **Logika murni, tanpa React, wajib diuji Vitest:**
-  - `lib/screens.ts`: `gridCells`, `splitLines`, `clampRatio`, `screenLayout`, `screenFrame`, `resizeRect`, `MIN_WIN`.
-  - `lib/taskbar.ts`: halaman bar dan `tabSlotRect`.
-  - `hooks/useViewport.ts`: `stageRect`, `BAR_RESERVED`, `MOBILE_MAX`.
-  - `reducer` di `hooks/useWindowManager.ts`.
+### Logika murni (tanpa React, wajib diuji Vitest)
 
-  Aturan baru untuk geometri atau state masuk ke sini beserta tesnya.
-- **Orkestrasi dan animasi:**
-  - `App.tsx`: menurunkan layar, sel dan rasio; mengurus gestur (garis pembatas, seret tukar + tahan tepi, swipe layar), sensor tepi, dan aksi stabil. Urusan yang berdiri sendiri ada di hook: `useShortcuts` (Ctrl/Cmd+K, Ctrl+←/→, Esc; juga handler bridge iframe), `useIframeFocus` (fokus iframe → jendela aktif, blur + polling), `useWheelSwitch` (geser dua jari trackpad).
-  - `os/StageWindow.tsx`: jendela, seret header, handle `.rz-*`, pin iframe.
-  - `os/TaskBar.tsx`: Multitask Bar.
-  - Animasi jendela Home ada di `os/StageWindow.tsx` dan meniru `window-manager.js` cutefish: **semua** gerak jendela adalah Web Animations API pada `transform` + `opacity` saja (compositor, `transform-origin: 0 0`, helper murni `lib/flip.ts`: `boxTransform`, `cancelAnimations`), dengan kurva `EASE` = `cubic-bezier(0.16, 1, 0.3, 1)` dari `config/motion.ts`. Tidak ada pegas, tidak ada `clip-path`, tidak ada width/height per frame. Posisi & ukuran dipasang langsung (`left/top/width/height`, sekali per perubahan). Buka (`flight` opening): dari kotak kartu/tab, opacity 0.2 → 1, 280 ms. Minimize (`flight` closing): ke kotak tab (`tabSlotRect`), opacity → 0, 280 ms; `wm.landed(key)` dipanggil saat animasi selesai (cadangan 1400 ms). Tata letak berubah (app lain buka/tutup, perbesar, tukar): FLIP 280 ms dari kotak yang terlihat. Interupsi selalu berangkat dari kotak yang terlihat (`visualOf`: matriks transform animasi yang berjalan). Menutup **tidak** memakai morph: `close` dikirim tanpa flight, jendela langsung dibuang dari state, dan `usePresence` StageWindow memudarkan + mengecilkannya ke 0.85 di tempat (`WINDOW_CLOSE`: 220 ms, sama dengan jendela Tools); reduced motion tetap crossfade 120 ms.
-  - `stage/IconFlight.tsx`: ikon terbang dari kartu ke tab (lintasan Bézier disampel jadi keyframe Web Animations API).
-  - Ganti layar = satu `translateX` pada `.stage-track` (420 ms, `slideTrack` di App, seperti `windows-stage` cutefish). Jendela diposisikan di koordinat lapisan (`viewport − trackX`, tidak bergantung layar aktif), sehingga tidak ada jendela yang dianimasikan satu per satu. Seret layar menulis transform lapisan langsung. Effect `slideTrack` sengaja berjalan setelah layout effect jendela (anak dulu) supaya jendela mengukur lapisan di posisi lamanya.
+| Modul | Isi |
+|---|---|
+| `lib/screens.ts` | `gridCells`, `splitLines`, `clampRatio`, `screenLayout`, `screenFrame`, `screenShift`, `resizeRect`, `MIN_WIN` 360×260, `EVEN` |
+| `lib/taskbar.ts` | `screenCapacity`, `pageCount`/`pageOf`/`clampPage`, `nextPageFromSwipe`, `slotsWidth`, `pageSlots`, `tabSlotRect` |
+| `lib/flip.ts` | `boxTransform`, `cancelAnimations`, `sameBox`, `IDENTITY`, `MIN_SCALE` 0.04 |
+| `lib/wave.ts` | `squigglePath`, `liveWave` |
+| `hooks/useViewport.ts` | `stageRect`, `BAR_RESERVED`, `MOBILE_MAX` |
+| `hooks/useWindowManager.ts` | `reducer`, `initial`, `isLive`, `tabIds` |
+| `tools/windows.ts` | `windowRect`, `layoutWindows`, `capacity`, `zoneForNew`, `compactZones`, `layoutZones`, `clampDrag`, `resizeBounds`, `MIN_TOOL_WIN` 320×260, `clockShift`, `DOCK_SPACE` |
+| `tools/localkey.ts` | `validate`, `clampLength` (`LENGTH_MIN` 4–`LENGTH_MAX` 64), `strengthEn`, `pickLang`, `STRINGS` EN/ID, `PYODIDE_URL`, `CORE_URL`, `CORE_FILES` |
+| `tools/calculator.ts` | `KEYS`, `insertKey`/`insertText`/`deleteBack`, `smartParen`, `toInput`/`fullInput`, `MAX_INPUT` 200, `MESSAGES`, `parseAngle`, `ANGLE_KEY`, `CORE_URL` |
+| `tools/ideavault.ts` | `addIdea`/`removeIdea`/`restoreIdea`, `readKey`/`writeKey`/`tryReadKey`, `parseDraft`, `mergeLists`, `applyConversion`, `persistConversion`, `escAction`, `noteSource`, `replaceIdea`/`replaceNote`, `boardItems`, `noteMarkdownParts`, `parseMindmap`, `MAX_IDEA` 5000, `BRANCH_HINT`, kunci storage |
+| `tools/ideavaultTheme.ts` | `IV`, `IV_SHAPE`, `IV_STATE`, `ivStyle`, `contrastRatio` |
+| `tools/projects.ts`, `clock.ts`, `readme.ts` (`absolutize`) | data project, jam/zona waktu, tautan README |
 
-  Lapisan ini tidak menyimpan aturan geometri sendiri; semuanya memanggil fungsi murni di atas.
-- **Desktop Tools** adalah halaman Vite kedua (`tools/index.html` → `src/tools/main.tsx`, `build.rolldownOptions.input` di `vite.config.ts`). Halaman ini tidak memuat App, window manager, maupun iframe apa pun: tool di folder Tools adalah UI native (gaya tool cutefish), bukan web app di iframe. Logika murninya ada di `src/tools/clock.ts`, `projects.ts`, `readme.ts`, `localkey.ts` (`validate` meniru `bridge.js` demo, `clampLength` 4–64, `strengthEn`, `STRINGS` EN/ID dengan teks Indonesia dari `web/i18n.js` demo + `pickLang`, URL Pyodide `314.0.8` dan inti Python), `calculator.ts` (tabel `KEYS` keypad, `insertKey`/`insertText`/`deleteBack` dengan kursor dan batas `MAX_INPUT` 200 = `MAX_LENGTH` parser Python, `toInput` mengubah teks angka seperti `1e20` kembali menjadi `(1×10^20)`, `fullInput` dipakai riwayat agar yang disisipkan nilai penuh, bukan 12 digit tampilan; template pecahan `()/()` yang masih kosong terhapus utuh, `MESSAGES` per kode galat Python, `parseAngle`, URL inti `cassieorcasey.github.io/calculator/py/calculator/`) dan `windows.ts` (`windowRect`, serta multitask dari `calculateLayout`/`setClockCentered` cutefish: `layoutWindows` 1/2/3/4 jendela (ponsel: tepi 10, celah 10, sisa 8 di atas dock, dua separuh sama tinggi seperti cutefish), `capacity` 4 desktop / 2 ponsel, zona `zoneForNew`/`compactZones`/`layoutZones` (jendela melebihi kapasitas pindah ke zona kanan, zona dirantai dengan intip 24 px ponsel / 54 px desktop dan `shift = lebar − 2·intip − celah`), `clampDrag`, `resizeBounds` min 320×260, `clockShift`; diuji Vitest). UI-nya: `ToolsDesktop` (kotak semua jendela dihitung murni oleh `placeWins`; jendela yang menutup dibekukan lewat `shut` dari data itu, tanpa membaca DOM; state `desk` = daftar `wins` urut buka (`z` tumpuk, `custom` hasil seret/resize yang hanya berlaku selama satu zona, `zone`) + `cur` zona yang dilihat, diubah bersama dan dirapatkan `normalize`/`compactZones` di setiap aksi serta dihitung ulang saat render (kapasitas berubah saat layar diputar); tidak ada jendela yang ditutup karena penuh: jendela baru masuk zona yang dilihat atau zona berikut yang masih ada ruang, sementara tampilan tetap; lapisan `.tools-stage` digeser `translateX(−cur × shift)` 420 ms (transform-nya jadi acuan posisi `.tool-window` fixed, animasi buka menambahkan `stageX` ke `origin`); di ponsel tombol panah `.tools-zone-btn` (pil 34×52, `top: calc(50% − 46px)`, 6 px dari tepi) muncul bila ada zona di sisinya; ketuk jendela di zona lain = pindah ke zonanya; buka jendela yang sudah ada = maju ke depan dan pindah ke zonanya; di ponsel jendela pertama memasang entri `history` sehingga tombol Back menutup jendela yang terakhir dibuka (`popstate`), dan menutup jendela terakhir dengan × membuang entri itu lewat `history.back()` yang diabaikan; Esc berlapis: folder lalu jendela terdepan; jam lewat `--clock-dy`; dock), `ToolWindow` (tumbuh dari ikon; desktop: seret kepala dan handle `.tw-rz` e/w/s/se/sw langsung ke style per rAF, `onBounds` saat dilepas; pergeseran tata letak lewat transisi CSS 280 ms), `FolderModal`, `LocalKeyTool` (UI native LocalKey; password dibuat `random_password` Python asli lewat Pyodide di module worker `localkey.worker.ts`, satu worker per halaman di `localkeyEngine.ts`, dimuat saat jendela pertama dibuka dan dipakai ulang; hanya jawaban permintaan terakhir yang ditampilkan; pil EN/ID di kartu, awalnya mengikuti bahasa browser lalu diingat di `localStorage` `tools.localkey.lang`; hanya isi LocalKey yang berganti bahasa, sisa Tools tetap Inggris), `CalculatorTool` (kalkulator ilmiah bergaya kalkulator Pixel/Material You dengan palet suite: keypad pil 4 kolom `AC () % ÷ / 7 8 9 × / … / 0 . ⌫ =`, sudut tombol mengecil saat ditekan, `()` pintar lewat `smartParen` di `calculator.ts`; baris ilmiah `√ π ^ !` + DEG/RAD + `⌄` yang membuka panel 5 kolom berisi semua fungsi lain, dan saat terbuka tombol utama dipadatkan supaya semuanya muat di jendela 680 px; panel tertutup memakai `[hidden] { display: none }` karena `display: grid` mengalahkan atribut `hidden`; hasil langsung dihitung setiap teks/sudut/`ans` berubah dan tampil tipis-besar di bawah masukan tanpa pesan galat selagi mengetik, `=`/Enter memindahkan baris ke "baris terakhir" di atas (tanpa daftar riwayat, tanpa placeholder); ekspresi dihitung `evaluate` Python repo `cassieorcasey/calculator` lewat Pyodide di worker **terpisah** `calculator.worker.ts` + `calculatorEngine.ts`, sehingga LocalKey tidak berubah; helper Python `_calc_run` mengubah `CalcError` menjadi kode dan `JsNull` dari JS menjadi `None`; tombol keypad `preventDefault` di `pointerdown` agar kursor di kolom masukan tetap, klik mouse/jari memfokus kolom itu; kolom masukan `inputMode="none"` sehingga ponsel memakai keypad; jendela ini memfokus kolom masukan, bukan tombol tutup; hanya jawaban permintaan terakhir yang dipakai, dan galat hanya dipasang bila teks belum diedit sejak dikirim; sudut DEG/RAD diingat di `localStorage` `tools.calculator.angle`; baris terakhir hanya di memori), `ProjectsContent`, `ProjectDetail`, `Readme`. Kurva animasinya diambil dari cutefish dan dijalankan dengan Web Animations API (compositor): jendela di `ToolWindow.tsx` (buka 280 ms dari kotak ikon, origin 0 0; tutup scale 0.85 + pudar 220 ms, keduanya `cubic-bezier(0.16, 1, 0.3, 1)`; jendela tetap terpasang selama animasi tutup lewat daftar `wins` + `onExited`), modal folder di `FolderModal.tsx` (Web Animations API: scrim pucat, permukaan dari kartu, baris dari ikon mini; `closing: 'card'` mengalir balik ke kartu; saat tool dipilih folder turun ke bawah jendela (`belowWindows`, z 25) lalu menutup biasa di belakang jendela yang tumbuh, seperti cutefish melepas `is-above-windows`; dilepas lewat `onExited` dengan batas waktu cadangan). Python LocalKey dan Calculator dimuat di worker supaya animasi jendela tidak patah; jangan memindahkannya ke thread utama. Pintunya `os/ToolsGate.tsx`, dipasang di Launchpad: gelombang progres hidup (`liveWave` di `lib/wave.ts`, `drawWave` cutefish, digambar per frame lewat ref), dan selama dialog terbuka `body.has-gate` membuat seluruh `#root` mundur (scale 0.94, sudut 28 px, 400 ms, latar `--rose`) seperti `has-overlay` cutefish; dialog itu sendiri di-portal ke `body` di luar `#root` sehingga tidak ikut mengecil. Perpindahan Home ↔ Tools meniru cutefish: `leaveTo()` (`src/lib/leave.ts`) memudarkan `body.page-is-exiting` lalu pindah setelah 220 ms, ditambah `@view-transition` di `globals.css`. Skrip inline di `<head>` kedua HTML menangani pembatalan View Transition (jangan dihapus).
-- Garis pembatas split (`.split-line` di App, `splitLines` + `clampRatio`, `MIN_SPLIT` 320×200) dan resize tepi/sudut jendela tunggal (`resizeRect`, `.rz-e/w/s/se/sw`, `MIN_WIN` 360×260, `setCustomSize`) adalah perilaku yang berlaku sekarang, walaupun spec lama menyebutnya "bukan tujuan".
+Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta tesnya. Lapisan React di bawah tidak boleh menyimpan aturan geometri sendiri.
 
-## 1. Geometri JS ↔ CSS (ubah kedua sisi bersamaan)
+### Home (orkestrasi & animasi)
+
+- `App.tsx` menurunkan layar, sel, dan rasio. Ia juga mengurus gestur (garis pembatas, seret tukar + tahan tepi `ARRANGE_EDGE` 52 px / 380 ms, swipe layar), sensor tepi, dan aksi stabil.
+- Hook yang berdiri sendiri:
+  - `useShortcuts`: Ctrl/Cmd+K, Ctrl+←/→, Esc; juga mengembalikan handler bridge iframe.
+  - `useIframeFocus`: fokus iframe → jendela aktif, lewat blur + polling 200 ms.
+  - `useWheelSwitch`: geser dua jari trackpad.
+  - `usePerfLite`, `useStable`.
+- `components/os/StageWindow.tsx`: jendela, seret header, handle `.rz-*`, bridge keyboard.
+- `TaskBar.tsx`: Multitask Bar.
+- `Launchpad.tsx` + `SpaceCard.tsx`: kartu `.app-card`, jangkar morph `.app-card-face`.
+- `SpotlightModal.tsx`, `ToolsGate.tsx`. `components/stage/IconFlight.tsx`: ikon terbang (lintasan Bézier disampel jadi keyframe).
+- Gerak jendela meniru `window-manager.js` cutefish:
+  - Semuanya Web Animations API pada `transform` + `opacity` saja, `transform-origin: 0 0`. Kurva `EASE` = `cubic-bezier(0.16, 1, 0.3, 1)` (`config/motion.ts`).
+  - Posisi dan ukuran dipasang langsung (`left/top/width/height`) sekali per perubahan.
+  - Buka: dari kartu/tab, opacity 0.2 → 1, `WINDOW_MORPH.openMs` 280.
+  - Minimize: ke kotak `tabSlotRect`, opacity → 0, 280 ms. `wm.landed(key)` dipanggil saat selesai, dengan cadangan `SAFETY_MS` 1400.
+  - Tata letak berubah: FLIP 280 ms dari kotak yang terlihat. Interupsi selalu berangkat dari `visualOf` (matriks animasi yang berjalan).
+- Menutup **tidak** memakai morph. App selalu memanggil `wm.close(id, null, next)`: jendela langsung dibuang dari state, lalu `usePresence` di StageWindow memudarkan dan mengecilkannya ke 0.85 di tempat (`WINDOW_CLOSE`, 220 ms).
+- Ganti layar = satu `translateX` pada `.stage-track` (`SCREEN_MS` 420, `slideTrack` di App).
+  - Jendela diposisikan di koordinat lapisan, jadi tidak ada jendela yang dianimasikan satu per satu. Seret layar menulis transform lapisan langsung.
+  - `.stage-track` selalu punya `transform: translateX(0px)` (bukan `none`) supaya containing block jendela fixed tidak berganti.
+  - Layout effect `slideTrack` sengaja berjalan setelah layout effect jendela (anak dulu).
+- Split: `.split-line` (`splitLines` + `clampRatio`, `MIN_SPLIT` 320×200, klik dua kali = rata). Resize jendela tunggal: `resizeRect`, `.rz-e/w/s/se/sw`, `MIN_WIN`. Keduanya perilaku yang berlaku sekarang.
+- Pintu ke Tools: `ToolsGate`, dipasang dari Launchpad.
+  - Hitung mundur `GATE_SECONDS` 3 dengan gelombang `liveWave` yang ditulis ke path per frame lewat ref. Saat dialog dibuka, halaman Tools di-prefetch.
+  - `body.has-gate` membuat `#root` mundur (scale 0.94, 400 ms).
+  - Dialog di-portal ke `body` di luar `#root` dan mengurung fokus Tab di dalamnya.
+  - Reduced motion: tanpa animasi dan tanpa pindah otomatis.
+
+### Desktop Tools (`src/tools/`)
+
+- Halaman ini tidak memuat App, window manager, maupun iframe. Tool adalah UI native.
+- `main.tsx` membungkus `ToolsDesktop` dengan `MotionConfig reducedMotion="user"`.
+- State `ToolsDesktop`: `Desk { ws: PlacedWin[]; cur }`. `PlacedWin` berisi `key, win, origin, closing, z, custom, zone, frozen?`.
+  - Diubah bersama dan dirapatkan `normalize` (→ `compactZones`) di setiap aksi.
+  - Kotak dihitung murni oleh `placeWins`; `shut` membekukan kotak jendela yang menutup tanpa membaca DOM.
+  - Zona yang dilihat dihitung ulang setiap render, karena kapasitas berubah saat layar diputar.
+  - `custom` (hasil seret/resize) hanya berlaku selama semua jendela muat di satu zona (`shift === 0`) dan bukan di ponsel.
+- Multitask: jendela baru masuk ke zona yang dilihat atau zona berikut yang masih ada ruang (`zoneForNew`, `capacity` 4/2). Tidak ada jendela yang ditutup karena penuh.
+  - `.tools-stage` digeser `translateX(−cur × shift)` 420 ms.
+  - Membuka jendela yang sudah ada = maju ke depan dan pindah ke zonanya. Ketuk jendela di zona lain = pindah ke zonanya.
+  - Di ponsel, `.tools-zone-btn` muncul bila ada zona di sisinya.
+- `ToolWindow.tsx`:
+  - Buka: tumbuh dari kotak ikon (`origin` + `stageX`), `WIN_OPEN_MS` 280.
+  - Tutup: origin tengah, scale 0.85 + pudar, 220 ms; jendela tetap terpasang sampai `onExited`.
+  - Desktop: seret kepala dan `.tw-rz` (`data-edge`) ditulis ke style per rAF, lalu `onBounds` saat dilepas.
+  - Pergeseran tata letak memakai transisi CSS 280 ms (lihat pengecualian di §8).
+  - Jendela Projects memakai `focusClose={false}`.
+- `FolderModal.tsx` (Web Animations API):
+  - Scrim pucat, permukaan tumbuh dari kartu, baris dari ikon mini.
+  - `closing: 'card'` mengalir balik ke kartu.
+  - Saat tool dipilih, modal turun ke `belowWindows` (z 25) lalu menutup di belakang jendela yang tumbuh.
+- Lainnya: `ProjectsContent`, `ProjectDetail` ("Run it here" untuk `isRunnable`), `Readme` (README diambil dari `raw.githubusercontent.com`, lalu melewati `render()`: marked → `absolutize` → `DOMPurify.sanitize`), `Clock`, `Wallpaper`, `ProjectTile`.
+
+### Tiga tool Python (Pyodide di Web Worker)
+
+| Tool | UI | Worker + engine (satu worker per halaman, dibuat saat jendela pertama dibuka) | Inti Python |
+|---|---|---|---|
+| LocalKey | `LocalKeyTool.tsx` | `localkey.worker.ts` + `localkeyEngine.ts` (`ensureEngine`, `subscribeEngine`, `engineStatus`, `generateKey`, `retryEngine`) | `cassieorcasey.github.io/localkey/py/localkey/`: `random_password` |
+| Calculator | `CalculatorTool.tsx` | `calculator.worker.ts` + `calculatorEngine.ts` (`ensureCalcEngine`, `evaluateExpr`, `retryCalcEngine`, …) | `…/calculator/py/calculator/`: `evaluate`; helper `_calc_run` (`CalcError` → kode, `JsNull` → `None`) |
+| IdeaVault | `IdeaVaultTool.tsx`, `IdeaSheet.tsx`, `ImportSheet.tsx`, `IdeaMap.tsx` | `ideavault.worker.ts` + `ideavaultEngine.ts` (`convertIdeas`, `renderNote`, `importMarkdown`, `retryIdeaEngine`, …) | `…/ideavault/py/ideavault/` (`__init__.py`, `core.py`); helper `_iv_run`, `_iv_render`, `_iv_import`, `_iv_note` |
+
+- Python wajib tetap di worker supaya animasi jendela tidak patah. Jangan memindahkannya ke thread utama, dan jangan menggabungkan worker antar-tool.
+- Status engine (`EngineStatus` `'loading' | 'ready' | 'failed'`) dibaca lewat `useSyncExternalStore`. Hanya jawaban permintaan terakhir yang dipakai (pola `latest` di Calculator).
+- `PYODIDE_URL` (`https://cdn.jsdelivr.net/pyodide/v314.0.8/full/`) didefinisikan di `localkey.ts` dan diimpor oleh ketiga worker. Mengubahnya berarti mengubah ketiganya.
+- Aturan hitung dan konversi milik repo aslinya (`cassieorcasey/localkey`, `calculator`, `ideavault`) beserta tes pytest-nya. Jangan ditulis ulang di sini.
+- Calculator:
+  - Keypad pil memanggil `preventDefault` di `pointerdown` agar kursor tetap; kolom masukan `.calc-input` memakai `inputMode="none"`.
+  - Panel ilmiah tertutup memakai `.calc-sci-panel[hidden] { display: none }`, karena `display: grid` mengalahkan atribut `hidden`.
+  - Hasil dihitung langsung setiap teks/sudut berubah. Galat hanya dipasang bila teks belum diedit sejak permintaan dikirim.
+- IdeaVault:
+  - Ide disimpan langsung ke `localStorage` tanpa menunggu Python; Python hanya dipakai saat konversi, render, dan impor.
+  - Akses storage dibungkus `storage()` karena bisa melempar di Safari privat. Event `storage` menyinkronkan antartab lewat `tryReadKey` + `mergeLists`.
+  - `persistConversion` menulis vault dulu, baru inbox: gagal di tengah membuat ide dobel, tidak pernah hilang.
+  - Draft disimpan dengan debounce 300 ms.
+  - Tema Material 3 amber, hanya terang: `ivStyle()` memasang `--iv-<peran>` inline di `.iv`. Warna baru ditambahkan ke `IV`, bukan di-hardcode di CSS. Kurva `EASE_SUITE` ada di `tools/motion.ts`.
+
+### Kunci `localStorage` (daftar lengkap; kunci baru wajib berawalan `tools.<id>.`)
+
+| Kunci | Pemilik | Isi |
+|---|---|---|
+| `tools.zone` | `Clock.tsx` | zona waktu jam (WIB/WITA/WIT) |
+| `tools.localkey.lang` | `LocalKeyTool.tsx` | `en`/`id`; awalnya dari `pickLang(navigator.language)` |
+| `tools.calculator.angle` | `ANGLE_KEY` | `deg`/`rad` |
+| `tools.ideavault.inbox` | `INBOX_KEY` | `Idea[]` |
+| `tools.ideavault.vault` | `VAULT_KEY` | `Note[]` |
+| `tools.ideavault.draft` | `DRAFT_KEY` | teks composer |
+
+Home tidak memakai `localStorage`. Hanya isi LocalKey yang berganti bahasa; sisa UI Tools tetap berbahasa Inggris.
+
+## 4. Kopling geometri JS ↔ CSS (ubah kedua sisi bersamaan)
 
 `tabSlotRect` **menghitung** posisi tab, tidak membacanya dari DOM, supaya morph minimize dan IconFlight bisa berangkat selagi bar masih beranimasi. Kalau CSS berubah sendirian, morph meleset tanpa ada tes yang gagal.
 
-| taskbar.ts / TS | CSS |
+| TS | CSS |
 |---|---|
-| `BAR_H = 64` | `taskbar.css`: `height: 64px` (`.taskbar` dan baris di dalamnya) |
+| `BAR_H = 64` (`lib/taskbar.ts`) | `taskbar.css`: `height: 64px` pada `.taskbar` dan baris di dalamnya |
 | `TB_ICON = 44`, `TB_GAP = 14`, `TB_RADIUS = 13` | ikon tab/launch `44px`, `gap: 14px`, `border-radius: 13px`, `margin-left: -14px` |
-| `BAR_PAD = 10`, `BAR_BOTTOM = 12`, `DOTS_W = 15` | `.taskbar` `padding: 0 10px`; `.taskbar-slot` `bottom: calc(12px + env(safe-area-inset-bottom))`; titik 5 px + jarak 10 |
-| `BAR_RESERVED = BAR_H + 24` = 88 (useViewport.ts) | `.launchpad.has-bar { --bar-space: 88px; padding-bottom: calc(88px + 24px + …) }` |
+| `BAR_PAD = 10`, `BAR_BOTTOM = 12`, `DOTS_W = 15` | `.taskbar` `padding: 0 10px`; `.taskbar-slot` `bottom: calc(12px + env(safe-area-inset-bottom, 0px))`; titik 5 px + jarak 10 |
+| `BAR_RESERVED = BAR_H + 24` = 88 (`useViewport.ts`) | `.launchpad.has-bar { --bar-space: 88px; padding-bottom: calc(88px + 24px + …) }` |
 | `MOBILE_MAX = 767` | `@media (max-width: 767px)`. Batas 639 hanya ada di CSS. |
-| `HEADER_H = 48`, `EDGE = 2` (StageWindow.tsx) | `.window-header { height: 48px }`, `.stage-window { border: 1px }` (2 × 1 px) |
+| `DOCK_SPACE = 88` (`tools/windows.ts`: dock 64 + 12 + 12) | `.tools-dock` `bottom: calc(12px + env(safe-area-inset-bottom, 0px))` + tinggi dock |
+| `clockShift` → `--clock-dy` (ToolsDesktop) | `.tools-desktop.has-window .tools-clock { transform: translateY(var(--clock-dy, 0px)) }` |
 
-Tepi `.taskbar` dibuat dengan `box-shadow: 0 0 0 1px`, **bukan** `border`. Border 1 px menggeser isi pil sehingga ikon tidak lagi berada di posisi yang dihitung `tabSlotRect`. Sensor tepi `.edge-sensor` 72 px harus sama dengan komentar dan logikanya di App.
+- Tepi `.taskbar` dibuat dengan `box-shadow: 0 0 0 1px`, **bukan** `border`. Border 1 px menggeser isi pil sehingga ikon tidak lagi di posisi yang dihitung `tabSlotRect`.
+- Sensor `.edge-sensor` lebar 72 px harus sama dengan komentar dan logikanya di App.
+- `.screen-arrow` (34×52, `top: 30%`) dan `.tools-zone-btn` (34×52, `top: calc(50% − 46px)`, 6 px dari tepi) diletakkan supaya tidak menutupi header jendela ponsel.
+- Probe safe area: `#safe-probe` / `#safe-probe-top` (Home, dibaca `useViewport`) dan `#tools-safe` (Tools). Jangan dihapus.
 
-## 2. Stabilitas DOM dan sesi iframe
+## 5. Invarian DOM, sesi iframe & memoisasi
 
-- Jendela dirender dari `[...state.wins].sort((a, b) => a.session - b.session)`, **bukan** urutan tab. `reorder` (tukar posisi) dan pindah layar mengubah urutan tab. Kalau node DOM ikut berpindah, pointer capture jendela yang sedang diseret putus.
-- `key={`${win.id}-${win.session}`}`: `session` naik setiap app dibuka dari keadaan tertutup, jadi membuka ulang saat morph tutup masih berjalan selalu memasang iframe baru. Iframe sendiri ber-`key={win.nonce}`, dan hanya Refresh yang menaikkannya.
-- Sesi hanya berakhir lewat `close` (jendela langsung dibuang; DOM-nya bertahan sebentar selama animasi `exit`). Minimize, `placement` `'offscreen'`/`'hidden'`, dan intip tetap memasang iframe. Jangan menambah render bersyarat di jalur itu.
-- `data-min` di tab bar tidak dipakai CSS, tetapi menjadi pegangan tes browser (`.tb-tab[data-min]`); jangan dihapus.
-- Komentar `// oxlint-disable-next-line react-hooks/exhaustive-deps` disengaja (efek yang hanya boleh jalan sekali atau per kunci tertentu). Oxlint membacanya; menghapusnya memunculkan warning.
-- Iframe tidak lagi dipaku: ukuran jendela dipasang sekali di awal perubahan, dan animasinya hanya transform, jadi iframe di-relayout sekali (bukan per frame dan bukan tersendat di akhir).
-- Seret header (desktop: atur posisi, ponsel: tarik ke bawah) dan resize tepi/sudut ditulis langsung ke style satu kali per `requestAnimationFrame`; React baru diberi tahu saat dilepas (`dragDrop`, `minimize`, `setCustomSize`).
-- `StageWindow = memo(StageWindowView, propsEqual)`, dengan rect dibandingkan per nilai. **Prop baru wajib ditambahkan ke `propsEqual`.**
-- `wm` (aksi stabil via `actionsRef`) dan callback lewat `useStable` menjaga identitas props, sehingga render App tidak merender ulang semua jendela.
-- Geometri tidak disimpan di reducer; tes menolak `setRect`. Hanya ada satu `flight`. `settle()` menuntaskan flight app lain, sedangkan flight app yang sama dilanjutkan dari kotak yang terlihat (`visualOf` di StageWindow). `focus` tidak menyentuh flight.
+- Jendela Home dirender dari `[...state.wins].sort((a, b) => a.session - b.session)`, **bukan** urutan tab. `reorder` dan pindah layar mengubah urutan tab; kalau node DOM ikut berpindah, pointer capture jendela yang sedang diseret putus.
+- `key={`${win.id}-${win.session}`}`: `session` naik setiap app dibuka dari keadaan tertutup, jadi membuka ulang saat exit masih berjalan selalu memasang iframe baru. Iframe ber-`key={win.nonce}`, dan hanya Refresh (`refresh`) yang menaikkannya.
+- Sesi hanya berakhir lewat `close`. Minimize, `Placement` `'offscreen'`/`'hidden'`, dan intip (`peekTo`) tetap memasang iframe. Jangan menambah render bersyarat di jalur itu.
+- `focus` dan `launch` mengabaikan jendela yang sudah dibuang (`isLive`); `activeId` basi tidak boleh membuat tile gagal membuka. Ini dijaga tes reducer dan `tbstale.py`.
+- Geometri tidak disimpan di reducer (tes `windows carry no free-form rect any more`). Hanya ada satu `flight`. `settle()` menuntaskan flight app lain; flight app yang sama dilanjutkan dari `visualOf`. `focus` tidak menyentuh flight.
+- `StageWindow = memo(StageWindowView, propsEqual)`, dengan rect dibandingkan per nilai (`sameRect`). **Prop baru wajib ditambahkan ke `propsEqual`.**
+- `wm` (aksi stabil lewat `actionsRef`) dan callback lewat `useStable` menjaga identitas props, sehingga render App tidak merender ulang semua jendela. `Launchpad` dan `TaskBar` juga ber-memo.
+- Seret header (desktop: atur posisi, ponsel: tarik ke bawah `SWIPE_DOWN_MIN` 96), resize Home, dan seret/resize `ToolWindow` ditulis langsung ke style, satu kali per `requestAnimationFrame`. React baru diberi tahu saat dilepas (`dragDrop`, `minimize`, `setCustomSize`, `onBounds`). Garis split memakai pola `splitPending`/`splitRaf`.
+- Ukuran jendela dipasang sekali di awal perubahan dan animasinya hanya transform, jadi iframe di-relayout sekali.
+- Pegangan DOM yang dipakai skrip, tes browser, atau selector fokus (jangan diganti):
+  - Home: `.app-card[data-app]`, `.stage-window.is-placed[data-app]`, `.tb-tab[data-app]`, `.tb-tab[data-min]` (tidak dipakai CSS), `.tl-close`.
+  - Tools: `.tool-window[data-win]`, `.tools-folder[data-folder]`, `.dock-item[data-folder="tools"]`, `.calc-input`, `.iv-input`, `.tw-close`.
+  - IdeaVault: `[data-key] .iv-card`.
+- `// oxlint-disable-next-line react-hooks/exhaustive-deps` disengaja (efek yang hanya boleh jalan sekali atau per kunci tertentu). Menghapusnya memunculkan warning.
+- Iframe wajib `title={app.name}`.
 
-## 3. Susunan z-index
+## 6. Susunan z-index & stacking context
+
+Home:
 
 | z | Lapisan |
 |---|---|
 | 0 | `.wallpaper` |
-| 10 | `.launchpad` (Home) |
-| 30 | `.stage-track`, berisi semua jendela; z di dalamnya: lain 20, tampil 30, fokus+perbesar/morph 31, diseret 33; `.rz` 5–6 |
+| 10 | `.launchpad` |
+| 30 | `.stage-track`, berisi semua jendela. Di dalamnya (inline di StageWindow): lain 20, tampil 30, fokus+perbesar/flight 31, diseret 33. `.rz` 5, `.rz-se/.rz-sw` 6 |
 | 32 | `.split-line` (di luar track) |
 | 35 | `.edge-sensor`, `.screen-arrow` |
-| 40 | `.taskbar-slot` (Multitask Bar) |
+| 40 | `.taskbar-slot` |
 | 45 | `.icon-flight` |
-| 90 | `.gate-backdrop` (dialog Tools, portal ke body) |
+| 90 | `.gate-backdrop` (portal ke body) |
 | 100 | `.spotlight-backdrop` |
 
-Halaman Tools punya tumpukan sendiri: `.tools-wallpaper` 0 · `.tools-desktop` 10 · `.tools-home` 20 · `.tools-stage` 30 (berisi semua `.tool-window`, z tumpuk antarjendela di dalamnya) · `.tools-zone-nav` 35 (panah zona ponsel) · `.tools-dock` 40 · `.fm-scrim`/`.folder-modal` 50.
+Tools:
 
-Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang menutupi bar, dan jangan di 30–35 bila bisa menghalangi jendela atau sensor.
+| z | Lapisan |
+|---|---|
+| 0 | `.tools-wallpaper` |
+| 10 | `.tools-desktop` |
+| 20 | `.tools-home` (tombol kembali ke Home) |
+| 25 | `.fm-scrim` / `.folder-modal` dengan `.is-below-windows` (folder yang turun saat tool dipilih) |
+| 30 | `.tools-stage` (semua `.tool-window`; z tumpuk antarjendela inline dari `PlacedWin.z`; `.tw-rz` 5, sudut 6) |
+| 35 | `.tools-zone-nav` |
+| 40 | `.tools-dock` |
+| 50 | `.fm-scrim`, `.folder-modal` |
 
-## 4. Kontrak perilaku
+Di dalam jendela IdeaVault tidak ada z-index global:
 
-- Satu app = satu jendela = satu tab. Satu halaman bar = satu layar, dengan kapasitas `screenCapacity(mobile)`: 4 di desktop/tablet, 2 di ponsel. Layar adalah potongan urutan tab.
-- `Esc` hanya memperkecil jendela terfokus (atau jendela asal iframe) ke tabnya, dan tidak pernah mengakhiri sesi. Bila Spotlight terbuka, Esc menutup Spotlight. Bridge iframe satu origin (`attachBridge`) mengabaikan `keydown` yang `defaultPrevented`.
-- `Ctrl/Cmd+K` membuka Spotlight. `Ctrl+←/→` ganti layar, diabaikan di kolom teks.
-- Sensor tepi aktif seketika, tetapi diam `SENSOR_SETTLE_MS = 450` setelah ganti layar atau seretan dilepas. `lostpointercapture` hanya ditangani bila `e.target === e.currentTarget`.
-- Side Stage Strip dan state `deck` sudah **dihapus permanen**. Tes `state has no deck` menjaganya. Jangan dihadirkan lagi.
+- `.iv-main` memakai `isolation: isolate`, sehingga z di dalamnya (`.iv-upload` z 3, menu Unggah) tidak pernah naik ke atas sheet.
+- `.iv-main` diberi `inert` selama sheet atau import terbuka.
+- `.iv-sheet-layer` (absolut, `inset: 0`) dirender sesudah `.iv-main`. Snackbar dirender sesudah sheet karena `.iv-sheet-layer ~ .iv-snackbar` bergantung pada urutan itu.
 
-## 5. Performa dan aksesibilitas
+Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang menutupi bar/dock, dan jangan di 30–35 bila bisa menghalangi jendela atau sensor.
 
-- Animasi Home dan Tools hanya `transform` + `opacity` lewat Web Animations API / transisi CSS (compositor). Tidak ada pegas, `clip-path`, width/height/top/left atau `border-radius` per frame (pengecualian kecil: lebar `.tb-viewport` 380 ms, seperti dock cutefish). Animasi lama di-`cancel()` sebelum yang baru.
-- Ponsel/layar sentuh (`max-width: 767px` atau `pointer: coarse`): `.glass` tanpa `backdrop-filter` dan wallpaper tanpa grain, seperti cutefish yang tidak memakai blur.
-- `pointermove` digabung ke satu `requestAnimationFrame` (pola `splitPending`/`splitRaf`), bukan setState per event.
-- `prefers-reduced-motion`: `MotionConfig reducedMotion="user"` + `useReducedMotion()`. Jendela cukup crossfade `WINDOW_MORPH.reducedFadeMs` (120 ms), tanpa flight dan tanpa IconFlight. Setiap animasi baru butuh cabang JS **dan** `@media (prefers-reduced-motion: reduce)`.
-- Permukaan baru mengikuti blok `prefers-reduced-transparency`, `prefers-contrast: more` dan `forced-colors: active` yang sudah ada di `globals.css`.
-- `data-perf="lite"` dipasang `lib/perfProbe.ts`: (1) 60 frame setelah load, median > 24 ms; (2) `probeBusy()` saat app pertama dibuka (iframe dimuat sambil beranimasi), median 30 frame > max(20 ms, 2,5× interval layar). Baca lewat `usePerfLite()`, jangan dibaca sekali. Lite mematikan grain wallpaper, blur `.glass`, animasi huruf `.ch`, IconFlight dan rotasi sapaan; morph jendela tetap jalan. Efek dekoratif baru yang mahal ikut dimatikan di lite.
-- Tujuan fokus: minimize → tab di bar; menutup app terakhir → kartunya (`focusEl`). Baris bar yang tak tampil diberi `inert` + `aria-hidden`. Iframe wajib `title={app.name}`.
+## 7. Kontrak perilaku & interaksi
 
-## Menambah aplikasi baru
+- Home: satu app = satu jendela = satu tab. Satu halaman bar = satu layar, kapasitas `screenCapacity(mobile)`: 4 desktop/tablet, 2 ponsel. Layar adalah potongan urutan tab.
+- Tools: kapasitas zona `capacity(mobile)` sama (4/2). Intip zona 24 px ponsel / 54 px desktop (`PEEK`), `shift = lebar − 2·intip − celah`.
+- Pintasan Home (`useShortcuts`):
+  - `Ctrl/Cmd+K` membuka/menutup Spotlight.
+  - `Ctrl+←/→` ganti layar, diabaikan di kolom teks.
+  - Bridge iframe satu origin (`attachBridge`) mengabaikan `keydown` yang `defaultPrevented`.
+- **Esc berlapis**, yang pertama berlaku menang:
+  - Home:
+    1. Dialog gate (listener capture + `stopImmediatePropagation`) membatalkan pengalihan.
+    2. Spotlight terbuka → tutup Spotlight.
+    3. Selain itu, perkecil jendela terfokus (atau jendela asal iframe) ke tabnya. Esc **tidak pernah** mengakhiri sesi.
+  - Tools:
+    1. Listener capture IdeaVault: menu Unggah ditutup; `ImportSheet` dibatalkan; sheet detail mengikuti `escAction`: `close-sheet`, `swallow` (sheet masih beranimasi keluar, jadi Esc kedua tidak menembus), atau `hold` (suntingan belum disimpan: sheet ditahan dan diberi tanda).
+    2. Semua langkah di atas memanggil `preventDefault`. `ToolsDesktop` mengabaikan `defaultPrevented`, sama seperti `ProjectsContent` yang memakai Esc untuk mengosongkan pencarian.
+    3. Modal folder (juga saat sedang menutup).
+    4. Jendela terdepan.
+  - Handler Esc baru di dalam jendela wajib memanggil `preventDefault` agar tidak ikut menutup jendela.
+- Sensor tepi aktif seketika (`pointerType === 'mouse'`, tanpa tombol ditekan), tetapi diam `SENSOR_SETTLE_MS = 450` setelah ganti layar atau seretan dilepas. `lostpointercapture` hanya ditangani bila `e.target === e.currentTarget`.
+- History guard ponsel (Tools):
+  - Jendela pertama memasang `history.pushState({ toolsWindow: true })`. Back (`popstate`) menutup jendela yang terakhir dibuka.
+  - Menutup jendela terakhir dengan × membuang entri itu lewat `history.back()` yang diabaikan (`ignorePop`).
+- Fokus:
+  - Minimize → tab di bar. Menutup app terakhir → kartunya (`focusEl`).
+  - Tools: semua lapisan tertutup → folder pembukanya. Modal ditutup sementara jendela terbuka → ikon dock Tools, atau kolom masukan tool yang dipilih.
+  - Baris bar yang tak tampil diberi `inert` + `aria-hidden`.
+- Dihapus permanen: Side Stage Strip dan state `deck` (dijaga tes `state has no deck`), serta morph tutup ke kartu. Jangan dihadirkan lagi.
+
+## 8. Performa, aksesibilitas & transisi halaman
+
+- Animasi hanya `transform` + `opacity` lewat Web Animations API / transisi CSS (compositor). Tidak ada pegas, `clip-path`, atau `border-radius` per frame. Animasi lama di-`cancel()` (`cancelAnimations`) sebelum yang baru.
+- **Pengecualian yang disetujui** (jangan diperluas):
+  - lebar `.tb-viewport` 380 ms (seperti dock cutefish);
+  - `.tool-window` men-transisi `left/top/width/height` 280 ms saat tata letak Tools bergeser (`.is-dragging` mematikannya).
+- `data-perf="lite"` dipasang `lib/perfProbe.ts`:
+  1. `startPerfProbe` saat load: median 60 frame > 24 ms.
+  2. `probeBusy()` saat app pertama dibuka: median 30 frame > max(20 ms, 2,5× interval layar).
+
+  Baca lewat `usePerfLite()` (MutationObserver), jangan dibaca sekali. Lite mematikan grain wallpaper, blur `.glass`, animasi huruf `.ch`, IconFlight, rotasi sapaan, serta animasi dekoratif IdeaVault (`.iv[data-lite]`). Morph jendela tetap jalan. Efek mahal baru ikut dimatikan di lite.
+- Ponsel/layar sentuh (`max-width: 767px` atau `pointer: coarse`): `.glass` tanpa `backdrop-filter` dan wallpaper tanpa grain.
+- `prefers-reduced-motion`:
+  - Pakai `MotionConfig reducedMotion="user"` + `useReducedMotion()`.
+  - Jendela cukup crossfade `WINDOW_MORPH.reducedFadeMs` (120 ms), tanpa flight dan tanpa IconFlight. `leaveTo` langsung pindah.
+  - Setiap animasi baru butuh cabang JS **dan** blok `@media (prefers-reduced-motion: reduce)`.
+- Permukaan baru wajib mengikuti blok `prefers-reduced-transparency`, `prefers-contrast: more`, dan `forced-colors: active` yang sudah ada di `globals.css` dan `tools.css`.
+- Perpindahan halaman Home ↔ Tools:
+  - `leaveTo()` (`lib/leave.ts`) memasang `body.page-is-exiting`, lalu pindah setelah `EXIT_MS` 220. Ditambah `@view-transition` di `globals.css`.
+  - `clearExitOnRestore()` membuang sisa fade saat halaman dipulihkan dari bfcache (`pageshow` `persisted`); dipasang di `ToolsDesktop`. Halaman baru wajib memasangnya juga.
+  - Skrip inline di `<head>` `index.html` dan `tools/index.html` menangkap promise `pageswap`/`pagereveal` View Transition yang dibatalkan browser. Jangan dihapus.
+
+## 9. Prosedur menambah
+
+### App baru di Home
 
 1. `src/types/os.ts`: tambahkan id ke union `AppId`.
-2. `src/config/apps.config.ts`: isi `id`, `name`, `tagline`, `category`, `url` dan `embedMode`. Pakai origin `cassieorcasey.github.io` agar bridge keyboard/fokus berfungsi; pakai `'preview-card'` bila situs menolak di-frame. `featured` menentukan urutan di Home.
+2. `src/config/apps.config.ts`: isi `id`, `name`, `tagline`, `category`, `url`, `embedMode`. Pakai origin `https://cassieorcasey.github.io` agar bridge keyboard/fokus berfungsi; pakai `'preview-card'` bila situs menolak di-frame. `featured` menentukan urutan di Home.
 3. `public/icons/<id>-mark.webp` (dipakai `AppTile`), plus `<id>.webp` seperti app lain.
 4. `src/styles/globals.css`: `--swatch-<id>` dan blok `.app-tile[data-app='<id>']` (`--mark`, `--tile-tint`, `--tile-glow`). Warna ditanyakan ke pengguna, jangan dikarang.
 5. Baris peluncur bar memuat semua app dengan lebar `n·44 + (n−1)·14 + 20`. Untuk 7 app atau lebih (412 px), bar melebihi ponsel 390, jadi perlu keputusan desain dulu.
-6. Perbarui daftar app di README, cek Home di tiga lebar, lalu jalankan ketiga perintah verifikasi.
+6. Perbarui daftar app di README dan `<meta name="description">` di `index.html`, cek Home di tiga lebar, lalu jalankan ketiga perintah verifikasi.
 
-## Menambah project di Tools
+### Project di folder Projects
 
-- Folder **Projects** berisi perkenalan (detail + README). Folder **Tools** berisi tool yang langsung berjalan di jendela; daftarnya ada di `runnables` (`src/tools/tools.ts`: id, nama, `size` jendela), dan isinya komponen native yang dirender `ToolWindowFor` di `ToolsDesktop`. Logika tool tetap milik project aslinya (LocalKey: Python dari situs demonya; Calculator: Python dari GitHub Pages repo `calculator`), bukan ditulis ulang. Mengubah aturan hitung Calculator dilakukan di repo `calculator` beserta tes pytest-nya, bukan di sini. Tool yang juga punya demo ditautkan dari detail lewat "Run it here".
+1. `src/tools/projects.ts`: tambahkan id ke union `Project['id']` dan entrinya (`repo`, `branch`, `version`, `language`, `format`, `demoUrl` atau `null`, `install.windows` / `install.unix` disalin dari README project). Perbarui `projects.test.ts`.
+2. `src/styles/globals.css`: blok `.app-tile[data-app='<id>']` (warna ditanyakan ke pengguna). Ikonnya SVG garis di `ProjectTile.tsx`.
+3. README dibaca saat detail dibuka. Jangan memasukkan HTML README tanpa melewati `render()` di `Readme.tsx`.
 
-1. `src/tools/projects.ts`: tambahkan id ke union `Project['id']` dan entrinya (`repo`, `branch`, `version`, `language`, `format`, `demoUrl` atau `null`, `install.windows` / `install.unix` yang disalin dari README project). Perbarui tes di `projects.test.ts`.
-2. `src/styles/globals.css`: blok `.app-tile[data-app='<id>']` (warna ditanyakan ke pengguna). Ikonnya SVG garis di `ProjectTile`.
-3. README dibaca saat detail dibuka dari `raw.githubusercontent.com` dan disanitasi DOMPurify. Tautan relatif diubah oleh `absolutize`; jangan memasukkan HTML README tanpa melewati `render()`.
+### Tool baru di folder Python Tools
+
+1. `src/tools/tools.ts`: tambahkan id ke union `Runnable['id']` dan entri `runnables` (`id`, `name`, `tagline`, `size`). Folder menampilkan maksimal 4 ikon mini (grid 2×2).
+2. Logika murni di `src/tools/<id>.ts` + `<id>.test.ts` (`CORE_URL`, `CORE_FILES`, kunci `tools.<id>.*`).
+3. Bila memakai Python: worker module **baru** `<id>.worker.ts` (impor `PYODIDE_URL` dari `localkey.ts`) + `<id>Engine.ts` dengan pola `ensure*` / `subscribe*` / `*Status` / `retry*`. Jangan berbagi worker dengan tool lain.
+4. Komponen native `<Nama>Tool.tsx`, dirender `ToolWindowFor` di `ToolsDesktop.tsx`. Bila fokus awal bukan tombol tutup, tambahkan selector-nya di efek fokus `ToolsDesktop` (lihat `.calc-input` / `.iv-input`).
+5. Esc internal wajib `preventDefault` (§7). Lapisan di dalam jendela memakai `isolation` lokal, bukan z global.
+6. Blok warna `.app-tile[data-app='<id>']` dan entri `projects.ts` bila juga punya perkenalan (memicu "Run it here").
+7. Perbarui README (tabel Python Tools) dan `<meta name="description">` di `tools/index.html`.
 
 ## Konvensi bahasa
 
