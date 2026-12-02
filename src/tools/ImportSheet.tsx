@@ -32,14 +32,15 @@ export function ImportSheet({ plan, closing, saving, onSave, onCancel, onExited 
   const empty = plan.notes.length === 0;
   return (
     <SheetFrame closing={closing} onClose={onCancel} onExited={onExited} label="Ringkasan unggah" title="Unggah markdown">
-      <p className="iv-edit-hint" role="status">
+      <p className="iv-import-summary" role="status">
         {importSummary(plan)}
       </p>
       {plan.skipped.length > 0 && (
-        <ul className="iv-sheet-raw" tabIndex={0} aria-label="File yang dilewati">
+        <ul className="iv-import-list" tabIndex={0} aria-label="File yang dilewati">
           {plan.skipped.map((s, i) => (
             <li key={i}>
-              {s.file}: {s.reason}
+              <span className="iv-import-file">{s.file}</span>
+              <span className="iv-import-reason">{s.reason}</span>
             </li>
           ))}
         </ul>

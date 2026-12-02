@@ -1456,6 +1456,8 @@
 .iv-main {
   position: absolute;
   inset: 0;
+  /* lapisan sendiri: z-index di dalamnya (menu Unggah) tidak pernah naik ke atas sheet */
+  isolation: isolate;
   display: flex;
   flex-direction: column;
 }
@@ -1646,6 +1648,103 @@
   .iv-filters .iv-chip[aria-pressed='false'] {
     padding-left: 10px;
   }
+}
+
+/* tombol Unggah di ujung baris filter: chip boleh menggulir di bawahnya, tidak pernah bertumpuk */
+.iv-upload {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  padding-top: 4px;
+}
+.iv-upload > .iv-icon-btn[aria-expanded='true'] {
+  background-color: var(--iv-primary-container);
+  color: var(--iv-on-primary-container);
+  --iv-ink: var(--iv-on-primary-container);
+}
+.iv-upload > .iv-icon-btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+/* menu Material 3: permukaan tonal, item 48 px, rata kanan dengan tombolnya */
+.iv-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 168px;
+  max-width: calc(100cqw - 32px);
+  padding: 8px 0;
+  border: 1px solid var(--iv-outline-variant);
+  border-radius: 12px;
+  background: var(--iv-surface-container);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.14);
+  transform-origin: top right;
+  animation: iv-menu-in 160ms var(--iv-ease) both;
+}
+.iv-menu-item {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  background-color: transparent;
+  color: var(--iv-on-surface);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+@keyframes iv-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@container (max-width: 420px) {
+  .iv-upload {
+    padding-top: 6px;
+  }
+  .iv-upload > .iv-icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* lembar ringkasan unggah */
+.iv-import-summary {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.iv-import-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.iv-import-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--iv-surface);
+}
+.iv-import-file {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.iv-import-reason {
+  color: var(--iv-on-surface-variant);
+  font-size: 13px;
 }
 
 /* papan: 1 kolom, 2 kolom bila isi ≥ 400 px */
@@ -2198,6 +2297,7 @@
 @media (prefers-reduced-motion: reduce) {
   .iv-cell.is-new,
   .iv-snackbar,
+  .iv-menu,
   .iv-scrim,
   .iv-sheet,
   .iv-sheet-layer.is-closing .iv-scrim {
@@ -2236,6 +2336,7 @@
   .iv-fab,
   .iv-sheet,
   .iv-snackbar,
+  .iv-menu,
   .iv-preview,
   .iv-map,
   .iv-map-branch,
@@ -2247,6 +2348,7 @@
   .iv-empty,
   .iv-input::placeholder,
   .iv-hint,
+  .iv-import-reason,
   .iv-edit-hint {
     color: var(--iv-on-surface);
   }
@@ -2269,6 +2371,7 @@
   .iv-send,
   .iv-snack-action,
   .iv-icon-btn,
+  .iv-menu,
   .iv-map-root,
   .iv-map-branch,
   .iv-map-node,

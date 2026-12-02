@@ -126,6 +126,7 @@ export function IdeaVaultTool() {
   const [importSheet, setImportSheet] = useState<{ plan: ImportPlan; closing: boolean } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
+  const uploadRef = useRef<HTMLDivElement>(null);
   // browser tanpa pemilih folder: pilihan Folder disembunyikan
   const canPickFolder = typeof HTMLInputElement !== 'undefined' && 'webkitdirectory' in HTMLInputElement.prototype;
 
@@ -367,6 +368,28 @@ export function IdeaVaultTool() {
   }
 
   // ---- unggah .md ----
+
+  // menu Unggah: tertutup oleh ketukan di luar menu atau Esc (Esc tidak menutup jendela Tools)
+  useEffect(() => {
+    if (!uploadMenu) return;
+    uploadRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    const onDown = (e: PointerEvent) => {
+      if (!uploadRef.current?.contains(e.target as Node)) setUploadMenu(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setUploadMenu(false);
+      uploadRef.current?.querySelector<HTMLElement>('.iv-icon-btn')?.focus({ preventScroll: true });
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('keydown', onKey, true);
+    };
+  }, [uploadMenu]);
 
   async function onPicked(list: FileList | null) {
     setUploadMenu(false);
@@ -627,29 +650,38 @@ export function IdeaVaultTool() {
               </button>
             ))}
           </div>
-          <div className="iv-filters" role="group" aria-label="Unggah markdown" style={{ flex: 'none', paddingLeft: 0 }}>
-            {uploadMenu ? (
-              <>
-                <button type="button" className="iv-chip iv-state" onClick={() => fileInput.current?.click()}>
-                  File
+          <div ref={uploadRef} className="iv-upload">
+            <button
+              type="button"
+              className="iv-icon-btn iv-state"
+              aria-label={importing ? 'Membaca file markdown…' : 'Unggah markdown'}
+              title="Unggah file .md atau satu folder"
+              aria-haspopup="menu"
+              aria-expanded={uploadMenu}
+              aria-disabled={status !== 'ready' || importing || undefined}
+              onClick={() => status === 'ready' && !importing && setUploadMenu((o) => !o)}
+            >
+              {importing ? (
+                <svg className="iv-spinner" viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+                  <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="40 100" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+                  <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+            </button>
+            {uploadMenu && (
+              <div className="iv-menu" role="menu" aria-label="Unggah markdown">
+                <button type="button" role="menuitem" className="iv-menu-item iv-state" onClick={() => fileInput.current?.click()}>
+                  File .md
                 </button>
                 {canPickFolder && (
-                  <button type="button" className="iv-chip iv-state" onClick={() => folderInput.current?.click()}>
-                    Folder
+                  <button type="button" role="menuitem" className="iv-menu-item iv-state" onClick={() => folderInput.current?.click()}>
+                    Satu folder
                   </button>
                 )}
-              </>
-            ) : (
-              <button
-                type="button"
-                className="iv-chip iv-state"
-                aria-expanded={false}
-                aria-disabled={status !== 'ready' || importing || undefined}
-                onClick={() => status === 'ready' && !importing && setUploadMenu(true)}
-                title="Unggah file .md atau satu folder"
-              >
-                {importing ? 'Membaca…' : 'Unggah'}
-              </button>
+              </div>
             )}
           </div>
           <input
