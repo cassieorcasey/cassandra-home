@@ -156,12 +156,89 @@
   color: var(--ink);
 }
 
-/* ---- ikon padat bervolume (Glyph di ProjectTile.tsx): kedalaman datar, tanpa kilap/blur ---- */
-.ic-depth {
-  opacity: 0.3;
+/* ---- ikon datar padat (Glyph di ProjectTile.tsx) + gerak saat hover/sentuh (poke.ts) ---- */
+.glyph-move,
+.glyph-bar-1,
+.glyph-bar-2 {
+  transform-box: fill-box;
 }
-.ic-mid {
-  opacity: 0.55;
+.glyph.is-poked .glyph-move {
+  animation: 520ms cubic-bezier(0.33, 0, 0.2, 1) both;
+}
+/* kunci memutar seperti dibuka, poros di kepala kunci */
+.glyph[data-glyph='localkey'] .glyph-move {
+  transform-origin: 26% 47%;
+}
+.glyph[data-glyph='localkey'].is-poked .glyph-move {
+  animation-name: glyph-key;
+}
+@keyframes glyph-key {
+  35% {
+    transform: rotate(-22deg);
+  }
+  70% {
+    transform: rotate(10deg);
+  }
+}
+/* kalkulator ditekan: memipih lalu memantul, poros di bawah */
+.glyph[data-glyph='calculator'] .glyph-move {
+  transform-origin: 50% 100%;
+}
+.glyph[data-glyph='calculator'].is-poked .glyph-move {
+  animation-name: glyph-press;
+  animation-duration: 480ms;
+}
+@keyframes glyph-press {
+  30% {
+    transform: scale(1.06, 0.88);
+  }
+  65% {
+    transform: scale(0.97, 1.05);
+  }
+}
+/* bohlam berayun seperti bandul, poros di ulir bawah */
+.glyph[data-glyph='ideavault'] .glyph-move {
+  transform-origin: 50% 100%;
+}
+.glyph[data-glyph='ideavault'].is-poked .glyph-move {
+  animation-name: glyph-swing;
+  animation-duration: 560ms;
+}
+@keyframes glyph-swing {
+  25% {
+    transform: rotate(14deg);
+  }
+  50% {
+    transform: rotate(-9deg);
+  }
+  75% {
+    transform: rotate(5deg);
+  }
+}
+/* Projects: jendela sedikit naik, dua bilah atas terangkat bergiliran */
+.glyph[data-glyph='projects'].is-poked .glyph-move {
+  animation-name: glyph-lift;
+}
+.glyph[data-glyph='projects'].is-poked .glyph-bar-1 {
+  animation: glyph-bar-1 480ms cubic-bezier(0.33, 0, 0.2, 1) 0ms both;
+}
+.glyph[data-glyph='projects'].is-poked .glyph-bar-2 {
+  animation: glyph-bar-2 480ms cubic-bezier(0.33, 0, 0.2, 1) 60ms both;
+}
+@keyframes glyph-lift {
+  40% {
+    transform: translateY(-1.5px);
+  }
+}
+@keyframes glyph-bar-1 {
+  40% {
+    transform: translateY(-2.5px);
+  }
+}
+@keyframes glyph-bar-2 {
+  40% {
+    transform: translateY(-4.5px);
+  }
 }
 /* glyph padat butuh sedikit ruang lebih untuk lubang detailnya (Home tidak memakai .project-tile) */
 .project-tile.app-tile[data-app] {
@@ -2496,6 +2573,9 @@
 
 /* ---- mode gerak, kontras, warna paksa ---- */
 @media (prefers-reduced-motion: reduce) {
+  .glyph.is-poked * {
+    animation: none;
+  }
   .tools-home,
   .tools-folder-card,
   .fm-item-bg,
@@ -2559,12 +2639,6 @@
   }
 }
 @media (prefers-contrast: more) {
-  .ic-depth {
-    opacity: 0.45;
-  }
-  .ic-mid {
-    opacity: 0.7;
-  }
   .tools-folder-card,
   .tool-window,
   .fm-bg,
@@ -2609,11 +2683,5 @@
   }
   .tw-splash {
     background: Canvas;
-  }
-  /* warna paksa: lapisan belakang jadi warna redup sistem, bukan transparan */
-  .ic-depth,
-  .ic-mid {
-    opacity: 1;
-    color: GrayText;
   }
 }

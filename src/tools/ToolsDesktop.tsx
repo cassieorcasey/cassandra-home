@@ -9,6 +9,7 @@ import { IdeaVaultTool } from './IdeaVaultTool';
 import { LocalKeyTool } from './LocalKeyTool';
 import { FolderModal } from './FolderModal';
 import { Glyph, ProjectTile } from './ProjectTile';
+import { installPoke } from './poke';
 import { ProjectsContent } from './ProjectsContent';
 import { ToolWindow } from './ToolWindow';
 import { runnableById, runnables, type Runnable } from './tools';
@@ -172,24 +173,24 @@ function shut(ws: PlacedWin[], key: number, layout: Layout): PlacedWin[] {
 
 function FolderIcon({ kind }: { kind: Folder }) {
   if (kind === 'projects') {
-    // dua lembar jendela bertumpuk di belakang + jendela depan padat; titik dan </> dilubangi
+    // datar ala cutefish: dua bilah bertumpuk (makin sempit) di atas jendela padat; titik dan </> dilubangi
     return (
       <Glyph
+        kind="projects"
         size={48}
-        depth={false}
         body={
           <>
-            <rect className="ic-depth" x="12" y="6" width="33" height="25" rx="5" fill="currentColor" />
-            <rect className="ic-mid" x="8" y="10.5" width="33" height="25" rx="5" fill="currentColor" />
-            <rect x="4" y="15" width="34" height="27" rx="5.5" fill="currentColor" />
+            <rect className="glyph-bar-2" x="12" y="6.5" width="24" height="4" rx="2" fill="currentColor" />
+            <rect className="glyph-bar-1" x="8" y="12" width="32" height="4.2" rx="2.1" fill="currentColor" />
+            <rect x="4" y="17.5" width="40" height="25" rx="6" fill="currentColor" />
           </>
         }
         holes={
           <>
-            {[9.5, 14, 18.5].map((x) => (
-              <circle key={x} cx={x} cy="20.5" r="1.6" stroke="none" />
+            {[10, 14.5, 19].map((x) => (
+              <circle key={x} cx={x} cy="23" r="1.7" stroke="none" />
             ))}
-            <path d="M16 27.5 11.5 32l4.5 4.5M26 27.5l4.5 4.5-4.5 4.5M23.2 26.6l-4.4 10.8" fill="none" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M18 29.5 13.5 34l4.5 4.5M30 29.5l4.5 4.5-4.5 4.5M26.2 28.6l-4.4 10.8" fill="none" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
           </>
         }
       />
@@ -337,6 +338,8 @@ export function ToolsDesktop() {
   };
 
   useEffect(() => clearExitOnRestore(), []);
+  // ikon bergerak saat hover/disentuh (satu listener terdelegasi, tanpa state React)
+  useEffect(() => installPoke(), []);
 
   // Esc menutup lapisan teratas: modal folder dulu, baru jendela
   useEffect(() => {

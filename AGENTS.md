@@ -54,6 +54,7 @@ Wajib lolos sebelum menyatakan selesai:
 | `tools/ideavault.ts` | `addIdea`/`removeIdea`/`restoreIdea`, `readKey`/`writeKey`/`tryReadKey`, `parseDraft`, `mergeLists`, `applyConversion`, `persistConversion`, `escAction`, `noteSource`, `replaceIdea`/`replaceNote`, `boardItems`, `noteMarkdownParts`, `parseMindmap`, `MAX_IDEA` 5000, `BRANCH_HINT`, kunci storage |
 | `tools/ideavaultTheme.ts` | `IV`, `IV_SHAPE`, `IV_STATE`, `ivStyle`, `contrastRatio` |
 | `tools/projects.ts`, `clock.ts`, `readme.ts` (`absolutize`) | data project, jam/zona waktu, tautan README |
+| `tools/poke.ts` | `shouldPoke`, `installPoke`, `POKE_MS` 640: ikon (`svg.glyph`) bergerak saat hover mouse/pen atau ditekan/disentuh; reduced motion tidak memasang apa pun |
 
 Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta tesnya. Lapisan React di bawah tidak boleh menyimpan aturan geometri sendiri.
 
@@ -288,7 +289,7 @@ Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang men
 ### Project di folder Projects
 
 1. `src/tools/projects.ts`: tambahkan id ke union `Project['id']` dan entrinya (`repo`, `branch`, `version`, `language`, `format`, `demoUrl` atau `null`, `install.windows` / `install.unix` disalin dari README project). Perbarui `projects.test.ts`.
-2. `src/styles/globals.css`: blok `.app-tile[data-app='<id>']` (warna ditanyakan ke pengguna). Ikonnya glyph padat bervolume di `ProjectTile.tsx` lewat `Glyph` (`body` terisi `currentColor`, detail dilubangi lewat `holes`, kedalaman `.ic-depth` digeser 1,5 px; tanpa kilap, glow, atau gradasi).
+2. `src/styles/globals.css`: blok `.app-tile[data-app='<id>']` (warna ditanyakan ke pengguna). Ikonnya glyph datar padat satu warna ala cutefish di `ProjectTile.tsx` lewat `Glyph` (`kind`, `body` terisi `currentColor`, detail dilubangi lewat `holes`; tanpa bayangan, kedalaman, kilap, atau gradasi). Gerak hover/sentuh: tambahkan keyframes `.glyph[data-glyph='<id>'].is-poked .glyph-move` di `tools.css` (dipicu `tools/poke.ts`).
 3. README dibaca saat detail dibuka. Jangan memasukkan HTML README tanpa melewati `render()` di `Readme.tsx`.
 
 ### Tool baru di folder Python Tools

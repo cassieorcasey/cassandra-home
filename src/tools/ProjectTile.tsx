@@ -6,20 +6,15 @@ import type { Runnable } from './tools';
 const circle = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r} 0 1 1 ${2 * r} 0a${r} ${r} 0 1 1 ${-2 * r} 0Z`;
 
 /**
- * Glyph padat bervolume (gaya ikon Tools): `body` terisi currentColor, `holes` dilubangi lewat mask
- * (tembus ke latar tile, jadi detail tetap terbaca di 16 px). Kedalaman = salinan siluet yang sama
- * digeser 1,5 px ke kanan-bawah dengan opasitas rendah (.ic-depth): tebal datar, tanpa kilap/blur.
- * Lubangnya ikut bergeser, sehingga lewat lubang depan tampak sisi dalam yang miring.
+ * Glyph datar padat satu warna (gaya ikon desktop cutefish): `body` terisi currentColor, `holes`
+ * dilubangi lewat mask (tembus ke latar tile, jadi detail tetap terbaca di 16 px). Tanpa bayangan,
+ * kilap, atau lapisan kedalaman. `kind` dipakai CSS untuk gerak saat hover/sentuh (lihat poke.ts):
+ * grup `.glyph-move` bergerak bersama mask-nya, jadi lubang tidak bergeser dari bentuknya.
  */
-export function Glyph({ size = 32, body, holes, depth = true }: { size?: number; body: React.ReactNode; holes?: React.ReactNode; depth?: boolean }) {
+export function Glyph({ kind, size = 32, body, holes }: { kind: string; size?: number; body: React.ReactNode; holes?: React.ReactNode }) {
   const id = `ic${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  const masked = (cls?: string) => (
-    <g className={cls} mask={holes ? `url(#${id})` : undefined}>
-      {body}
-    </g>
-  );
   return (
-    <svg viewBox={`0 0 ${size} ${size}`} aria-hidden>
+    <svg className="glyph" data-glyph={kind} viewBox={`0 0 ${size} ${size}`} aria-hidden>
       {holes && (
         <mask id={id} maskUnits="userSpaceOnUse" x={-size} y={-size} width={size * 3} height={size * 3}>
           <rect x={-size} y={-size} width={size * 3} height={size * 3} fill="#fff" />
@@ -28,19 +23,21 @@ export function Glyph({ size = 32, body, holes, depth = true }: { size?: number;
           </g>
         </mask>
       )}
-      {depth && <g transform="translate(1.5 1.5)">{masked('ic-depth')}</g>}
-      {masked()}
+      <g className="glyph-move" mask={holes ? `url(#${id})` : undefined}>
+        {body}
+      </g>
     </svg>
   );
 }
 
-/** Tile kaca seperti AppTile (gaya .app-tile + swatch per project di globals.css), berisi glyph padat bervolume. */
+/** Tile kaca seperti AppTile (gaya .app-tile + swatch per project di globals.css), berisi glyph datar padat. */
 export function ProjectTile({ id, size = 56 }: { id: Project['id'] | Runnable['id']; size?: number }) {
   return (
     <span className="app-tile project-tile" data-app={id} style={{ '--tile': `${size}px` } as React.CSSProperties} aria-hidden>
       {id === 'ideavault' ? (
         // bohlam: bola + leher, dua cincin ulir dipisah alur; pantulan kecil dilubangi
         <Glyph
+          kind="ideavault"
           body={
             <>
               <path d={circle(15, 12, 8.5)} fill="currentColor" />
@@ -54,6 +51,7 @@ export function ProjectTile({ id, size = 56 }: { id: Project['id'] | Runnable['i
       ) : id === 'calculator' ? (
         // kalkulator: badan padat, layar dan enam tombol dilubangi
         <Glyph
+          kind="calculator"
           body={<rect x="6" y="3" width="19" height="25" rx="4.5" fill="currentColor" />}
           holes={
             <>
@@ -65,6 +63,7 @@ export function ProjectTile({ id, size = 56 }: { id: Project['id'] | Runnable['i
       ) : (
         // kunci: kepala bulat berlubang, batang dan dua gerigi dalam satu siluet
         <Glyph
+          kind="localkey"
           body={
             <>
               <path d={circle(9.5, 15, 6.8)} fill="currentColor" />
