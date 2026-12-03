@@ -1483,3 +1483,30 @@ body.page-is-exiting {
     transform: none;
   }
 }
+
+/* ponsel: dialog Projects menempel di bawah layar (seperti cutefish), desktop/tablet tetap di tengah */
+@media (max-width: 767px) {
+  .gate-backdrop {
+    place-items: end center;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .gate {
+    animation-name: gate-up;
+  }
+  .gate.is-closing {
+    animation-name: gate-down;
+  }
+}
+@keyframes gate-up {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+@keyframes gate-down {
+  to {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
