@@ -95,7 +95,9 @@ function LaunchpadView({ dim, barShown, running, reduced, onLaunch, registerTile
   // fitur unggulan di depan, sisanya mengikuti urutan registri
   const ordered = [...apps.filter((a) => a.featured), ...apps.filter((a) => !a.featured)];
   // tab Tools = pintu ke desktop Tools (/tools/), lewat dialog pengalihan
-  const [gate, setGate] = useState(false);
+  // seperti cutefish, dialog langsung muncul saat Home dibuka; kecuali datang dari halaman Tools,
+  // supaya pengunjung yang kembali tidak terlempar lagi ke sana
+  const [gate, setGate] = useState(() => !document.referrer.includes(`${import.meta.env.BASE_URL}tools/`));
   const toolsTab = useRef<HTMLButtonElement>(null);
   const closeGate = useCallback(() => {
     setGate(false);
