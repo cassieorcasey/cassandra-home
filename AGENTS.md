@@ -288,7 +288,7 @@ Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang men
 ### Project di folder Projects
 
 1. `src/tools/projects.ts`: tambahkan id ke union `Project['id']` dan entrinya (`repo`, `branch`, `version`, `language`, `format`, `demoUrl` atau `null`, `install.windows` / `install.unix` disalin dari README project). Perbarui `projects.test.ts`.
-2. `src/styles/globals.css`: blok `.app-tile[data-app='<id>']` (warna ditanyakan ke pengguna). Ikonnya SVG garis di `ProjectTile.tsx`.
+2. `src/styles/globals.css`: blok `.app-tile[data-app='<id>']` (warna ditanyakan ke pengguna). Ikonnya glyph padat bervolume di `ProjectTile.tsx` lewat `Glyph` (`body` terisi `currentColor`, detail dilubangi lewat `holes`, kedalaman `.ic-depth` digeser 1,5 px; tanpa kilap, glow, atau gradasi).
 3. README dibaca saat detail dibuka. Jangan memasukkan HTML README tanpa melewati `render()` di `Readme.tsx`.
 
 ### Tool baru di folder Python Tools

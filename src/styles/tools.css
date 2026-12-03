@@ -156,10 +156,22 @@
   color: var(--ink);
 }
 
+/* ---- ikon padat bervolume (Glyph di ProjectTile.tsx): kedalaman datar, tanpa kilap/blur ---- */
+.ic-depth {
+  opacity: 0.3;
+}
+.ic-mid {
+  opacity: 0.55;
+}
+/* glyph padat butuh sedikit ruang lebih untuk lubang detailnya (Home tidak memakai .project-tile) */
+.project-tile.app-tile[data-app] {
+  --mark: 0.64;
+}
+
 /* ---- folder ---- */
 .tools-folder-card > svg {
-  width: 56px;
-  height: 56px;
+  width: 68px;
+  height: 68px;
 }
 .folder-grid {
   display: grid;
@@ -1202,8 +1214,8 @@
   box-shadow: none;
 }
 .dock-item .tools-folder-card > svg {
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
 }
 .dock-item .folder-grid {
   grid-template-columns: repeat(2, 16px);
@@ -2547,6 +2559,12 @@
   }
 }
 @media (prefers-contrast: more) {
+  .ic-depth {
+    opacity: 0.45;
+  }
+  .ic-mid {
+    opacity: 0.7;
+  }
   .tools-folder-card,
   .tool-window,
   .fm-bg,
@@ -2591,5 +2609,11 @@
   }
   .tw-splash {
     background: Canvas;
+  }
+  /* warna paksa: lapisan belakang jadi warna redup sistem, bukan transparan */
+  .ic-depth,
+  .ic-mid {
+    opacity: 1;
+    color: GrayText;
   }
 }

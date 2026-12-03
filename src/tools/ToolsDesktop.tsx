@@ -8,7 +8,7 @@ import { CalculatorTool } from './CalculatorTool';
 import { IdeaVaultTool } from './IdeaVaultTool';
 import { LocalKeyTool } from './LocalKeyTool';
 import { FolderModal } from './FolderModal';
-import { ProjectTile } from './ProjectTile';
+import { Glyph, ProjectTile } from './ProjectTile';
 import { ProjectsContent } from './ProjectsContent';
 import { ToolWindow } from './ToolWindow';
 import { runnableById, runnables, type Runnable } from './tools';
@@ -172,12 +172,27 @@ function shut(ws: PlacedWin[], key: number, layout: Layout): PlacedWin[] {
 
 function FolderIcon({ kind }: { kind: Folder }) {
   if (kind === 'projects') {
+    // dua lembar jendela bertumpuk di belakang + jendela depan padat; titik dan </> dilubangi
     return (
-      <svg viewBox="0 0 48 48" aria-hidden>
-        <rect x="6" y="9" width="36" height="30" rx="6" fill="none" stroke="currentColor" strokeWidth="2.4" />
-        <path d="M6 16h36" stroke="currentColor" strokeWidth="2.4" />
-        <path d="m19 23-5 5 5 5M29 23l5 5-5 5M26 22l-4 12" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <Glyph
+        size={48}
+        depth={false}
+        body={
+          <>
+            <rect className="ic-depth" x="12" y="6" width="33" height="25" rx="5" fill="currentColor" />
+            <rect className="ic-mid" x="8" y="10.5" width="33" height="25" rx="5" fill="currentColor" />
+            <rect x="4" y="15" width="34" height="27" rx="5.5" fill="currentColor" />
+          </>
+        }
+        holes={
+          <>
+            {[9.5, 14, 18.5].map((x) => (
+              <circle key={x} cx={x} cy="20.5" r="1.6" stroke="none" />
+            ))}
+            <path d="M16 27.5 11.5 32l4.5 4.5M26 27.5l4.5 4.5-4.5 4.5M23.2 26.6l-4.4 10.8" fill="none" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          </>
+        }
+      />
     );
   }
   // folder Tools: grid 2×2 ikon mini isinya, sisanya slot kosong (seperti folder cutefish)
