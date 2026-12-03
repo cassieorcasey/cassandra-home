@@ -165,13 +165,13 @@
 }
 /* glyph padat butuh sedikit ruang lebih untuk lubang detailnya (Home tidak memakai .project-tile) */
 .project-tile.app-tile[data-app] {
-  --mark: 0.64;
+  --mark: 0.74;
 }
 
 /* ---- folder ---- */
 .tools-folder-card > svg {
-  width: 68px;
-  height: 68px;
+  width: 80px;
+  height: 80px;
 }
 .folder-grid {
   display: grid;
@@ -1214,8 +1214,8 @@
   box-shadow: none;
 }
 .dock-item .tools-folder-card > svg {
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
 }
 .dock-item .folder-grid {
   grid-template-columns: repeat(2, 16px);
