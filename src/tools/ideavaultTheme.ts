@@ -1,6 +1,7 @@
 /*
- * Palet Material 3 IdeaVault: seed amber #FFB300, hanya palet terang (suite memakai
- * color-scheme: light). Kedalaman dari warna permukaan, bukan bayangan.
+ * Palet Material 3 IdeaVault: seed amber #FFB300, terang dan gelap. Tema mengikuti
+ * perangkat lewat light-dark() (suite memakai color-scheme: light dark).
+ * Kedalaman dari warna permukaan, bukan bayangan.
  */
 
 export type IvRole =
@@ -34,6 +35,23 @@ export const IV: Readonly<Record<IvRole, string>> = {
   onError: '#FFFFFF',
 };
 
+/** Palet gelap Material 3 dari seed yang sama. */
+export const IV_DARK: Readonly<Record<IvRole, string>> = {
+  primary: '#F8BD48',
+  onPrimary: '#412D00',
+  primaryContainer: '#5D4200',
+  onPrimaryContainer: '#FFDEA6',
+  surface: '#17130B',
+  surfaceContainer: '#231F17',
+  surfaceContainerHigh: '#2E2921',
+  onSurface: '#EBE1D4',
+  onSurfaceVariant: '#D2C5B4',
+  outline: '#9B8F80',
+  outlineVariant: '#4F4538',
+  error: '#FFB4AB',
+  onError: '#690005',
+};
+
 /** Radius bentuk Material (px). */
 export const IV_SHAPE = { field: 28, card: 16, chip: 8, fab: 16, sheet: 28 } as const;
 /** Opasitas lapisan keadaan Material. */
@@ -41,10 +59,10 @@ export const IV_STATE = { hover: 0.08, focus: 0.1, pressed: 0.1 } as const;
 
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
-/** Tiap peran menjadi variabel CSS `--iv-<kebab>`, dipasang inline di akar tool. */
+/** Tiap peran menjadi variabel CSS `--iv-<kebab>` = light-dark(terang, gelap), dipasang inline di akar tool. */
 export function ivStyle(): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const [role, value] of Object.entries(IV)) out[`--iv-${kebab(role)}`] = value;
+  for (const role of Object.keys(IV) as IvRole[]) out[`--iv-${kebab(role)}`] = `light-dark(${IV[role]}, ${IV_DARK[role]})`;
   return out;
 }
 

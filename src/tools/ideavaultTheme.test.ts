@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { IV, IV_SHAPE, IV_STATE, contrastRatio, ivStyle, type IvRole } from './ideavaultTheme';
+import { IV, IV_DARK, IV_SHAPE, IV_STATE, contrastRatio, ivStyle, type IvRole } from './ideavaultTheme';
 
 describe('ideavault theme', () => {
   it('measures WCAG contrast', () => {
@@ -21,6 +21,22 @@ describe('ideavault theme', () => {
     expect(contrastRatio(IV[fg], IV[bg])).toBeGreaterThanOrEqual(4.5);
   });
 
+  it.each<[IvRole, IvRole]>([
+    ['onPrimary', 'primary'],
+    ['onPrimaryContainer', 'primaryContainer'],
+    ['onSurface', 'surface'],
+    ['onSurfaceVariant', 'surfaceContainer'],
+    ['onSurfaceVariant', 'surfaceContainerHigh'],
+    ['onError', 'error'],
+    ['primary', 'surface'],
+  ])('dark text role %s on %s reaches 4.5:1', (fg, bg) => {
+    expect(contrastRatio(IV_DARK[fg], IV_DARK[bg])).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('dark outline on surface reaches 3:1', () => {
+    expect(contrastRatio(IV_DARK.outline, IV_DARK.surface)).toBeGreaterThanOrEqual(3);
+  });
+
   it('outline on surface reaches 3:1 for UI boundaries', () => {
     expect(contrastRatio(IV.outline, IV.surface)).toBeGreaterThanOrEqual(3);
   });
@@ -36,9 +52,9 @@ describe('ideavault theme', () => {
     const style = ivStyle();
     const roles = Object.keys(IV) as IvRole[];
     expect(Object.keys(style)).toHaveLength(roles.length);
-    expect(style['--iv-primary-container']).toBe(IV.primaryContainer);
-    expect(style['--iv-on-surface-variant']).toBe(IV.onSurfaceVariant);
-    for (const role of roles) expect(Object.values(style)).toContain(IV[role]);
+    expect(style['--iv-primary-container']).toBe(`light-dark(${IV.primaryContainer}, ${IV_DARK.primaryContainer})`);
+    expect(style['--iv-on-surface-variant']).toBe(`light-dark(${IV.onSurfaceVariant}, ${IV_DARK.onSurfaceVariant})`);
+    for (const role of roles) expect(Object.values(style)).toContain(`light-dark(${IV[role]}, ${IV_DARK[role]})`);
   });
 
   it('keeps Material shape and state values', () => {
