@@ -1,3 +1,4 @@
+import type { Box } from '../lib/flip';
 /** Geometri jendela desktop Tools (tanpa React). */
 export interface Rect {
   x: number;
@@ -217,3 +218,15 @@ export function resizeBounds(r: Rect, edge: ResizeEdge, dx: number, dy: number):
 /** setClockCentered cutefish: pusat jam ke tengah ruang di atas dock; hanya turun, tidak naik. */
 export const clockShift = (dockTop: number, naturalCenter: number, clockH: number) =>
   Math.max(0, Math.max(clockH / 2, dockTop / 2) - naturalCenter);
+
+/*
+ * Folder desktop ↔ dock (seperti cutefish): saat jendela pertama dibuka, kartu folder terbang
+ * mengecil ke slotnya di dock; saat jendela terakhir ditutup, ikon dock terbang kembali ke grid.
+ */
+export const DOCK_MORPH_MS = 420;
+/** jeda antar-ikon supaya terbangnya beruntun, bukan serempak */
+export const DOCK_STAGGER_MS = 30;
+export const DOCK_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+/** Rect → Box (bentuk yang dipakai `boxTransform` di lib/flip.ts). */
+export const rectToBox = (r: Rect): Box => ({ left: r.x, top: r.y, width: r.w, height: r.h });

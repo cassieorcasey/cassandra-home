@@ -9,16 +9,22 @@ type Gesture = { kind: 'move' | ResizeEdge; id: number; x0: number; y0: number; 
  * (transform + opacity berjalan di compositor, tetap mulus walau thread utama sibuk):
  * - buka: transform-origin 0 0, dari kotak ikon (translate + scale, opacity 0.2) ke ukuran penuh,
  *   280 ms cubic-bezier(0.16, 1, 0.3, 1);
+ * - selama tumbuh, isi jendela belum tampil: permukaan polos dengan ikon tool di tengah (splash),
+ *   yang memudar keluar menjelang akhir tumbuh sehingga isi terungkap (isi tidak tampak gepeng);
  * - tutup: transform-origin tengah, scale 0.85 + opacity 0, 220 ms kurva yang sama.
  */
 export const WIN_OPEN_MS = 280;
 const WIN_CLOSE_MS = 220;
 const WIN_EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const FADE_MS = 120;
+/** splash memudar keluar menjelang akhir tumbuh */
+const SPLASH_OUT = { delay: 220, duration: 180 };
 
 interface Props {
   id: string;
   title: string;
+  /** ikon tool, tampil di tengah jendela selama jendela tumbuh */
+  icon: React.ReactNode;
   /** kotak akhir jendela (windowRect) */
   rect: Rect;
   /** kotak ikon asal (koordinat layar); jendela tumbuh dari sini */
@@ -45,9 +51,10 @@ interface Props {
   children: React.ReactNode;
 }
 
-export function ToolWindow({ id, title, rect, origin, stageX, reduced, inert, closing, onClose, onExited, focusClose = true, z, vp, movable, onFront, onBounds, children }: Props) {
+export function ToolWindow({ id, title, icon, rect, origin, stageX, reduced, inert, closing, onClose, onExited, focusClose = true, z, vp, movable, onFront, onBounds, children }: Props) {
   const elRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const splashRef = useRef<HTMLDivElement>(null);
   const exitedRef = useRef(onExited);
   useEffect(() => {
     exitedRef.current = onExited;
@@ -57,7 +64,9 @@ export function ToolWindow({ id, title, rect, origin, stageX, reduced, inert, cl
   useLayoutEffect(() => {
     const el = elRef.current!;
     if (focusClose) closeRef.current?.focus({ preventScroll: true });
+    const splash = splashRef.current!;
     if (reduced || !origin) {
+      splash.hidden = true;
       el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS });
       return;
     }
@@ -73,6 +82,16 @@ export function ToolWindow({ id, title, rect, origin, stageX, reduced, inert, cl
     );
     a.onfinish = () => {
       el.style.transformOrigin = '';
+    };
+    const icon = splash.firstElementChild;
+    // mode lite: tanpa skala dekoratif ikon, cukup pudar
+    if (icon && document.documentElement.dataset.perf !== 'lite') {
+      icon.animate([{ transform: 'scale(0.7)' }, { transform: 'scale(1)' }], { duration: WIN_OPEN_MS, easing: WIN_EASE });
+    }
+    const out = splash.animate([{ opacity: 1 }, { opacity: 0 }], { ...SPLASH_OUT, easing: 'ease-out', fill: 'forwards' });
+    out.onfinish = () => {
+      splash.hidden = true;
+      out.cancel();
     };
     // dipasang sekali; ukuran berikutnya (resize) tidak memutar ulang animasi buka
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -168,7 +187,13 @@ export function ToolWindow({ id, title, rect, origin, stageX, reduced, inert, cl
           ×
         </button>
       </header>
-      <div className="tw-body">{children}</div>
+      <div className="tw-body">
+        {children}
+        {/* di atas isi (isolation lokal di .tw-body), dilepas setelah memudar */}
+        <div ref={splashRef} className="tw-splash" aria-hidden>
+          {icon}
+        </div>
+      </div>
       {movable && EDGES.map((edge) => <span key={edge} className="tw-rz" data-edge={edge} aria-hidden onPointerDown={begin(edge)} {...track} />)}
     </section>
   );

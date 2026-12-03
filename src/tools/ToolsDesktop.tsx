@@ -1,24 +1,100 @@
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MOBILE_MAX } from '../hooks/useViewport';
+import { boxTransform, cancelAnimations, IDENTITY, type Box } from '../lib/flip';
 import { clearExitOnRestore, leaveTo } from '../lib/leave';
 import { Clock } from './Clock';
 import { CalculatorTool } from './CalculatorTool';
 import { IdeaVaultTool } from './IdeaVaultTool';
 import { LocalKeyTool } from './LocalKeyTool';
 import { FolderModal } from './FolderModal';
-import { FADE } from './motion';
 import { ProjectTile } from './ProjectTile';
 import { ProjectsContent } from './ProjectsContent';
 import { ToolWindow } from './ToolWindow';
 import { runnableById, runnables, type Runnable } from './tools';
 import { Wallpaper } from './Wallpaper';
-import { clockShift, compactZones, DOCK_SPACE, layoutZones, windowRect, zoneForNew, type Insets, type Rect } from './windows';
+import {
+  clockShift,
+  compactZones,
+  DOCK_EASE,
+  DOCK_MORPH_MS,
+  DOCK_SPACE,
+  DOCK_STAGGER_MS,
+  layoutZones,
+  rectToBox,
+  windowRect,
+  zoneForNew,
+  type Insets,
+  type Rect,
+} from './windows';
 
 type Folder = 'projects' | 'tools';
 type Win = { kind: 'projects' } | { kind: 'app'; id: Runnable['id'] };
 
 const PROJECTS_SIZE = { w: 620, h: 760 };
+const FOLDERS: Folder[] = ['projects', 'tools'];
+const FADE_MS = 120;
+
+const rectOf = (el: Element | null): Rect | null => {
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { x: r.left, y: r.top, w: r.width, h: r.height };
+};
+
+/** Kotak yang terlihat (ikut transform animasi yang sedang berjalan, jadi interupsi tidak melompat). */
+const boxOf = (el: Element): Box => rectToBox(rectOf(el)!);
+
+/**
+ * Folder desktop ↔ dock seperti cutefish: jendela pertama dibuka → kartu folder terbang mengecil ke
+ * slotnya di dock; jendela terakhir ditutup → ikon dock terbang membesar kembali ke grid. Yang
+ * dianimasikan selalu elemen tujuan (FLIP), dari kotak asal yang sedang terlihat.
+ */
+function flyFolders(desk: HTMLElement, dock: HTMLElement, toDock: boolean, reduced: boolean) {
+  const deskCard = (k: Folder) => desk.querySelector<HTMLElement>(`.tools-folder[data-folder="${k}"] .tools-folder-card`);
+  const dockCard = (k: Folder) => dock.querySelector<HTMLElement>(`.dock-item[data-folder="${k}"] .tools-folder-card`);
+  const pairs = FOLDERS.map((k) => (toDock ? { from: deskCard(k), to: dockCard(k) } : { from: dockCard(k), to: deskCard(k) }));
+  const folders = desk.querySelector<HTMLElement>('.tools-folders');
+  const labels = [...desk.querySelectorAll<HTMLElement>('.tools-folder-label')];
+  const bg = dock.querySelector<HTMLElement>('.dock-bg');
+  // kotak asal diukur dulu, sebelum animasi apa pun dibatalkan
+  const fromBoxes = pairs.map((p) => (p.from ? boxOf(p.from) : null));
+  for (const el of [...pairs.flatMap((p) => [p.from, p.to]), ...labels, folders, bg, dock]) if (el) cancelAnimations(el);
+
+  if (reduced) {
+    // tanpa terbang: dock dan folder cukup crossfade
+    if (toDock) dock.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS });
+    else if (folders) folders.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS });
+    return;
+  }
+  pairs.forEach((p, i) => {
+    const from = fromBoxes[i];
+    if (!p.to || !from) return;
+    p.to.style.transformOrigin = '0 0';
+    const a = p.to.animate([{ transform: boxTransform(boxOf(p.to), from) }, { transform: IDENTITY }], {
+      duration: DOCK_MORPH_MS,
+      delay: i * DOCK_STAGGER_MS,
+      easing: DOCK_EASE,
+      fill: 'backwards',
+    });
+    a.onfinish = () => {
+      p.to!.style.transformOrigin = '';
+    };
+  });
+  if (toDock) {
+    // pil dock muncul di bawah ikon yang sedang mendarat
+    bg?.animate([{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay: 120, easing: DOCK_EASE, fill: 'backwards' });
+  } else {
+    // pil dock (sudah tersembunyi) memudar keluar di tempat; ikonnya sudah menjadi kartu desktop
+    bg?.animate(
+      [
+        { visibility: 'visible', opacity: 1 },
+        { visibility: 'visible', opacity: 0 },
+      ],
+      { duration: 200, easing: 'ease-out' },
+    );
+    desk.querySelectorAll('.tools-folder-label').forEach((el) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 160, easing: 'ease-out', fill: 'backwards' }));
+  }
+}
 
 /** Ukuran layar + safe area iPhone (dibaca dari elemen probe ber-padding env(safe-area-inset-*)). */
 function readViewport() {
@@ -93,12 +169,6 @@ function shut(ws: PlacedWin[], key: number, layout: Layout): PlacedWin[] {
   const { rects } = placeWins(ws, layout);
   return ws.map((w) => (w.key === key && !w.closing ? { ...w, closing: true, frozen: rects.get(w.key) } : w));
 }
-
-const rectOf = (el: Element | null): Rect | null => {
-  if (!el) return null;
-  const r = el.getBoundingClientRect();
-  return { x: r.left, y: r.top, w: r.width, h: r.height };
-};
 
 function FolderIcon({ kind }: { kind: Folder }) {
   if (kind === 'projects') {
@@ -311,6 +381,16 @@ export function ToolsDesktop() {
     el.style.setProperty('--clock-dy', `${Math.round(dy)}px`);
   }, [win, vp]);
 
+  // folder desktop ↔ dock: terbang setiap kali ada/tidaknya jendela berganti (sebelum paint)
+  const dockRef = useRef<HTMLElement>(null);
+  const hasWin = !!win;
+  const hadWin = useRef(hasWin);
+  useLayoutEffect(() => {
+    if (hadWin.current === hasWin) return;
+    hadWin.current = hasWin;
+    if (desktopRef.current && dockRef.current) flyFolders(desktopRef.current, dockRef.current, hasWin, reduced);
+  }, [hasWin, reduced]);
+
   const folderW = Math.min(420, vp.w - 32);
   const folderH = 72 + runnables.length * 80 + 16;
   const folderRect: Rect = { x: Math.round((vp.w - folderW) / 2), y: Math.max(16, Math.round((vp.h - folderH) / 2)), w: folderW, h: folderH };
@@ -398,22 +478,12 @@ export function ToolsDesktop() {
         </div>
       )}
 
-      <AnimatePresence>
-        {win && (
-          <motion.nav
-            className="tools-dock"
-            aria-label="Dok aplikasi"
-            lang="en"
-            inert={folderBlocking}
-            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0, transition: reduced ? FADE : { duration: 0.42, ease: [0.22, 1, 0.36, 1] } }}
-            exit={reduced ? { opacity: 0, transition: FADE } : { opacity: 0, y: 24, transition: { duration: 0.22 } }}
-          >
-            {folderButton('projects', 'Projects', 'dock-item')}
-            {folderButton('tools', 'Python Tools', 'dock-item')}
-          </motion.nav>
-        )}
-      </AnimatePresence>
+      {/* selalu terpasang (tersembunyi tanpa jendela) supaya kotak ikonnya bisa diukur untuk terbang folder ↔ dock */}
+      <nav ref={dockRef} className={win ? 'tools-dock is-shown' : 'tools-dock'} aria-label="Dok aplikasi" lang="en" inert={!win || folderBlocking}>
+        <span className="dock-bg" aria-hidden />
+        {folderButton('projects', 'Projects', 'dock-item')}
+        {folderButton('tools', 'Python Tools', 'dock-item')}
+      </nav>
 
       {folder && (
         <FolderModal
@@ -469,7 +539,7 @@ function ToolWindowFor({
   const common = { rect, origin, stageX, reduced, inert, closing, z, vp, movable, onFront, onBounds, onClose, onExited };
   if (win.kind === 'projects') {
     return (
-      <ToolWindow id="projects" title="Projects" {...common} focusClose={false}>
+      <ToolWindow id="projects" title="Projects" icon={<FolderIcon kind="projects" />} {...common} focusClose={false}>
         <ProjectsContent reduced={reduced} onRun={onRun} />
       </ToolWindow>
     );
@@ -477,7 +547,7 @@ function ToolWindowFor({
   const tool = runnableById(win.id);
   return (
     // Calculator dan IdeaVault memfokus kolom masukannya sendiri, bukan tombol tutup
-    <ToolWindow id={tool.id} title={tool.name} {...common} focusClose={tool.id === 'localkey'}>
+    <ToolWindow id={tool.id} title={tool.name} icon={<ProjectTile id={tool.id} size={56} />} {...common} focusClose={tool.id === 'localkey'}>
       {/* tool native seperti di desktop cutefish (bukan iframe web app) */}
       {tool.id === 'calculator' ? <CalculatorTool /> : tool.id === 'ideavault' ? <IdeaVaultTool /> : <LocalKeyTool />}
     </ToolWindow>

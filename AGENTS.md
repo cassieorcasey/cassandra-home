@@ -100,8 +100,9 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
   - `.tools-stage` digeser `translateX(−cur × shift)` 420 ms.
   - Membuka jendela yang sudah ada = maju ke depan dan pindah ke zonanya. Ketuk jendela di zona lain = pindah ke zonanya.
   - Di ponsel, `.tools-zone-btn` muncul bila ada zona di sisinya.
+- Folder ↔ dock (`flyFolders` di `ToolsDesktop`): `.tools-dock` selalu terpasang (tanpa jendela: `visibility: hidden` + `inert`) supaya kotak ikonnya bisa diukur. Saat ada/tidaknya jendela berganti, elemen tujuan di-FLIP dari kotak asal yang terlihat (`boxTransform`, `DOCK_MORPH_MS` 420, `DOCK_STAGGER_MS` 30, `DOCK_EASE`). Pil latar `.dock-bg` terpisah dari ikon. Reduced motion: crossfade 120 ms.
 - `ToolWindow.tsx`:
-  - Buka: tumbuh dari kotak ikon (`origin` + `stageX`), `WIN_OPEN_MS` 280.
+  - Buka: tumbuh dari kotak ikon (`origin` + `stageX`), `WIN_OPEN_MS` 280. Selama tumbuh, `.tw-splash` (prop `icon`, ikon tool di tengah, di atas isi lewat `isolation` lokal `.tw-body`) menutupi isi lalu memudar keluar dan dilepas (`hidden`). Reduced motion: tanpa splash.
   - Tutup: origin tengah, scale 0.85 + pudar, 220 ms; jendela tetap terpasang sampai `onExited`.
   - Desktop: seret kepala dan `.tw-rz` (`data-edge`) ditulis ke style per rAF, lalu `onBounds` saat dilepas.
   - Pergeseran tata letak memakai transisi CSS 280 ms (lihat pengecualian di §8).

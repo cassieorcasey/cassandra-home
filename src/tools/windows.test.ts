@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { windowRect } from './windows';
+import { boxTransform } from '../lib/flip';
+import { rectToBox, windowRect } from './windows';
 
 const LK = { w: 480, h: 680 };
 
@@ -164,4 +165,14 @@ test('desktop zones chain to the right with a 54 px peek', () => {
     { x: 701, y: 418, w: 669, h: 386 },
     { x: 1386, y: 16, w: 1300, h: 788 },
   ]);
+});
+
+test('rectToBox maps a window rect onto a flip box', () => {
+  expect(rectToBox({ x: 10, y: 20, w: 300, h: 200 })).toEqual({ left: 10, top: 20, width: 300, height: 200 });
+});
+
+test('a desktop folder card flies into its dock slot with one translate + scale', () => {
+  const dock = rectToBox({ x: 600, y: 820, w: 48, h: 48 });
+  const desk = rectToBox({ x: 560, y: 400, w: 144, h: 144 });
+  expect(boxTransform(dock, desk)).toBe('translate(-40px, -420px) scale(3, 3)');
 });
