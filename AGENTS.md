@@ -47,7 +47,7 @@ Wajib lolos sebelum menyatakan selesai:
 | `lib/flip.ts` | `boxTransform`, `cancelAnimations`, `sameBox`, `IDENTITY`, `MIN_SCALE` 0.04 |
 | `lib/wave.ts` | `squigglePath`, `liveWave` |
 | `lib/dock.ts` | auto-hide Multitask Bar: `dockStep`, `dockInitial`, `dockDeadline`, `inEdgeZone`, `DOCK` (`hideAfterMinimizeMs` 600, `edgeZonePx` 24, `dwellMs` 150, `leaveGraceMs` 900) |
-| `hooks/useViewport.ts` | `stageRect`, `BAR_RESERVED`, `MOBILE_MAX` |
+| `hooks/useViewport.ts` | `stageRect`, `BAR_RESERVED`, `ISLAND_RESERVED_DESKTOP` 56 / `ISLAND_RESERVED_MOBILE` 48, `islandReserve`, `MOBILE_MAX` |
 | `hooks/useWindowManager.ts` | `reducer`, `initial`, `isLive`, `tabIds` |
 | `tools/windows.ts` | `windowRect`, `layoutWindows`, `capacity`, `zoneForNew`, `compactZones`, `layoutZones`, `clampDrag`, `resizeBounds`, `MIN_TOOL_WIN` 320×260, `clockShift`, `DOCK_SPACE` |
 | `tools/localkey.ts` | `validate`, `clampLength` (`LENGTH_MIN` 4–`LENGTH_MAX` 64), `strengthEn`, `pickLang`, `STRINGS` EN/ID, `PYODIDE_URL`, `CORE_URL`, `CORE_FILES` |
@@ -162,6 +162,7 @@ Home tidak memakai `localStorage`. Hanya isi LocalKey yang berganti bahasa; sisa
 | `TB_ICON = 44`, `TB_GAP = 14`, `TB_RADIUS = 13` | ikon tab/launch `44px`, `gap: 14px`, `border-radius: 13px`, `margin-left: -14px` |
 | `BAR_PAD = 10`, `BAR_BOTTOM = 12`, `DOTS_W = 15` | `.taskbar` `padding: 0 10px`; `.taskbar-slot` `bottom: calc(12px + env(safe-area-inset-bottom, 0px))`; titik 5 px + jarak 10 |
 | `BAR_RESERVED = BAR_H + 24` = 88 (`useViewport.ts`) | hanya `stageRect` (ruang jendela di atas bar); bar melayang dan tidak mengubah tata letak `.launchpad` |
+| `ISLAND_RESERVED_DESKTOP = 56`, `ISLAND_RESERVED_MOBILE = 48` (`useViewport.ts`; `stageRect.y`, ponsel + `sat`) | `.island` `top: 10px` + `height: 40px` (ponsel `6px` + safe area atas + `36px`); `.launchpad` `--island-space: 56px` (ponsel `48px`) di `padding-top` |
 | `MOBILE_MAX = 767` | `@media (max-width: 767px)`. Batas 639 hanya ada di CSS. |
 | `DOCK_SPACE = 88` (`tools/windows.ts`: dock 64 + 12 + 12) | `.tools-dock` `bottom: calc(12px + env(safe-area-inset-bottom, 0px))` + tinggi dock |
 | `clockShift` → `--clock-dy` (ToolsDesktop) | `.tools-desktop.has-window .tools-clock { transform: translateY(var(--clock-dy, 0px)) }` |
