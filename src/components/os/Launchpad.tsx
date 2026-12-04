@@ -5,6 +5,8 @@ import type { AppId } from '../../types/os';
 import { Split } from '../ui/SplitText';
 import { clampPos, defaultLayout, DESK_KEY, parseLayout, serializeLayout, type DeskLayout, type DeskPos } from '../../lib/desk';
 import { DeskIcon, DESK_ICON_BOX } from './DeskIcon';
+import { ContextMenu } from './ContextMenu';
+import { menuItems, moveStep, type MenuItemId, type MenuTarget } from '../../lib/contextMenu';
 
 /**
  * Keadaan Launchpad di belakang jendela:
@@ -23,6 +25,8 @@ interface Props {
   registerTile: (id: AppId, el: HTMLElement | null) => void;
   /** Layar sambut masih menutupi desktop: tidak bisa difokus, ajakan beranimasi saat terbuka. */
   veiled: boolean;
+  /** "Cari app" di menu wallpaper: buka Spotlight. */
+  onSearch: () => void;
 }
 
 const PROMPT = 'Which app are you opening today?';
@@ -54,7 +58,7 @@ function saveLayout(l: DeskLayout) {
 
 export const Launchpad = memo(LaunchpadView);
 
-function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled }: Props) {
+function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled, onSearch }: Props) {
   const hidden = dim !== 'none' || veiled;
   // fitur unggulan di depan, sisanya mengikuti urutan registri
   const ordered = [...apps.filter((a) => a.featured), ...apps.filter((a) => !a.featured)];
@@ -90,9 +94,97 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled }
   // layar berubah ukuran / diputar: posisi dijepit kembali ke dalam area (tidak disimpan)
   const posOf = (id: AppId) => (area.w > 0 ? clampPos(layout[id], area, DESK_ICON_BOX) : layout[id]);
 
+  // ---- menu klik kanan (ikon & wallpaper) dan mode Pindahkan lewat keyboard
+  const [menu, setMenu] = useState<{ x: number; y: number; target: MenuTarget; app: AppId | null } | null>(null);
+  const [moving, setMoving] = useState<{ id: AppId; pos: DeskPos } | null>(null);
+  /** Elemen yang menerima fokus lagi saat menu ditutup tanpa aksi yang memindahkan fokus. */
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const cardOf = (id: AppId) => areaRef.current?.querySelector<HTMLElement>(`.desk-icon[data-app="${id}"] .app-card`) ?? null;
+  // jendela terbuka / layar sambut menutupi: menu dan mode Pindahkan berakhir
+  if (hidden && (menu || moving)) {
+    setMenu(null);
+    setMoving(null);
+  }
+  const openIconMenu = useCallback(
+    (id: AppId, x: number, y: number) => {
+      returnFocus.current = areaRef.current?.querySelector<HTMLElement>(`.desk-icon[data-app="${id}"] .app-card`) ?? null;
+      setMoving(null);
+      setMenu({ x, y, app: id, target: { kind: 'icon', free } });
+    },
+    [free],
+  );
+  const closeMenu = (restore: boolean) => {
+    setMenu(null);
+    if (restore) returnFocus.current?.focus();
+  };
+  const pick = (item: MenuItemId) => {
+    const id = menu?.app ?? null;
+    closeMenu(item === 'open-tab' || item === 'tidy');
+    if (item === 'open' && id) onLaunch(id);
+    else if (item === 'open-tab' && id) window.open(apps.find((a) => a.id === id)?.url, '_blank', 'noopener');
+    else if (item === 'move' && id) {
+      setMoving({ id, pos: posOf(id) });
+      cardOf(id)?.focus();
+    } else if (item === 'tidy') {
+      dirty.current = true;
+      setLayout(defaultLayout());
+    } else if (item === 'search') onSearch();
+  };
+  // mode Pindahkan: panah menggeser (Shift = langkah besar), Enter/klik menyimpan, Esc membatalkan
+  const movingRef = useRef(moving);
+  useEffect(() => {
+    movingRef.current = moving;
+  });
+  const movingId = moving?.id ?? null;
+  useEffect(() => {
+    if (!movingId) return;
+    const commit = () => {
+      const m = movingRef.current;
+      setMoving(null);
+      if (m) place(m.id, m.pos);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        // Esc milik mode ini: jangan sampai ikut memperkecil jendela
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setMoving(null);
+      } else if (e.key === 'Enter') {
+        e.preventDefault(); // Enter tidak boleh sekalian membuka app
+        e.stopImmediatePropagation();
+        commit();
+      } else if (e.key === 'Tab') {
+        commit();
+      } else {
+        const el = areaRef.current;
+        const m = movingRef.current;
+        const next = el && m ? moveStep(m.pos, e.key, e.shiftKey, { w: el.clientWidth, h: el.clientHeight }, DESK_ICON_BOX) : null;
+        if (!next) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setMoving((cur) => (cur ? { ...cur, pos: next } : cur));
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('pointerdown', commit, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('pointerdown', commit, true);
+    };
+  }, [movingId, place]);
+
   return (
     <main
       className="launchpad"
+      onContextMenu={(e) => {
+        // wallpaper desktop (bukan ikon, bukan teks ajakan); ponsel memakai menu bawaan
+        const t = e.target as Element;
+        if (!free || t.closest('.desk-icon, .prompt')) return;
+        e.preventDefault();
+        returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        setMoving(null);
+        setMenu({ x: e.clientX, y: e.clientY, app: null, target: { kind: 'desk' } });
+      }}
       inert={hidden}
       aria-hidden={hidden}
       // transisi CSS opacity + transform (compositor), kurva & durasi jendela cutefish
@@ -122,14 +214,30 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled }
                 running={running.has(app.id)}
                 onLaunch={onLaunch}
                 registerTile={registerTile}
-                pos={posOf(app.id)}
+                pos={moving?.id === app.id ? moving.pos : posOf(app.id)}
                 free={free}
                 getArea={getArea}
                 onPlace={place}
+                onMenu={openIconMenu}
+                moving={moving?.id === app.id}
               />
             ))}
           </div>
         </section>
+        <p className="sr-only" aria-live="polite" lang="id">
+          {moving ? 'Pakai panah untuk memindahkan, Enter untuk menyimpan, Esc untuk batal.' : ''}
+        </p>
+        {menu && (
+          <ContextMenu
+            x={menu.x}
+            y={menu.y}
+            items={menuItems(menu.target)}
+            label={menu.app ? (apps.find((a) => a.id === menu.app)?.name ?? 'Menu') : 'Desktop'}
+            reduced={reduced}
+            onPick={pick}
+            onDismiss={() => closeMenu(true)}
+          />
+        )}
       </section>
     </main>
   );

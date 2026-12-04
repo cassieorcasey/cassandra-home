@@ -75,6 +75,7 @@ export default function App() {
     projectsBtn.current?.focus();
   });
   const toggleSpotlight = useStable(() => setSpotlight((v) => !v));
+  const openSpotlight = useStable(() => setSpotlight(true));
   // kembali dari Tools lewat tombol Back: halaman dipulihkan dari bfcache lengkap dengan dialognya
   // dan sisa fade-out sebelum pindah (yang terakhir dibuang clearExitOnRestore)
   useEffect(() => clearExitOnRestore(), []);
@@ -538,7 +539,7 @@ export default function App() {
       {welcome && <Welcome reduced={reduced} lite={lite} onDone={endWelcome} />}
       {gate && <ToolsGate reduced={reduced} onClose={closeGate} />}
 
-      <Launchpad dim={dim} running={running} reduced={reduced} onLaunch={launchFromCard} registerTile={wm.registerTileElement} veiled={welcome} />
+      <Launchpad dim={dim} running={running} reduced={reduced} onLaunch={launchFromCard} registerTile={wm.registerTileElement} veiled={welcome} onSearch={openSpotlight} />
 
       {/* lapisan geser layar: semua jendela ikut offset seret; posisi tetap (fixed) jendela tidak berubah */}
       <div ref={trackRef} className={resizing ? 'stage-track is-resizing' : 'stage-track'}>

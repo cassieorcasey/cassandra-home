@@ -56,6 +56,7 @@ Wajib lolos sebelum menyatakan selesai:
 | `tools/ideavaultTheme.ts` | `IV`, `IV_SHAPE`, `IV_STATE`, `ivStyle`, `contrastRatio` |
 | `tools/projects.ts`, `clock.ts` (`readZone`, `ZONE_KEY`), `readme.ts` (`absolutize`) | data project, jam/zona waktu, tautan README |
 | `lib/island.ts` | `islandTitle` (judul pulau sistem) |
+| `lib/contextMenu.ts` | menu klik kanan Vault: `menuItems` (ikon bebas: Buka · Buka di tab baru · Pindahkan; ikon grid: tanpa Pindahkan; wallpaper: Rapikan ikon · Cari app), `menuPosition` (balik + jepit `MENU_EDGE` 8), `moveStep` (panah 8 px, Shift 32 px, lewat `clampPos`) |
 | `lib/welcome.ts` | layar sambut: `shouldWelcome`, `landingBox` (kotak tujuan wordmark → tanda ◆ pulau), `WELCOME_KEY`, `WELCOME_AUTO_MS` 2400, `WELCOME_FLY_MS` 420 |
 | `lib/desk.ts` | posisi ikon Vault: `defaultLayout`, `clampPos`, `parseLayout`, `serializeLayout`, `isDrag`, `DESK_KEY`, `DRAG_THRESHOLD_PX` 6. Posisi = pusat wajah ikon sebagai pecahan 0..1 area desk |
 | `tools/poke.ts` | `shouldPoke`, `installPoke`, `POKE_MS` 640: ikon (`svg.glyph`) bergerak saat hover mouse/pen atau ditekan/disentuh; reduced motion tidak memasang apa pun |
@@ -88,6 +89,7 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
   - `.stage-track` selalu punya `transform: translateX(0px)` (bukan `none`) supaya containing block jendela fixed tidak berganti.
   - Layout effect `slideTrack` sengaja berjalan setelah layout effect jendela (anak dulu).
 - Split: `.split-line` (`splitLines` + `clampRatio`, `MIN_SPLIT` 320×200, klik dua kali = rata). Resize jendela tunggal: `resizeRect`, `.rz-e/w/s/se/sw`, `MIN_WIN`. Keduanya perilaku yang berlaku sekarang.
+- `ContextMenu.tsx`: menu klik kanan (portal ke `body`, z 50, `role="menu"`), dibuka dari `Launchpad`: klik kanan ikon/wallpaper desktop, tekan lama 500 ms pada ikon (sentuh; batal bila bergeser > 10 px), Shift+F10 / tombol menu. Masuk: opacity + scale 0.96 → 1, 120 ms (`reduced`: opacity saja). Mode Pindahkan milik `Launchpad`: `.desk-icon.is-moving` (garis putus, tanpa transform), panah menggeser lewat `left/top`, Enter/klik menyimpan (`onPlace`), Tab menyimpan, Esc membatalkan.
 - `Welcome.tsx`: layar sambut sekali per sesi browser (portal ke `body`, z 80). Berisi sapaan (`RotatingGreeting`) dan wordmark (`Split` dari `ui/SplitText.tsx` + `Squiggle`); `Launchpad` hanya menyisakan ajakan, ikon, dan `h1.sr-only`. Ditutup dengan ketuk, tombol apa pun (listener capture + `stopImmediatePropagation`), atau sendiri setelah `WELCOME_AUTO_MS`. Wordmark lalu terbang ke `.island-mark` (`landingBox` + `boxTransform`, 420 ms `EASE`) sementara latar memudar; reduced motion / lite: crossfade 120 ms. Selama tampil, pulau dan `Launchpad` `inert` (`veiled`).
 - Pintu ke Tools: `ToolsGate`, dipasang dari `App.tsx` (tombol Projects di pulau; fokus kembali ke tombol itu saat dialog ditutup). Dialog muncul sendiri sesudah layar sambut ditutup (atau saat dimuat bila sambutan sudah dilihat), kecuali referrer `/tools/`. `App` juga memasang `clearExitOnRestore` dan listener `pageshow`.
   - Hitung mundur `GATE_SECONDS` 3 dengan gelombang `liveWave` yang ditulis ke path per frame lewat ref. Saat dialog dibuka, halaman Tools di-prefetch.
@@ -211,6 +213,7 @@ Home:
 | 36 | `.island` (pulau sistem; `stageRect` menyisakan ruangnya sehingga tidak menutupi jendela) |
 | 40 | `.taskbar-slot` |
 | 45 | `.icon-flight` |
+| 50 | `.ctx-menu` (menu klik kanan, portal ke body) |
 | 80 | `.welcome` (layar sambut, portal ke body) |
 | 90 | `.gate-backdrop` (portal ke body) |
 | 100 | `.spotlight-backdrop` |
@@ -260,8 +263,9 @@ Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang men
   - Home:
     1. Layar sambut (listener capture + `stopImmediatePropagation`): tombol apa pun, termasuk Esc, hanya menutup sambutan.
     2. Dialog gate (listener capture + `stopImmediatePropagation`) membatalkan pengalihan.
-    3. Spotlight terbuka → tutup Spotlight.
-    4. Selain itu, perkecil jendela terfokus (atau jendela asal iframe) ke tabnya. Esc **tidak pernah** mengakhiri sesi.
+    3. Menu klik kanan atau mode Pindahkan (listener capture + `stopImmediatePropagation`): menutup menu / membatalkan pindah.
+    4. Spotlight terbuka → tutup Spotlight.
+    5. Selain itu, perkecil jendela terfokus (atau jendela asal iframe) ke tabnya. Esc **tidak pernah** mengakhiri sesi.
   - Tools:
     1. Listener capture IdeaVault: menu Unggah ditutup; `ImportSheet` dibatalkan; sheet detail mengikuti `escAction`: `close-sheet`, `swallow` (sheet masih beranimasi keluar, jadi Esc kedua tidak menembus), atau `hold` (suntingan belum disimpan: sheet ditahan dan diberi tanda).
     2. Semua langkah di atas memanggil `preventDefault`. `ToolsDesktop` mengabaikan `defaultPrevented`, sama seperti `ProjectsContent` yang memakai Esc untuk mengosongkan pencarian.

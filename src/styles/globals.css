@@ -986,6 +986,105 @@ body.page-is-exiting {
 .desk-icon.is-dragging .app-card {
   cursor: grabbing;
 }
+/* mode Pindahkan (keyboard): garis putus di wajah ikon, tanpa transform */
+.desk-icon.is-moving {
+  z-index: 1;
+}
+.desk-icon.is-moving .app-card .app-card-face {
+  /* mengalahkan outline fokus kartu: garis putus menandai mode Pindahkan */
+  outline: 2px dashed var(--ink-2);
+  outline-offset: 4px;
+}
+/* tekan lama membuka menu kita, bukan pratinjau tautan/pilihan teks iOS */
+.app-card {
+  -webkit-touch-callout: none;
+}
+
+/* ---- menu klik kanan (ContextMenu, portal ke body): bahasa permukaan pulau ---- */
+.ctx-menu {
+  position: fixed;
+  z-index: 50;
+  min-width: 184px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: 14px;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  backdrop-filter: blur(18px) saturate(135%);
+  /* tepi lewat box-shadow, bukan border (sama dengan pulau) */
+  box-shadow:
+    0 0 0 1px var(--card-border),
+    var(--shadow);
+}
+.ctx-item {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--ink);
+  font: 600 14px var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+.ctx-item:hover,
+.ctx-item:focus-visible,
+.ctx-item:focus {
+  background: rgba(var(--control), 0.12);
+  outline: none;
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .ctx-menu {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--surface);
+  }
+  .ctx-item {
+    padding: 12px 14px;
+  }
+}
+:root[data-perf='lite'] .ctx-menu {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: var(--surface);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .ctx-menu {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--surface);
+  }
+}
+@media (prefers-contrast: more) {
+  .ctx-menu {
+    background: var(--surface);
+    box-shadow:
+      0 0 0 2px var(--ink),
+      var(--shadow);
+  }
+}
+@media (forced-colors: active) {
+  .ctx-menu {
+    background: Canvas;
+    outline: 1px solid CanvasText;
+  }
+  /* tanpa backplate otomatis: teks HighlightText tidak boleh tertutup latar Canvas */
+  .ctx-item {
+    forced-color-adjust: none;
+    background: Canvas;
+    color: CanvasText;
+  }
+  .ctx-item:hover,
+  .ctx-item:focus {
+    background: Highlight;
+    color: HighlightText;
+  }
+  .desk-icon.is-moving .app-card .app-card-face {
+    outline-color: Highlight;
+  }
+}
+
 /* app yang sedang berjalan: ikonnya terangkat 4 px; wajah (jangkar morph) tetap di tempat */
 .app-card-icon {
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
