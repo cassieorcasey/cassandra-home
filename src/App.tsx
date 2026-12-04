@@ -111,6 +111,8 @@ export default function App() {
   const [iconFlight, setIconFlight] = useState<IconFlightSpec | null>(null);
   const iconSeq = useRef(0);
   const running = useMemo(() => new Set(live.map((w) => w.id)), [live]);
+  // app berjalan yang terakhir difokus (ikon Vault berkilau, ajakan menyebut namanya)
+  const recentId = state.activeId && running.has(state.activeId) ? state.activeId : (live.at(-1)?.id ?? null);
   // tab yang berdenyut sekali saat ikon terbang / jendela yang diperkecil mendarat di sana
   const [pulse, setPulse] = useState<{ id: AppId; n: number } | null>(null);
   const pulseSeq = useRef(0);
@@ -532,7 +534,7 @@ export default function App() {
       {welcome && <Welcome reduced={reduced} lite={lite} onDone={endWelcome} />}
       {gate && <ToolsGate reduced={reduced} onClose={closeGate} />}
 
-      <Launchpad dim={dim} running={running} reduced={reduced} onLaunch={launchFromCard} registerTile={wm.registerTileElement} veiled={welcome} onSearch={openSpotlight} />
+      <Launchpad dim={dim} running={running} reduced={reduced} onLaunch={launchFromCard} registerTile={wm.registerTileElement} veiled={welcome} onSearch={openSpotlight} recentId={recentId} />
 
       {/* lapisan geser layar: semua jendela ikut offset seret; posisi tetap (fixed) jendela tidak berubah */}
       <div ref={trackRef} className={resizing ? 'stage-track is-resizing' : 'stage-track'}>

@@ -12,11 +12,13 @@ interface Props {
   app: CassandraApp;
   index: number;
   running: boolean;
+  /** App berjalan yang terakhir difokus (kilau tipis). */
+  recent?: boolean;
   onLaunch: (id: AppId) => void;
   registerTile: (id: AppId, el: HTMLElement | null) => void;
 }
 
-export function SpaceCard({ app, index, running, onLaunch, registerTile }: Props) {
+export function SpaceCard({ app, index, running, recent = false, onLaunch, registerTile }: Props) {
   const id = app.id;
 
   return (
@@ -25,9 +27,9 @@ export function SpaceCard({ app, index, running, onLaunch, registerTile }: Props
       className="app-card enter"
       data-app={id}
       data-running={running || undefined}
+      data-recent={recent || undefined}
       style={{ '--d': `${460 + index * 60}ms` } as React.CSSProperties}
       aria-label={running ? `Open ${app.name} (running): ${app.tagline}` : `Open ${app.name}: ${app.tagline}`}
-      title={app.tagline}
       onClick={() => onLaunch(id)}
     >
       <span className="app-card-face" ref={(el) => registerTile(id, el)}>
@@ -37,6 +39,10 @@ export function SpaceCard({ app, index, running, onLaunch, registerTile }: Props
         {running && <span className="app-card-dot" aria-hidden />}
       </span>
       <span className="app-card-title">{app.name}</span>
+      {/* kartu tagline saat hover / fokus keyboard (mouse & pen); pembaca layar sudah dapat dari aria-label */}
+      <span className="app-card-hint" aria-hidden>
+        {app.tagline}
+      </span>
     </button>
   );
 }

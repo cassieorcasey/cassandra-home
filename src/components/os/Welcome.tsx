@@ -24,7 +24,8 @@ function remember() {
 /**
  * Layar sambut Home, sekali per sesi browser: sapaan + wordmark "cassandra.suite" di atas
  * wallpaper. Ditutup dengan ketuk, tombol apa pun, atau sendiri setelah WELCOME_AUTO_MS; wordmark
- * lalu menyusut terbang ke tanda ◆ pulau sistem (transform + opacity) sementara latar memudar.
+ * lalu terbang ke judul tetap di halaman Vault (.hero .title; tanpa judul: ke tanda ◆ pulau)
+ * sementara latar memudar.
  * Reduced motion / mode lite: crossfade 120 ms tanpa terbang.
  */
 export function Welcome({ reduced, lite, onDone }: { reduced: boolean; lite: boolean; onDone: () => void }) {
@@ -58,27 +59,35 @@ export function Welcome({ reduced, lite, onDone }: { reduced: boolean; lite: boo
     const bg = bgRef.current;
     const greet = greetRef.current;
     const word = wordRef.current;
+    // tujuan: judul tetap di halaman (ukurannya sama); tanpa judul, menyusut ke tanda ◆ pulau
+    const hero = document.querySelector('.hero .title');
     const mark = document.querySelector('.island-mark');
     const parts = ([bg, greet, word] as (HTMLElement | null)[]).filter((el): el is HTMLElement => !!el);
     parts.forEach(cancelAnimations);
     const opts = { easing: EASE, fill: 'forwards' as const };
     const anims: Animation[] = [];
-    if (reduced || lite || !word || !mark) {
+    if (reduced || lite || !word || (!hero && !mark)) {
       for (const el of parts) anims.push(el.animate([{ opacity: 1 }, { opacity: 0 }], { ...opts, duration: WINDOW_MORPH.reducedFadeMs }));
     } else {
       const from = boxOf(word);
-      const to = boxTransform(from, landingBox(from, boxOf(mark)));
       word.style.transformOrigin = '0 0';
-      anims.push(
-        word.animate(
-          [
-            { transform: IDENTITY, opacity: 1 },
-            { transform: to, opacity: 1, offset: 0.7 },
-            { transform: to, opacity: 0 },
-          ],
-          { ...opts, duration: WELCOME_FLY_MS },
-        ),
-      );
+      if (hero) {
+        // mendarat tepat di judul halaman, yang muncul begitu layar sambut dilepas
+        const to = boxTransform(from, boxOf(hero));
+        anims.push(word.animate([{ transform: IDENTITY }, { transform: to }], { ...opts, duration: WELCOME_FLY_MS }));
+      } else if (mark) {
+        const to = boxTransform(from, landingBox(from, boxOf(mark)));
+        anims.push(
+          word.animate(
+            [
+              { transform: IDENTITY, opacity: 1 },
+              { transform: to, opacity: 1, offset: 0.7 },
+              { transform: to, opacity: 0 },
+            ],
+            { ...opts, duration: WELCOME_FLY_MS },
+          ),
+        );
+      }
       if (bg) anims.push(bg.animate([{ opacity: 1 }, { opacity: 0 }], { ...opts, duration: WELCOME_FLY_MS }));
       if (greet) anims.push(greet.animate([{ opacity: 1 }, { opacity: 0 }], { ...opts, duration: WELCOME_FLY_MS / 2 }));
     }

@@ -3,6 +3,9 @@ import { apps } from '../../config/apps.config';
 import { EASE, WINDOW_MORPH } from '../../config/motion';
 import type { AppId } from '../../types/os';
 import { Split } from '../ui/SplitText';
+import { Squiggle } from '../ui/Squiggle';
+import { usePerfLite } from '../../hooks/usePerfLite';
+import { lightOffset, promptFor } from '../../lib/vault';
 import { clampPos, defaultLayout, DESK_KEY, parseLayout, serializeLayout, type DeskLayout, type DeskPos } from '../../lib/desk';
 import { DeskIcon, DESK_ICON_BOX } from './DeskIcon';
 import { ContextMenu } from './ContextMenu';
@@ -27,9 +30,9 @@ interface Props {
   veiled: boolean;
   /** "Cari app" di menu wallpaper: buka Spotlight. */
   onSearch: () => void;
+  /** App berjalan yang terakhir difokus (kilau tipis di ikonnya, namanya disebut di ajakan). */
+  recentId: AppId | null;
 }
-
-const PROMPT = 'Which app are you opening today?';
 
 /** Ponsel / layar sentuh: ikon tersusun sebagai grid tenang tanpa seret. */
 const GRID_QUERY = '(max-width: 767px), (pointer: coarse)';
@@ -58,8 +61,24 @@ function saveLayout(l: DeskLayout) {
 
 export const Launchpad = memo(LaunchpadView);
 
-function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled, onSearch }: Props) {
+function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled, onSearch, recentId }: Props) {
   const hidden = dim !== 'none' || veiled;
+  const lite = usePerfLite();
+  const recentName = recentId ? (apps.find((a) => a.id === recentId)?.name ?? null) : null;
+  // jam lokal untuk sapaan; diperbarui saat tab kembali terlihat (pagi → siang → malam)
+  const [hour, setHour] = useState(() => new Date().getHours());
+  useEffect(() => {
+    const sync = () => {
+      if (document.visibilityState === 'visible') setHour(new Date().getHours());
+    };
+    document.addEventListener('visibilitychange', sync);
+    window.addEventListener('pageshow', sync);
+    return () => {
+      document.removeEventListener('visibilitychange', sync);
+      window.removeEventListener('pageshow', sync);
+    };
+  }, []);
+  const prompt = promptFor(hour, recentName);
   // fitur unggulan di depan, sisanya mengikuti urutan registri
   const ordered = [...apps.filter((a) => a.featured), ...apps.filter((a) => !a.featured)];
 
@@ -92,6 +111,31 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled, 
     setLayout((l) => ({ ...l, [id]: pos }));
   }, []);
   // layar berubah ukuran / diputar: posisi dijepit kembali ke dalam area (tidak disimpan)
+  // ---- sorot lavender mengikuti kursor (mouse/pen, desktop bebas); dimatikan di lite & reduced motion
+  const lit = free && !reduced && !lite;
+  const lightRef = useRef<HTMLDivElement>(null);
+  const lightRaf = useRef(0);
+  const lightAt = useRef({ x: 0, y: 0 });
+  useEffect(() => () => cancelAnimationFrame(lightRaf.current), []);
+  const moveLight = (e: React.PointerEvent) => {
+    if (e.pointerType === 'touch') return;
+    const el = areaRef.current;
+    const light = lightRef.current;
+    if (!el || !light) return;
+    const r = el.getBoundingClientRect();
+    lightAt.current = lightOffset(e.clientX, e.clientY, { left: r.left, top: r.top, width: r.width, height: r.height });
+    light.classList.add('is-on');
+    // digabung per frame, seperti seret ikon
+    if (!lightRaf.current) {
+      lightRaf.current = requestAnimationFrame(() => {
+        lightRaf.current = 0;
+        const { x, y } = lightAt.current;
+        light.style.transform = `translate(${x}px, ${y}px)`;
+      });
+    }
+  };
+  const hideLight = () => lightRef.current?.classList.remove('is-on');
+
   const posOf = (id: AppId) => (area.w > 0 ? clampPos(layout[id], area, DESK_ICON_BOX) : layout[id]);
 
   // ---- menu klik kanan (ikon & wallpaper) dan mode Pindahkan lewat keyboard
@@ -179,7 +223,7 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled, 
       onContextMenu={(e) => {
         // wallpaper desktop (bukan ikon, bukan teks ajakan); ponsel memakai menu bawaan
         const t = e.target as Element;
-        if (!free || t.closest('.desk-icon, .prompt')) return;
+        if (!free || t.closest('.desk-icon, .prompt, .title')) return;
         e.preventDefault();
         returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setMoving(null);
@@ -195,17 +239,32 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled, 
       }}
     >
       <section className="hero">
-        {/* wordmark & sapaan ada di layar sambut (Welcome); judul halaman tetap untuk pembaca layar */}
         <h1 className="sr-only">cassandra.suite</h1>
+        {/* wordmark tetap di halaman; layar sambut mendarat di kotak ini (disembunyikan selama veiled) */}
+        <div className={veiled ? 'title is-veiled' : 'title'} lang="en" aria-hidden>
+          <span className="title-word">
+            <Split text="cassandra" gradient />
+            <Squiggle reduced={reduced} />
+          </span>
+          <span className="title-suffix">
+            <Split text=".suite" />
+          </span>
+        </div>
 
-        {/* dipasang ulang saat layar sambut terbuka, supaya huruf ajakan masuk di depan mata */}
-        <p key={veiled ? 'veiled' : 'shown'} className="prompt" lang="en">
-          <Split text={PROMPT} delay={veiled ? 420 : 120} />
+        {/* dipasang ulang saat layar sambut terbuka / teksnya berganti, supaya huruf masuk di depan mata */}
+        <p key={`${veiled ? 'veiled' : 'shown'}-${prompt}`} className="prompt" lang="en">
+          <Split text={prompt} delay={veiled ? 420 : 120} />
         </p>
 
         <section className="quick-apps" aria-label="Vault" lang="en">
           {/* urutan DOM tetap urutan app: Tab & pembaca layar lurus Lemma → Wishy, apa pun posisi visualnya */}
-          <div ref={areaRef} className={free ? 'quick-apps-grid is-free' : 'quick-apps-grid'}>
+          <div
+            ref={areaRef}
+            className={free ? 'quick-apps-grid is-free' : 'quick-apps-grid'}
+            onPointerMove={lit ? moveLight : undefined}
+            onPointerLeave={lit ? hideLight : undefined}
+          >
+            {lit && <div ref={lightRef} className="desk-light" aria-hidden />}
             {ordered.map((app, i) => (
               <DeskIcon
                 key={app.id}
@@ -220,6 +279,7 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled, 
                 onPlace={place}
                 onMenu={openIconMenu}
                 moving={moving?.id === app.id}
+                recent={recentId === app.id}
               />
             ))}
           </div>

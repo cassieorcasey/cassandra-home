@@ -27,6 +27,8 @@ interface Props {
   onMenu: (id: AppId, x: number, y: number) => void;
   /** Mode Pindahkan (keyboard) sedang aktif untuk ikon ini. */
   moving: boolean;
+  /** App berjalan yang terakhir difokus: kilau tipis di belakang ikon. */
+  recent: boolean;
 }
 
 type Drag = { pointer: number; x0: number; y0: number; dx: number; dy: number; on: boolean };
@@ -45,7 +47,7 @@ const topOf = (p: DeskPos) => `calc(${(p.y * 100).toFixed(3)}% - ${HALF_FACE}px)
  * bebas di area desk dan bisa diseret dengan mouse/pen. Seret ditulis langsung ke style sekali per
  * frame; React baru diberi tahu saat dilepas. Klik di bawah ambang isDrag tetap membuka app.
  */
-export const DeskIcon = memo(function DeskIcon({ app, index, running, onLaunch, registerTile, pos, free, getArea, onPlace, onMenu, moving }: Props) {
+export const DeskIcon = memo(function DeskIcon({ app, index, running, onLaunch, registerTile, pos, free, getArea, onPlace, onMenu, moving, recent }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const raf = useRef(0);
@@ -170,7 +172,7 @@ export const DeskIcon = memo(function DeskIcon({ app, index, running, onLaunch, 
         e.stopPropagation();
       }}
     >
-      <SpaceCard app={app} index={index} running={running} onLaunch={onLaunch} registerTile={registerTile} />
+      <SpaceCard app={app} index={index} running={running} recent={recent} onLaunch={onLaunch} registerTile={registerTile} />
     </div>
   );
 });

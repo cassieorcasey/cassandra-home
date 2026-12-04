@@ -39,7 +39,7 @@ The tab pill on Home switches between them. Choosing Projects opens a dialog wit
 
 ### Home: the Vault
 
-The Vault shows each app as a glass icon with its name underneath. A green dot marks an app whose session is still running.
+The Vault opens with the cassandra.suite wordmark and a greeting that follows the time of day, or names the app you left open. Each app is a glass icon with its name underneath; hover it to read its tagline. A breathing green dot marks an app whose session is still running, and a soft lavender light follows the cursor.
 
 Opening an app:
 
@@ -179,7 +179,7 @@ Pil tab di Home berpindah di antara keduanya. Memilih Projects membuka dialog de
 
 ### Home: Vault
 
-Vault menampilkan tiap aplikasi sebagai ikon kaca dengan namanya di bawah. Titik hijau menandai aplikasi yang sesinya masih berjalan.
+Vault dibuka dengan wordmark cassandra.suite dan sapaan yang mengikuti waktu, atau menyebut app yang masih terbuka. Tiap aplikasi tampil sebagai ikon kaca dengan namanya di bawah; arahkan kursor untuk membaca taglinenya. Titik hijau yang bernapas menandai aplikasi yang sesinya masih berjalan, dan cahaya lavender lembut mengikuti kursor.
 
 Membuka aplikasi:
 

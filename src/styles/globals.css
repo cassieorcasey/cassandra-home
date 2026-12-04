@@ -32,10 +32,11 @@
   --swatch-subset: #d4fdeb;
   --swatch-wishy: #efddea;
 
-  /* "cassandra": gradasi slate-mint mineral, kiri, tengah (55%), kanan; semuanya ≥ 5:1 di #fcfbfd */
-  --brand-a: #54687d; /* 5.6:1 */
-  --brand-m: #4e7375; /* 5.1:1 */
-  --brand-b: #43756c; /* 5.1:1 */
+  /* "cassandra": Lavender Frost (terinspirasi lavender iPhone 17), kiri, tengah (55%), kanan:
+     lavender bingkai → lilac → mist blue; teks besar, semuanya ≥ 3:1 di #fcfbfd */
+  --brand-a: #7b6aa6; /* 4.6:1 */
+  --brand-m: #8f7bb5; /* 3.6:1 */
+  --brand-b: #6f78a8; /* 4.1:1 */
 
   /* Frosted Mineral Tile: kaca */
   --glass-surface: rgba(255, 255, 255, 0.56);
@@ -48,8 +49,9 @@
   --control: 114, 100, 104; /* kanal RGB tombol bulat & pegangan */
 
   /* Wallpaper */
-  --wp-glow-a: rgba(201, 211, 224, 0.38);
-  --wp-glow-b: rgba(212, 253, 235, 0.32);
+  --wp-glow-a: rgba(227, 219, 238, 0.55); /* lavender buram */
+  --wp-glow-b: rgba(223, 230, 238, 0.5); /* mist blue */
+  --glow-lavender: rgba(236, 230, 244, 0.9); /* sorot kursor & kilau app terakhir */
   --wp-step: #f8f3f7;
 
   --font-display: 'Unbounded', system-ui, sans-serif;
@@ -83,9 +85,9 @@
     --bg-mid: #231c24;
     --bg-bottom: #2a2130;
 
-    --brand-a: #a9bccf;
-    --brand-m: #9cc4c3;
-    --brand-b: #8fd3bf;
+    --brand-a: #e3dbee;
+    --brand-m: #d8cfe6;
+    --brand-b: #c9d3e6;
 
     /* tile tetap terang agar ikon (dirancang untuk latar terang) tetap kontras */
     --glass-surface: rgba(255, 255, 255, 0.86);
@@ -94,8 +96,9 @@
     --tile-ink: #2b252c;
     --control: 239, 230, 236;
 
-    --wp-glow-a: rgba(84, 104, 125, 0.22);
-    --wp-glow-b: rgba(67, 117, 108, 0.18);
+    --wp-glow-a: rgba(143, 123, 181, 0.18);
+    --wp-glow-b: rgba(111, 120, 168, 0.16);
+    --glow-lavender: rgba(143, 123, 181, 0.22);
     --wp-step: #1c171f;
   }
 }
@@ -358,6 +361,13 @@ body {
   font-size: clamp(17px, 2.2vw, 20px);
   font-weight: 600;
   color: var(--ink-2);
+}
+/* ponsel: ajakan berganti panjang (sapaan ↔ "Welcome back…"); tinggi 2 baris dicadangkan supaya ikon tidak bergeser */
+@media (max-width: 767px) {
+  .hero .prompt {
+    line-height: 1.3;
+    min-height: 2.6em;
+  }
 }
 
 /* ---- layar sambut (Welcome, sekali per sesi): sapaan + wordmark di atas wallpaper ---- */
@@ -1185,6 +1195,184 @@ body.page-is-exiting {
   line-height: 1.2;
   color: var(--ink);
   text-align: center;
+}
+
+/* ---- Vault hidup: judul tetap, sorot kursor, kartu tagline, titik berdenyut, kilau app terakhir ---- */
+/* judul tetap di hero; selama layar sambut tampil disembunyikan (wordmark sambutan mendarat di sini) */
+.hero .title {
+  position: relative;
+  filter: drop-shadow(0 6px 18px var(--glow-lavender));
+}
+.hero .title.is-veiled {
+  visibility: hidden;
+}
+/* squiggle bergoyang sekali saat kursor lewat di atas judul */
+@keyframes squiggle-wiggle {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-1.5px) translateY(0.5px);
+  }
+  75% {
+    transform: translateX(1.5px) translateY(-0.5px);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .hero .title:hover .squiggle {
+    animation: squiggle-wiggle 600ms cubic-bezier(0.16, 1, 0.3, 1) 1;
+  }
+}
+
+/* sorot lavender: satu lapisan, hanya transform (posisi) + opacity (masuk/keluar); LIGHT_SIZE = 420 */
+.desk-light {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--glow-lavender) 0%, transparent 65%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.desk-light.is-on {
+  opacity: 1;
+}
+
+/* kartu tagline (mouse & pen): muncul di bawah nama setelah jeda singkat */
+.app-card {
+  position: relative;
+}
+.app-card-hint {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  z-index: 2;
+  width: max-content;
+  max-width: 200px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font: 600 12px/1.3 var(--font-body);
+  color: var(--ink-2);
+  text-align: center;
+  white-space: normal;
+  background: var(--glass-bg);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  box-shadow:
+    inset 0 1px 0 var(--tile-inset),
+    0 0 0 1px var(--card-border),
+    0 6px 16px -6px var(--glass-shadow);
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  pointer-events: none;
+  transition:
+    opacity 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .app-card:hover .app-card-hint,
+  .app-card:focus-visible .app-card-hint {
+    opacity: 1;
+    transform: translate(-50%, 0);
+    transition-delay: 300ms;
+  }
+}
+/* ponsel / sentuh: tanpa kartu tagline */
+@media (max-width: 767px), (pointer: coarse) {
+  .app-card-hint {
+    display: none;
+  }
+}
+:root[data-perf='lite'] .app-card-hint {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: var(--surface);
+}
+
+/* titik "sedang berjalan" bernapas pelan */
+@keyframes dot-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 0.7;
+  }
+}
+.app-card-dot {
+  animation: dot-breathe 2.4s ease-in-out infinite;
+}
+:root[data-perf='lite'] .app-card-dot {
+  animation: none;
+}
+
+/* app berjalan yang terakhir difokus: kilau lavender statis di belakang ikon */
+.app-card[data-recent] .app-card-face {
+  isolation: isolate;
+}
+.app-card[data-recent] .app-card-face::before {
+  content: '';
+  position: absolute;
+  inset: -14px;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--glow-lavender) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero .title:hover .squiggle,
+  .app-card-dot {
+    animation: none;
+  }
+  .desk-light,
+  .app-card-hint {
+    transition: opacity 120ms linear;
+  }
+  .app-card-hint,
+  .app-card:hover .app-card-hint,
+  .app-card:focus-visible .app-card-hint {
+    transform: translate(-50%, 0);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app-card-hint {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--surface);
+  }
+}
+@media (prefers-contrast: more) {
+  .app-card-hint {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 0 0 1px var(--ink-2);
+  }
+}
+@media (forced-colors: active) {
+  .desk-light,
+  .app-card[data-recent] .app-card-face::before {
+    display: none;
+  }
+  .hero .title {
+    filter: none;
+  }
+  .app-card-hint {
+    forced-color-adjust: none;
+    background: Canvas;
+    color: CanvasText;
+    outline: 1px solid CanvasText;
+    box-shadow: none;
+  }
+}
+:root[data-perf='lite'] .hero .title {
+  filter: none;
 }
 @media (forced-colors: active) {
   .app-card:focus-visible .app-card-face {
