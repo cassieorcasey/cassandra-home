@@ -5,7 +5,7 @@ import type { AppId } from '../../types/os';
 import { Split } from '../ui/SplitText';
 import { Squiggle } from '../ui/Squiggle';
 import { usePerfLite } from '../../hooks/usePerfLite';
-import { lightOffset, promptFor } from '../../lib/vault';
+import { followStep, lightOffset, promptFor } from '../../lib/vault';
 import { clampPos, defaultLayout, DESK_KEY, parseLayout, serializeLayout, type DeskLayout, type DeskPos } from '../../lib/desk';
 import { DeskIcon, DESK_ICON_BOX } from './DeskIcon';
 import { ContextMenu } from './ContextMenu';
@@ -33,6 +33,10 @@ interface Props {
   /** App berjalan yang terakhir difokus (kilau tipis di ikonnya, namanya disebut di ajakan). */
   recentId: AppId | null;
 }
+
+/** Gelombang naik ikon setelah layar sambut dilepas (kurva EASE jendela). */
+const REVEAL_MS = 520;
+const REVEAL_STAGGER_MS = 45;
 
 /** Ponsel / layar sentuh: ikon tersusun sebagai grid tenang tanpa seret. */
 const GRID_QUERY = '(max-width: 767px), (pointer: coarse)';
@@ -79,6 +83,23 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled, 
     };
   }, []);
   const prompt = promptFor(hour, recentName);
+
+  // layar sambut baru dilepas: ikon naik bersama ajakan dalam satu gelombang (transform + opacity)
+  const wasVeiled = useRef(veiled);
+  useEffect(() => {
+    const was = wasVeiled.current;
+    wasVeiled.current = veiled;
+    if (!was || veiled || reduced || lite) return;
+    const cards = areaRef.current?.querySelectorAll<HTMLElement>('.app-card');
+    cards?.forEach((el, i) => {
+      el.animate([{ opacity: 0, transform: 'translateY(14px) scale(0.97)' }, { opacity: 1, transform: 'none' }], {
+        duration: REVEAL_MS,
+        delay: 140 + i * REVEAL_STAGGER_MS,
+        easing: EASE,
+        fill: 'backwards',
+      });
+    });
+  }, [veiled, reduced, lite]);
   // fitur unggulan di depan, sisanya mengikuti urutan registri
   const ordered = [...apps.filter((a) => a.featured), ...apps.filter((a) => !a.featured)];
 
@@ -115,26 +136,49 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled, 
   const lit = free && !reduced && !lite;
   const lightRef = useRef<HTMLDivElement>(null);
   const lightRaf = useRef(0);
-  const lightAt = useRef({ x: 0, y: 0 });
+  /** Posisi kursor (tujuan) dan posisi sorot yang sedang menyusul; null = sorot sedang padam. */
+  const lightTarget = useRef({ x: 0, y: 0 });
+  const lightPos = useRef<{ x: number; y: number } | null>(null);
+  const lightLast = useRef(0);
   useEffect(() => () => cancelAnimationFrame(lightRaf.current), []);
+  const lightTick = (now: number) => {
+    const light = lightRef.current;
+    const pos = lightPos.current;
+    if (!light || !pos) {
+      lightRaf.current = 0;
+      return;
+    }
+    const next = followStep(pos, lightTarget.current, Math.min(64, now - lightLast.current));
+    lightLast.current = now;
+    lightPos.current = next;
+    light.style.transform = `translate(${next.x}px, ${next.y}px)`;
+    const t = lightTarget.current;
+    // berhenti begitu tiba: tidak ada loop rAF yang berputar saat kursor diam
+    lightRaf.current = next.x === t.x && next.y === t.y ? 0 : requestAnimationFrame(lightTick);
+  };
   const moveLight = (e: React.PointerEvent) => {
     if (e.pointerType === 'touch') return;
     const el = areaRef.current;
     const light = lightRef.current;
     if (!el || !light) return;
     const r = el.getBoundingClientRect();
-    lightAt.current = lightOffset(e.clientX, e.clientY, { left: r.left, top: r.top, width: r.width, height: r.height });
-    light.classList.add('is-on');
-    // digabung per frame, seperti seret ikon
+    lightTarget.current = lightOffset(e.clientX, e.clientY, { left: r.left, top: r.top, width: r.width, height: r.height });
+    if (!lightPos.current) {
+      // menyala di bawah kursor (tidak meluncur dari posisi terakhir), lalu memudar masuk
+      lightPos.current = { ...lightTarget.current };
+      light.style.transform = `translate(${lightTarget.current.x}px, ${lightTarget.current.y}px)`;
+      light.classList.add('is-on');
+      return;
+    }
     if (!lightRaf.current) {
-      lightRaf.current = requestAnimationFrame(() => {
-        lightRaf.current = 0;
-        const { x, y } = lightAt.current;
-        light.style.transform = `translate(${x}px, ${y}px)`;
-      });
+      lightLast.current = performance.now();
+      lightRaf.current = requestAnimationFrame(lightTick);
     }
   };
-  const hideLight = () => lightRef.current?.classList.remove('is-on');
+  const hideLight = () => {
+    lightPos.current = null;
+    lightRef.current?.classList.remove('is-on');
+  };
 
   const posOf = (id: AppId) => (area.w > 0 ? clampPos(layout[id], area, DESK_ICON_BOX) : layout[id]);
 
@@ -253,7 +297,8 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled, 
 
         {/* dipasang ulang saat layar sambut terbuka / teksnya berganti, supaya huruf masuk di depan mata */}
         <p key={`${veiled ? 'veiled' : 'shown'}-${prompt}`} className="prompt" lang="en">
-          <Split text={prompt} delay={veiled ? 420 : 120} />
+          {/* kalimat panjang: jeda antarhuruf pendek supaya masuk sebagai satu gelombang, tidak merayap */}
+          <Split text={prompt} delay={120} step={14} />
         </p>
 
         <section className="quick-apps" aria-label="Vault" lang="en">

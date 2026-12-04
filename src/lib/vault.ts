@@ -23,3 +23,17 @@ export function lightOffset(px: number, py: number, area: Box): { x: number; y: 
   const y = Math.min(Math.max(py - area.top, 0), area.height);
   return { x: x - LIGHT_SIZE / 2, y: y - LIGHT_SIZE / 2 };
 }
+
+/** Konstanta waktu pelambatan sorot (ms): ±63% jarak tertutup tiap 70 ms, tiba < 400 ms. */
+export const LIGHT_FOLLOW_MS = 70;
+
+/**
+ * Satu langkah sorot menyusul kursor (pelambatan eksponensial, tidak bergantung frame rate):
+ * frame panjang tidak melewati kursor, dan sisa < 0,5 px langsung ditempelkan supaya loop berhenti.
+ */
+export function followStep(cur: { x: number; y: number }, target: { x: number; y: number }, dtMs: number): { x: number; y: number } {
+  const k = 1 - Math.exp(-Math.max(0, dtMs) / LIGHT_FOLLOW_MS);
+  const x = cur.x + (target.x - cur.x) * k;
+  const y = cur.y + (target.y - cur.y) * k;
+  return Math.hypot(target.x - x, target.y - y) < 0.5 ? { ...target } : { x, y };
+}

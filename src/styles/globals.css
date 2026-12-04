@@ -254,6 +254,9 @@ body {
 .launchpad {
   position: fixed;
   inset: 0;
+  /* sorot kursor & kartu tagline boleh melewati tepi kanan, tetapi tidak boleh membuat halaman
+     bisa digeser ke samping (dulu terjadi di layar ≤ 1600 px) */
+  overflow-x: clip;
   /* ruang pulau sistem (= ISLAND_RESERVED_DESKTOP / _MOBILE) di atas hero */
   --island-space: 56px;
   padding-top: calc(var(--island-space) + env(safe-area-inset-top, 0px));
@@ -439,7 +442,7 @@ body {
 }
 .ch {
   display: inline-block;
-  animation: ch-in 700ms cubic-bezier(0.2, 0, 0, 1) calc(var(--i) * 55ms + var(--d0, 160ms)) backwards;
+  animation: ch-in 700ms cubic-bezier(0.2, 0, 0, 1) calc(var(--i) * var(--step, 55ms) + var(--d0, 160ms)) backwards;
 }
 @keyframes ch-in {
   from {
@@ -1130,20 +1133,37 @@ body.page-is-exiting {
   display: grid;
   place-items: center;
   border-radius: calc(var(--face) * 0.28125);
-  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
+  /* lapisan bayangan hover (::after) di belakang ikon tetap di dalam wajah */
+  isolation: isolate;
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+/* bayangan hover lebih dalam: lapisan tetap yang hanya memudar (opacity di compositor), bukan
+   transisi box-shadow yang menggambar ulang ikon setiap frame */
+.app-card-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow:
+    0 14px 28px -10px var(--glass-shadow),
+    0 10px 22px -12px rgba(74, 63, 66, 0.22);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 /* ikon mengikuti ukuran kartu (mengalahkan --tile inline dari AppTile) */
 .app-card .app-tile {
   --tile: var(--face) !important;
 }
-.app-card:hover .app-card-face {
-  transform: translateY(-2px) scale(1.04);
-}
-.app-card:hover .app-tile {
-  box-shadow:
-    0 14px 28px -10px var(--glass-shadow),
-    0 10px 22px -12px rgba(74, 63, 66, 0.22),
-    inset 0 1px 1px var(--tile-inset);
+/* hanya perangkat yang benar-benar bisa hover: di layar sentuh hover tidak "tertinggal" setelah ketuk */
+@media (hover: hover) and (pointer: fine) {
+  .app-card:hover .app-card-face {
+    transform: translateY(-3px) scale(1.04);
+  }
+  .app-card:hover .app-card-face::after {
+    opacity: 1;
+  }
 }
 .app-card:active .app-card-face {
   transform: scale(0.95);
@@ -1291,9 +1311,6 @@ body.page-is-exiting {
 }
 
 /* app berjalan yang terakhir difokus: kilau lavender statis di belakang ikon */
-.app-card[data-recent] .app-card-face {
-  isolation: isolate;
-}
 .app-card[data-recent] .app-card-face::before {
   content: '';
   position: absolute;

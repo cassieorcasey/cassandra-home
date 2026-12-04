@@ -14,7 +14,7 @@ function gradientAt(t: number) {
  * spasi antarkata, bukan di antara dua huruf inline-block (dulu "toda / y?" di 320 px).
  * Indeks --i tetap dihitung atas seluruh teks (spasi ikut) agar urutan animasi tidak berubah.
  */
-export function Split({ text, delay = 160, gradient = false }: { text: string; delay?: number; gradient?: boolean }) {
+export function Split({ text, delay = 160, gradient = false, step }: { text: string; delay?: number; gradient?: boolean; /** Jeda antarhuruf (ms); bawaan 55 di CSS. */ step?: number }) {
   const chars = [...text];
   const n = chars.length;
   const words: { start: number; chars: string[] }[] = [];
@@ -41,6 +41,7 @@ export function Split({ text, delay = 160, gradient = false }: { text: string; d
                       {
                         '--i': i,
                         '--d0': `${delay}ms`,
+                        ...(step !== undefined && { '--step': `${step}ms` }),
                         // gradasi per huruf: tetap utuh selama tiap huruf beranimasi sendiri-sendiri
                         ...(gradient && { color: gradientAt(i / Math.max(1, n - 1)) }),
                       } as React.CSSProperties

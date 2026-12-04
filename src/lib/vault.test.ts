@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { LIGHT_SIZE, lightOffset, promptFor } from './vault';
+import { followStep, LIGHT_SIZE, lightOffset, promptFor } from './vault';
 
 test('prompt greets by time of day', () => {
   expect(promptFor(8, null)).toBe('Good morning, which app are you opening?');
@@ -30,4 +30,26 @@ test('light centers on the pointer inside the area', () => {
 test('light is clamped to the area edges', () => {
   expect(lightOffset(0, 0, area)).toEqual({ x: -LIGHT_SIZE / 2, y: -LIGHT_SIZE / 2 });
   expect(lightOffset(5000, 5000, area)).toEqual({ x: 800 - LIGHT_SIZE / 2, y: 400 - LIGHT_SIZE / 2 });
+});
+
+test('light eases toward the pointer instead of jumping', () => {
+  const next = followStep({ x: 0, y: 0 }, { x: 100, y: 0 }, 16);
+  expect(next.x).toBeGreaterThan(0);
+  expect(next.x).toBeLessThan(100);
+  expect(next.y).toBe(0);
+});
+
+test('light catches up within a few hundred ms', () => {
+  let p = { x: 0, y: 0 };
+  for (let t = 0; t < 400; t += 16) p = followStep(p, { x: 100, y: 50 }, 16);
+  expect(p).toEqual({ x: 100, y: 50 });
+});
+
+test('light snaps when it is under half a pixel away', () => {
+  expect(followStep({ x: 99.8, y: 10 }, { x: 100, y: 10 }, 16)).toEqual({ x: 100, y: 10 });
+});
+
+test('a long frame does not overshoot the pointer', () => {
+  const next = followStep({ x: 0, y: 0 }, { x: 100, y: 0 }, 1000);
+  expect(next.x).toBeLessThanOrEqual(100);
 });
