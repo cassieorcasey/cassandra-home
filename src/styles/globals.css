@@ -600,6 +600,12 @@ body {
     background-color 160ms ease,
     color 160ms ease;
 }
+/* di desktop Projects, Vault adalah tautan kembali ke Home */
+.home-tab {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
 .home-tab:not(.is-active):hover,
 .island-search:hover {
   color: var(--ink);

@@ -46,26 +46,6 @@
   fill: var(--tw-hill-1);
 }
 
-.tools-home {
-  position: fixed;
-  z-index: 20;
-  top: calc(16px + env(safe-area-inset-top, 0px));
-  left: 16px;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  color: var(--ink);
-  background: var(--surface-card);
-  border: 1px solid var(--card-border);
-  box-shadow: var(--shadow-mauve);
-  transition: transform 180ms var(--ease-tile);
-}
-.tools-home:hover {
-  transform: scale(1.05);
-}
-.tools-home:focus-visible,
 .tools-folder:focus-visible .tools-folder-card,
 .tools-clock-date:focus-visible,
 .tool-window :focus-visible {
@@ -81,7 +61,8 @@
   flex-direction: column;
   align-items: center;
   gap: clamp(28px, 6vh, 56px);
-  padding: calc(clamp(40px, 10vh, 96px) + env(safe-area-inset-top, 0px)) 20px 48px;
+  /* minimum 64: jam tetap di bawah pulau sistem (56) di layar pendek */
+  padding: calc(clamp(64px, 10vh, 96px) + env(safe-area-inset-top, 0px)) 20px 48px;
 }
 
 /* ---- masuk pertama kali: jam lalu folder, bertahap ---- */
@@ -2576,7 +2557,6 @@
   .glyph.is-poked * {
     animation: none;
   }
-  .tools-home,
   .tools-folder-card,
   .fm-item-bg,
   .tools-clock {
@@ -2610,14 +2590,12 @@
     transition: none;
   }
 
-  .tools-home:hover,
   .tools-folder:hover .tools-folder-card,
   .tools-folder:active .tools-folder-card {
     transform: none;
   }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .tools-home,
   .tools-folder-card,
   .pp-search,
   .pp-item,
@@ -2663,7 +2641,6 @@
     color: HighlightText;
   }
   .tools-folder-card,
-  .tools-home,
   .tool-window,
   .fm-bg,
   .dock-bg,

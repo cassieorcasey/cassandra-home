@@ -86,6 +86,18 @@ test('dragging keeps the window reachable', () => {
   expect(clampDrag({ ...r, x: -900, y: -50 }, VP)).toEqual({ ...r, x: -400, y: 10 });
 });
 
+test('dragging never lifts the header under the system island', () => {
+  const r = { x: 100, y: 0, w: 480, h: 680 };
+  expect(clampDrag({ ...r, y: 20 }, VP, 56)).toEqual({ ...r, y: 56 });
+  expect(clampDrag({ ...r, y: 300 }, VP, 56)).toEqual({ ...r, y: 300 });
+});
+
+test('island room in the top inset puts windows below the island', () => {
+  // ruang pulau Home: 56 desktop (16 + 40), 48 ponsel (10 + 38)
+  expect(layoutWindows(VP, [S, S], false, { top: 40, bottom: 0 })[0].y).toBe(56);
+  expect(layoutWindows(PH, [S], true, { top: 38, bottom: 0 })[0].y).toBe(48);
+});
+
 test('resizing from edges and corners, never under 320 × 260', () => {
   const r = { x: 100, y: 100, w: 480, h: 680 };
   expect(resizeBounds(r, 'e', 40, 0)).toEqual({ ...r, w: 520 });

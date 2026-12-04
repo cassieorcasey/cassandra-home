@@ -1,8 +1,9 @@
 import { useReducedMotion } from 'motion/react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { MOBILE_MAX } from '../hooks/useViewport';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { islandReserve, MOBILE_MAX } from '../hooks/useViewport';
+import { Island } from '../components/os/Island';
 import { boxTransform, cancelAnimations, IDENTITY, type Box } from '../lib/flip';
-import { clearExitOnRestore, leaveTo } from '../lib/leave';
+import { clearExitOnRestore } from '../lib/leave';
 import { Clock } from './Clock';
 import { CalculatorTool } from './CalculatorTool';
 import { IdeaVaultTool } from './IdeaVaultTool';
@@ -21,7 +22,9 @@ import {
   DOCK_MORPH_MS,
   DOCK_SPACE,
   DOCK_STAGGER_MS,
+  EDGE,
   layoutZones,
+  PHONE_EDGE,
   rectToBox,
   windowRect,
   zoneForNew,
@@ -207,8 +210,14 @@ function FolderIcon({ kind }: { kind: Folder }) {
 /** Desktop Tools: jam, folder Projects (perkenalan) dan Tools (langsung berjalan), jendela, dock. */
 export function ToolsDesktop() {
   const reduced = !!useReducedMotion();
-  const vp = useViewport();
-  const mobile = vp.w <= MOBILE_MAX;
+  const raw = useViewport();
+  const mobile = raw.w <= MOBILE_MAX;
+  // ruang pulau sistem di atas (sama dengan stageRect Home: 56 desktop, 48 + safe area ponsel),
+  // lewat insets.top supaya windowRect/layoutZones (yang menambah EDGE / PHONE_EDGE) menaruh jendela di bawahnya
+  const vp = useMemo(
+    () => ({ ...raw, insets: { ...raw.insets, top: raw.insets.top + islandReserve(mobile) - (mobile ? PHONE_EDGE : EDGE) } }),
+    [raw, mobile],
+  );
   // jendela terpasang, urut buka (urutan DOM tetap: seretan tidak putus saat urutan tumpuk berubah);
   // `z` = urutan tumpuk, `custom` = kotak hasil seret/resize, yang menutup tetap terpasang sampai onExited
   const [desk, setDesk] = useState<Desk>({ ws: [], cur: 0 });
@@ -411,7 +420,9 @@ export function ToolsDesktop() {
 
   const folderW = Math.min(420, vp.w - 32);
   const folderH = 72 + runnables.length * 80 + 16;
-  const folderRect: Rect = { x: Math.round((vp.w - folderW) / 2), y: Math.max(16, Math.round((vp.h - folderH) / 2)), w: folderW, h: folderH };
+  // modal folder tidak naik ke bawah pulau
+  const folderTop = raw.insets.top + islandReserve(mobile);
+  const folderRect: Rect = { x: Math.round((vp.w - folderW) / 2), y: Math.max(folderTop, Math.round((vp.h - folderH) / 2)), w: folderW, h: folderH };
 
   const folderButton = (kind: Folder, label: string, cls: string) => (
     <button type="button" className={cls} data-folder={kind} onClick={(e) => openFolder(kind, e.currentTarget)} aria-haspopup="dialog" aria-label={kind === 'tools' ? 'Folder Python Tools' : 'Folder Projects'}>
@@ -426,20 +437,13 @@ export function ToolsDesktop() {
     <>
       <Wallpaper />
       <div id="tools-safe" aria-hidden />
-      {/* di ponsel jendela menutupi tombol Home: jangan biarkan fokus mendarat di tombol yang tak terlihat */}
-      <a
-        className="tools-home"
-        href={import.meta.env.BASE_URL}
-        onClick={(e) => {
-          // klik biasa: Tools memudar dulu seperti saat masuk; ctrl/cmd/tengah tetap buka tab baru
-          if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-          e.preventDefault();
-          leaveTo(import.meta.env.BASE_URL, reduced);
-        }} inert={folderBlocking || (!!win && mobile)} aria-label="Kembali ke Home" title="Kembali ke Home">
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
-          <path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-        </svg>
-      </a>
+      {/* pulau sistem yang sama dengan Home: Vault kembali ke Home, Projects aktif; jendela & modal di bawahnya */}
+      <Island
+        space="projects"
+        activeName={front ? (front.win.kind === 'projects' ? 'Projects' : runnableById(front.win.id).name) : null}
+        reduced={reduced}
+        blocked={folderBlocking}
+      />
 
       <main ref={desktopRef} className={win ? 'tools-desktop has-window' : 'tools-desktop'} inert={anyOpen} aria-hidden={anyOpen || undefined}>
         <Clock />

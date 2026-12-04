@@ -11,9 +11,10 @@ export interface Rect {
 const BOTTOM_GAP = 8;
 /** Ruang bawah yang disisakan untuk dock saat jendela terbuka (dock 64 + jarak 12 + 12). */
 export const DOCK_SPACE = 88;
-const EDGE = 16;
+/** Jarak tepi jendela desktop (dipakai juga ToolsDesktop untuk menghitung ruang pulau). */
+export const EDGE = 16;
 /** calculateLayout cutefish di ponsel: mMargin 10, mGap 10, sisa 8 di atas dock. */
-const PHONE_EDGE = 10;
+export const PHONE_EDGE = 10;
 
 /** Safe area (poni & indikator Home iPhone, env(safe-area-inset-*)). */
 export interface Insets {
@@ -191,12 +192,13 @@ export function layoutZones(
   return { rects, shift };
 }
 
-/** Hasil seret: kepala tidak naik di atas 10 px atau turun di bawah tinggi − 80; ≥ 80 px tetap terlihat menyamping. */
-export function clampDrag(r: Rect, vp: { w: number; h: number }): Rect {
+/** Hasil seret: kepala tidak naik di atas `top` (bawaan 10 px; di bawah pulau sistem) atau turun di bawah tinggi − 80; ≥ 80 px tetap terlihat menyamping. */
+export function clampDrag(r: Rect, vp: { w: number; h: number }, top = 10): Rect {
   return {
     ...r,
     x: Math.min(vp.w - 80, Math.max(80 - r.w, r.x)),
-    y: Math.min(vp.h - 80, Math.max(10, r.y)),
+    // `top`: kepala jendela tidak boleh naik ke bawah pulau sistem
+    y: Math.min(vp.h - 80, Math.max(top, r.y)),
   };
 }
 

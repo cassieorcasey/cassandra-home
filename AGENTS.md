@@ -11,7 +11,7 @@ Acuan kebenaran adalah kode di `src/`. `docs/superpowers/` hanya riwayat desain;
 
 | Label yang tampil ke pengguna | Id / file / URL internal (dilarang diganti, supaya tautan lama tetap jalan) |
 |---|---|
-| Tab Home **Vault** (aktif) | `.home-tab.is-active` di pulau sistem (`Island.tsx`), `.quick-apps` di `Launchpad.tsx` |
+| Tab **Vault** / **Projects** di pulau sistem | `.home-tab` di `Island.tsx`; `.home-tab.is-active` = ruang yang sedang dibuka (Vault di Home, Projects di `/tools/`). `.quick-apps` di `Launchpad.tsx` |
 | Tab Home **Projects**, judul dialog gate **Projects**, `<title>` "Projects · cassandra.suite" | `ToolsGate`, `TOOLS_URL` = `${BASE_URL}tools/`, `ToolsDesktop`, `.tools-*` |
 | Folder **Projects** (perkenalan) | `data-folder="projects"`, jendela `id="projects"` |
 | Folder **Python Tools** | `data-folder="tools"`, `runnables` di `src/tools/tools.ts` |
@@ -49,7 +49,7 @@ Wajib lolos sebelum menyatakan selesai:
 | `lib/dock.ts` | auto-hide Multitask Bar: `dockStep`, `dockInitial`, `dockDeadline`, `inEdgeZone`, `DOCK` (`hideAfterMinimizeMs` 600, `edgeZonePx` 24, `dwellMs` 150, `leaveGraceMs` 900) |
 | `hooks/useViewport.ts` | `stageRect`, `BAR_RESERVED`, `ISLAND_RESERVED_DESKTOP` 56 / `ISLAND_RESERVED_MOBILE` 48, `islandReserve`, `MOBILE_MAX` |
 | `hooks/useWindowManager.ts` | `reducer`, `initial`, `isLive`, `tabIds` |
-| `tools/windows.ts` | `windowRect`, `layoutWindows`, `capacity`, `zoneForNew`, `compactZones`, `layoutZones`, `clampDrag`, `resizeBounds`, `MIN_TOOL_WIN` 320×260, `clockShift`, `DOCK_SPACE` |
+| `tools/windows.ts` | `windowRect`, `layoutWindows`, `capacity`, `zoneForNew`, `compactZones`, `layoutZones`, `clampDrag` (batas atas `top`, ToolWindow: `ISLAND_RESERVED_DESKTOP`), `resizeBounds`, `EDGE` 16 / `PHONE_EDGE` 10, `MIN_TOOL_WIN` 320×260, `clockShift`, `DOCK_SPACE` |
 | `tools/localkey.ts` | `validate`, `clampLength` (`LENGTH_MIN` 4–`LENGTH_MAX` 64), `strengthEn`, `pickLang`, `STRINGS` EN/ID, `PYODIDE_URL`, `CORE_URL`, `CORE_FILES` |
 | `tools/calculator.ts` | `KEYS`, `insertKey`/`insertText`/`deleteBack`, `smartParen`, `toInput`/`fullInput`, `MAX_INPUT` 200, `MESSAGES`, `parseAngle`, `ANGLE_KEY`, `CORE_URL` |
 | `tools/ideavault.ts` | `addIdea`/`removeIdea`/`restoreIdea`, `readKey`/`writeKey`/`tryReadKey`, `parseDraft`, `mergeLists`, `applyConversion`, `persistConversion`, `escAction`, `noteSource`, `replaceIdea`/`replaceNote`, `boardItems`, `noteMarkdownParts`, `parseMindmap`, `MAX_IDEA` 5000, `BRANCH_HINT`, kunci storage |
@@ -75,7 +75,7 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
 - `components/os/StageWindow.tsx`: jendela, seret header, handle `.rz-*`, bridge keyboard.
 - `TaskBar.tsx`: Multitask Bar.
 - `Launchpad.tsx` + `DeskIcon.tsx` + `SpaceCard.tsx`: kartu `.app-card` (logo asli lewat `AppTile`), jangkar morph `.app-card-face`. `DeskIcon` meletakkan kartu bebas di area desk `.quick-apps-grid.is-free`.
-- `Island.tsx`: pulau sistem di tengah atas (z 36): ◆ + nama app yang difokus (`islandTitle`), pengalih ruang Vault | Projects (`.home-tab`), jam (`formatClock` + `readZone`, zona sama dengan jam Projects), tombol pencarian ⌘K. Dirender sebelum `Launchpad` dan di luarnya, jadi tidak ikut `inert`.
+- `Island.tsx`: pulau sistem di tengah atas (z 36): ◆ + nama app yang difokus (`islandTitle`), pengalih ruang Vault | Projects (`.home-tab`), jam (`formatClock` + `readZone`, zona sama dengan jam Projects), tombol pencarian ⌘K. Dirender sebelum `Launchpad` dan di luarnya, jadi tidak ikut `inert`. Dipakai juga di desktop Projects (`space="projects"`): Vault menjadi tautan `leaveTo(BASE_URL)` (klik dengan modifier tetap tab baru), Projects aktif, tanpa ⌘K, judul = jendela terdepan, `inert` hanya saat modal folder memblokir.
 - `SpotlightModal.tsx`, `ToolsGate.tsx`. `components/stage/IconFlight.tsx`: ikon terbang (lintasan Bézier disampel jadi keyframe).
 - Gerak jendela meniru `window-manager.js` cutefish:
   - Semuanya Web Animations API pada `transform` + `opacity` saja, `transform-origin: 0 0`. Kurva `EASE` = `cubic-bezier(0.16, 1, 0.3, 1)` (`config/motion.ts`).
@@ -100,6 +100,7 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
 ### Desktop Tools (`src/tools/`)
 
 - Halaman ini tidak memuat App, window manager, maupun iframe. Tool adalah UI native.
+- Pulau sistem (`Island`) menggantikan tombol Home lama. `ToolsDesktop` menambah ruang pulau ke `vp.insets.top` (`islandReserve(mobile)` − `EDGE`/`PHONE_EDGE`), sehingga `windowRect`/`layoutZones` menaruh jendela di y 56 (ponsel 48 + safe area), sama dengan `stageRect` Home. Modal folder dijepit di bawah pulau; `.tools-desktop` `padding-top` minimum 64 px.
 - `main.tsx` membungkus `ToolsDesktop` dengan `MotionConfig reducedMotion="user"`.
 - State `ToolsDesktop`: `Desk { ws: PlacedWin[]; cur }`. `PlacedWin` berisi `key, win, origin, closing, z, custom, zone, frozen?`.
   - Diubah bersama dan dirapatkan `normalize` (→ `compactZones`) di setiap aksi.
@@ -173,6 +174,7 @@ Home hanya menulis `suite.desk.v1` (posisi ikon) dan `suite.welcome.v1` di sessi
 | `BAR_RESERVED = BAR_H + 24` = 88 (`useViewport.ts`) | hanya `stageRect` (ruang jendela di atas bar); bar melayang dan tidak mengubah tata letak `.launchpad` |
 | `ISLAND_RESERVED_DESKTOP = 56`, `ISLAND_RESERVED_MOBILE = 48` (`useViewport.ts`; `stageRect.y`, ponsel + `sat`) | `.island` `top: 10px` + `height: 40px` (ponsel `6px` + safe area atas + `36px`); `.launchpad` `--island-space: 56px` (ponsel `48px`) di `padding-top` |
 | `MOBILE_MAX = 767` | `@media (max-width: 767px)`. Batas 639 hanya ada di CSS. |
+| ruang pulau Tools: `vp.insets.top` + `islandReserve(mobile)` − `EDGE`/`PHONE_EDGE` (`ToolsDesktop`) | `.island` sama dengan Home (`globals.css`, diimpor `tools/main.tsx`) |
 | `DOCK_SPACE = 88` (`tools/windows.ts`: dock 64 + 12 + 12) | `.tools-dock` `bottom: calc(12px + env(safe-area-inset-bottom, 0px))` + tinggi dock |
 | `clockShift` → `--clock-dy` (ToolsDesktop) | `.tools-desktop.has-window .tools-clock { transform: translateY(var(--clock-dy, 0px)) }` |
 
@@ -224,10 +226,10 @@ Tools:
 |---|---|
 | 0 | `.tools-wallpaper` |
 | 10 | `.tools-desktop` |
-| 20 | `.tools-home` (tombol kembali ke Home) |
 | 25 | `.fm-scrim` / `.folder-modal` dengan `.is-below-windows` (folder yang turun saat tool dipilih) |
 | 30 | `.tools-stage` (semua `.tool-window`; z tumpuk antarjendela inline dari `PlacedWin.z`; `.tw-rz` 5, sudut 6) |
 | 35 | `.tools-zone-nav` |
+| 36 | `.island` (pulau sistem, sama dengan Home) |
 | 40 | `.tools-dock` |
 | 50 | `.fm-scrim`, `.folder-modal` |
 

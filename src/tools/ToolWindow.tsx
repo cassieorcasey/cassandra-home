@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { ISLAND_RESERVED_DESKTOP } from '../hooks/useViewport';
 import { clampDrag, resizeBounds, type Rect, type ResizeEdge } from './windows';
 
 const EDGES: ResizeEdge[] = ['e', 'w', 's', 'se', 'sw'];
@@ -135,7 +136,7 @@ export function ToolWindow({ id, title, icon, rect, origin, stageX, reduced, ine
   const step = (g: Gesture) => {
     const dx = g.px - g.x0;
     const dy = g.py - g.y0;
-    g.last = g.kind === 'move' ? clampDrag({ ...g.start, x: g.start.x + dx, y: g.start.y + dy }, vp) : resizeBounds(g.start, g.kind, dx, dy);
+    g.last = g.kind === 'move' ? clampDrag({ ...g.start, x: g.start.x + dx, y: g.start.y + dy }, vp, ISLAND_RESERVED_DESKTOP) : resizeBounds(g.start, g.kind, dx, dy);
     place(g.last);
   };
   const begin = (kind: Gesture['kind']) => (e: React.PointerEvent<HTMLElement>) => {
