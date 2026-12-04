@@ -390,3 +390,26 @@ export const importSummary = (plan: ImportPlan): string => {
   ].filter(Boolean);
   return `${total} file: ${parts.join(', ')}`;
 };
+
+/** Batas panjang nama file unduhan (tanpa `.md`). */
+const DOWNLOAD_MAX = 80;
+
+/**
+ * Nama file saat catatan diunduh: judul catatan, bukan `name` bercap tanggal dari inti Python.
+ * Karakter yang dilarang sistem file dibuang, spasi dirapikan, titik di ujung dibuang. Judul kosong →
+ * `name` tanpa cap tanggal, atau `catatan.md`.
+ */
+export function downloadName(note: Pick<Note, 'title' | 'name'>): string {
+  const clean = (s: string) =>
+    s
+      // oxlint-disable-next-line no-control-regex
+      .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, DOWNLOAD_MAX)
+      .replace(/[.\s]+$/, '');
+  const title = clean(note.title);
+  if (title) return `${title}.md`;
+  const rest = clean(note.name.replace(/\.md$/i, '').replace(/^\d{4}-\d{2}-\d{2}-\d{4}-?/, ''));
+  return `${rest || 'catatan'}.md`;
+}

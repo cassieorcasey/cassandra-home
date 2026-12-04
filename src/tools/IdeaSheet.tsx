@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { IdeaMap } from './IdeaMap';
-import { cleanEdit, noteMarkdownParts, noteSource, parseMindmap, shouldDismiss, tagSegments, type BoardItem, type Note } from './ideavault';
+import { cleanEdit, downloadName, noteMarkdownParts, noteSource, parseMindmap, shouldDismiss, tagSegments, type BoardItem, type Note } from './ideavault';
 import type { EngineStatus } from './localkeyEngine';
 
 interface FrameProps {
@@ -283,7 +283,7 @@ export function IdeaSheet({ item, onDelete, onCopy, onDownload, onSave, onDirtyC
               Salin
             </button>
             {editButton}
-            <button type="button" className="iv-btn is-outlined iv-state" onClick={() => onDownload(item.note.name, noteBody(item.note.markdown))}>
+            <button type="button" className="iv-btn is-outlined iv-state" onClick={() => onDownload(downloadName(item.note), noteBody(item.note.markdown))}>
               Unduh .md
             </button>
           </div>

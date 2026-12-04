@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  downloadName,
   BRANCH_HINT,
   CORE_FILES,
   CORE_URL,
@@ -593,5 +594,22 @@ describe('ideavault import', () => {
   });
   it('says there are no files for an empty batch', () => {
     expect(importSummary(planImport([], [], [], makeId))).toBe('Tidak ada file');
+  });
+});
+
+describe('downloadName', () => {
+  it('uses the note title, not the dated name', () => {
+    expect(downloadName({ title: 'Catatan uji', name: '2026-12-01-1930-catatan-uji.md' })).toBe('Catatan uji.md');
+  });
+  it('strips characters files cannot hold and tidies spaces', () => {
+    expect(downloadName({ title: '  Rencana: A/B  "tes"?  ', name: 'x.md' })).toBe('Rencana AB tes.md');
+  });
+  it('drops trailing dots and caps the length', () => {
+    expect(downloadName({ title: 'Akhir...', name: 'x.md' })).toBe('Akhir.md');
+    expect(downloadName({ title: 'a'.repeat(200), name: 'x.md' })).toBe(`${'a'.repeat(80)}.md`);
+  });
+  it('falls back to the name without its date stamp when the title is empty', () => {
+    expect(downloadName({ title: ' ?? ', name: '2026-12-01-1930-ide-baru.md' })).toBe('ide-baru.md');
+    expect(downloadName({ title: '', name: '2026-12-01-1930.md' })).toBe('catatan.md');
   });
 });
