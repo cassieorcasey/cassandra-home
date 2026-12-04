@@ -434,11 +434,20 @@ describe('ideavault parseMindmap', () => {
     ]);
   });
 
+  it('keeps empty branches as nodes without children', () => {
+    expect(parseMindmap('# A\n\n## Kosong\n')).toEqual([{ name: 'Kosong', nodes: [] }]);
+    const md = `${front('Ide')}# Ide\n\n## Tujuan\n\n## Langkah\n\n- a\n\n## Pertanyaan terbuka\n`;
+    expect(parseMindmap(md)).toEqual([
+      { name: 'Tujuan', nodes: [] },
+      { name: 'Langkah', nodes: [leaf('a')] },
+      { name: 'Pertanyaan terbuka', nodes: [] },
+    ]);
+  });
+
   it('returns null for anything that is not a mind map body', () => {
     expect(parseMindmap(`${front('Judul')}# Judul\n\nparagraf biasa\n`)).toBeNull();
     expect(parseMindmap(`${front('Ide')}# Ide\n`)).toBeNull();
     expect(parseMindmap('# A\n\n- tanpa cabang\n')).toBeNull();
-    expect(parseMindmap('# A\n\n## Kosong\n')).toBeNull();
     expect(parseMindmap('# A\n\n## B\n\n- a\n    - lompat\n')).toBeNull();
     expect(parseMindmap('# A\n\n## B\n\n - ganjil\n')).toBeNull();
     expect(parseMindmap('## B\n\n- a\n')).toBeNull();

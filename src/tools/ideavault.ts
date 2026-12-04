@@ -281,7 +281,8 @@ export function parseMindmap(markdown: string): MindSection[] | null {
     (depth ? path[depth - 1].children : section.nodes).push(node);
     path.push(node);
   }
-  return sections.length && sections.every((s) => s.nodes.length) ? sections : null;
+  // cabang kosong tetap sah: tampil di peta sebagai simpul tanpa anak
+  return sections.length ? sections : null;
 }
 
 // ---- tampilan ----

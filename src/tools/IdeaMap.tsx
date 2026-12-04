@@ -12,7 +12,8 @@ export function IdeaMap({ title, sections }: { title: string; sections: MindSect
         {sections.map((s, i) => (
           <li key={i}>
             <span className="iv-map-branch">{s.name}</span>
-            <Nodes nodes={s.nodes} />
+            {/* cabang kosong: pil saja, tanpa daftar (dan tanpa garis ke anak) */}
+            {s.nodes.length > 0 && <Nodes nodes={s.nodes} />}
           </li>
         ))}
       </ul>
