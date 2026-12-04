@@ -518,7 +518,7 @@ body {
   --tile-tint: rgba(214, 228, 242, 0.7);
   --tile-glow: rgba(214, 228, 242, 0.45);
 }
-/* IdeaVault di folder Tools: mist seperti LocalKey dan Calculator; isi jendelanya tetap amber */
+/* IdeaVault di folder Tools: mist seperti LocalKey dan Calculator; isi jendelanya Material 3 mist */
 .app-tile[data-app='ideavault'] {
   --mark: 0.56;
   --tile-tint: rgba(214, 228, 242, 0.7);

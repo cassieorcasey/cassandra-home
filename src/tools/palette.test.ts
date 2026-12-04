@@ -20,3 +20,14 @@ test('hills darken from back to front', () => {
   expect(h3).toBeLessThan(h2);
   expect(h2).toBeLessThan(h1);
 });
+
+test('tool tones keep ink text readable', () => {
+  for (const tone of [MIST.mist1, MIST.mist2, MIST.mist3]) expect(contrastRatio(MIST.ink, tone)).toBeGreaterThanOrEqual(4.5);
+  for (const tone of [MIST.mist1Dark, MIST.mist2Dark, MIST.mist3Dark]) expect(contrastRatio(MIST.inkDark, tone)).toBeGreaterThanOrEqual(4.5);
+});
+
+test('tool tones deepen from 1 to 3', () => {
+  const l = (c: string) => contrastRatio(c, '#ffffff');
+  expect(l(MIST.mist1)).toBeLessThan(l(MIST.mist2));
+  expect(l(MIST.mist2)).toBeLessThan(l(MIST.mist3));
+});

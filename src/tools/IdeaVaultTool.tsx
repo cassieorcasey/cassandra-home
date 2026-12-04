@@ -98,7 +98,7 @@ interface Snack {
 }
 
 /**
- * IdeaVault sebagai tool native di jendela Tools, bergaya Google Keep (Material 3, amber):
+ * IdeaVault sebagai tool native di jendela Tools, bergaya Google Keep (Material 3, seed mist blue):
  * composer di atas, chip filter, papan kartu tonal, extended FAB "Ubah N ide", sheet detail.
  * Ide disimpan langsung di localStorage tanpa menunggu Python; Python (inti
  * cassieorcasey/ideavault di worker) hanya dipakai saat mengubah ide jadi markdown.

@@ -2,11 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { IV, IV_DARK, IV_SHAPE, IV_STATE, contrastRatio, ivStyle, type IvRole } from './ideavaultTheme';
 
 describe('ideavault theme', () => {
+  it('is seeded from mist blue, not amber', () => {
+    expect(IV.primary).toBe('#3D5F90');
+    expect(IV_DARK.primary).toBe('#A7C8FF');
+  });
+
   it('measures WCAG contrast', () => {
     expect(contrastRatio('#000000', '#FFFFFF')).toBeCloseTo(21, 5);
     expect(contrastRatio('#FFFFFF', '#FFFFFF')).toBeCloseTo(1, 5);
     // urutan masukan tidak berpengaruh
-    expect(contrastRatio('#FFFFFF', '#7A5900')).toBeCloseTo(contrastRatio('#7A5900', '#FFFFFF'), 10);
+    expect(contrastRatio('#FFFFFF', '#3D5F90')).toBeCloseTo(contrastRatio('#3D5F90', '#FFFFFF'), 10);
   });
 
   it.each<[IvRole, IvRole]>([
@@ -43,9 +48,9 @@ describe('ideavault theme', () => {
 
   it('matches the precomputed ratios in the plan', () => {
     const r = (fg: IvRole, bg: IvRole) => Math.round(contrastRatio(IV[fg], IV[bg]) * 100) / 100;
-    expect(r('onPrimary', 'primary')).toBeCloseTo(6.45, 1);
-    expect(r('onSurface', 'surface')).toBeCloseTo(16.29, 1);
-    expect(r('outline', 'surface')).toBeCloseTo(4.25, 1);
+    expect(r('onPrimary', 'primary')).toBeCloseTo(6.49, 1);
+    expect(r('onSurface', 'surface')).toBeCloseTo(16.3, 1);
+    expect(r('outline', 'surface')).toBeCloseTo(4.27, 1);
   });
 
   it('exposes one --iv-* variable per role', () => {

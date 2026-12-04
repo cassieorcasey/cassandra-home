@@ -129,7 +129,7 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
   - Scrim pucat, permukaan tumbuh dari kartu, baris dari ikon mini.
   - `closing: 'card'` mengalir balik ke kartu.
   - Saat tool dipilih, modal turun ke `belowWindows` (z 25) lalu menutup di belakang jendela yang tumbuh.
-- Palet **Mist segar** (`tools/palette.ts`, `tools.css`): wallpaper langit `#f7fbff` → `#d6e4f2`, matahari putih, bukit `#b9cde4`/`#a3bcda`/`#8ea9cc` (gelap: navy). Glyph duotone `--glyph-ink` `#4f6386` + `--glyph-accent` `#8fa5c6`; ubin project tetap terang di tema gelap, jadi `.app-tile` selalu memakai nilai terang, sedangkan glyph folder Projects di kartu gelap memakai `#d6e0ee`/`#7f95ba`. Isi jendela tool (mint LocalKey/Calculator, amber IdeaVault) tidak ikut.
+- Palet **Mist segar** (`tools/palette.ts`, `tools.css`): wallpaper langit `#f7fbff` → `#d6e4f2`, matahari putih, bukit `#b9cde4`/`#a3bcda`/`#8ea9cc` (gelap: navy). Glyph duotone `--glyph-ink` `#4f6386` + `--glyph-accent` `#8fa5c6`; ubin project tetap terang di tema gelap, jadi `.app-tile` selalu memakai nilai terang, sedangkan glyph folder Projects di kartu gelap memakai `#d6e0ee`/`#7f95ba`. Isi jendela tool satu keluarga: LocalKey/Calculator memakai `--mist-1/2/3` (`#eef4fa`/`#d6e4f2`/`#b9cde4`, gelap `#1a2333`/`#243450`/`#2f4566`; teks tetap `--ink`, ≥ 4.5:1 dijaga `palette.test.ts`), IdeaVault memakai Material 3 seed mist blue.
 - Lainnya: `ProjectsContent`, `ProjectDetail` ("Run it here" untuk `isRunnable`), `Readme` (README diambil dari `raw.githubusercontent.com`, lalu melewati `render()`: marked → `absolutize` → `DOMPurify.sanitize`), `Clock`, `Wallpaper`, `ProjectTile`.
 
 ### Tiga tool Python (Pyodide di Web Worker)
@@ -153,7 +153,7 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
   - Akses storage dibungkus `storage()` karena bisa melempar di Safari privat. Event `storage` menyinkronkan antartab lewat `tryReadKey` + `mergeLists`.
   - `persistConversion` menulis vault dulu, baru inbox: gagal di tengah membuat ide dobel, tidak pernah hilang.
   - Draft disimpan dengan debounce 300 ms.
-  - Tema Material 3 amber, hanya terang: `ivStyle()` memasang `--iv-<peran>` inline di `.iv`. Warna baru ditambahkan ke `IV`, bukan di-hardcode di CSS. Kurva `EASE_SUITE` ada di `tools/motion.ts`.
+  - Tema Material 3 seed mist blue (`IV` primary `#3D5F90`, `IV_DARK` `#A7C8FF`), terang dan gelap lewat `light-dark()`: `ivStyle()` memasang `--iv-<peran>` inline di `.iv`. Warna baru ditambahkan ke `IV`, bukan di-hardcode di CSS. Kurva `EASE_SUITE` ada di `tools/motion.ts`.
 
 ### Kunci `localStorage` (daftar lengkap; kunci baru wajib berawalan `tools.<id>.`)
 

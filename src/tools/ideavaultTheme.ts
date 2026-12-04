@@ -1,5 +1,5 @@
 /*
- * Palet Material 3 IdeaVault: seed amber #FFB300, terang dan gelap. Tema mengikuti
+ * Palet Material 3 IdeaVault: seed mist blue (keluarga palet Mist segar desktop Projects), terang dan gelap. Tema mengikuti
  * perangkat lewat light-dark() (suite memakai color-scheme: light dark).
  * Kedalaman dari warna permukaan, bukan bayangan.
  */
@@ -20,34 +20,34 @@ export type IvRole =
   | 'onError';
 
 export const IV: Readonly<Record<IvRole, string>> = {
-  primary: '#7A5900',
+  primary: '#3D5F90',
   onPrimary: '#FFFFFF',
-  primaryContainer: '#FFDEA6',
-  onPrimaryContainer: '#261900',
-  surface: '#FFF8F1',
-  surfaceContainer: '#F6EDE1',
-  surfaceContainerHigh: '#F0E7DB',
-  onSurface: '#1F1B13',
-  onSurfaceVariant: '#4F4538',
-  outline: '#7F7667',
-  outlineVariant: '#D2C5B4',
+  primaryContainer: '#D5E3FF',
+  onPrimaryContainer: '#001B3C',
+  surface: '#F9F9FF',
+  surfaceContainer: '#EDEDF4',
+  surfaceContainerHigh: '#E7E8EE',
+  onSurface: '#191C20',
+  onSurfaceVariant: '#43474E',
+  outline: '#74777F',
+  outlineVariant: '#C4C6CF',
   error: '#BA1A1A',
   onError: '#FFFFFF',
 };
 
 /** Palet gelap Material 3 dari seed yang sama. */
 export const IV_DARK: Readonly<Record<IvRole, string>> = {
-  primary: '#F8BD48',
-  onPrimary: '#412D00',
-  primaryContainer: '#5D4200',
-  onPrimaryContainer: '#FFDEA6',
-  surface: '#17130B',
-  surfaceContainer: '#231F17',
-  surfaceContainerHigh: '#2E2921',
-  onSurface: '#EBE1D4',
-  onSurfaceVariant: '#D2C5B4',
-  outline: '#9B8F80',
-  outlineVariant: '#4F4538',
+  primary: '#A7C8FF',
+  onPrimary: '#03305F',
+  primaryContainer: '#224777',
+  onPrimaryContainer: '#D5E3FF',
+  surface: '#111318',
+  surfaceContainer: '#1D2024',
+  surfaceContainerHigh: '#282A2F',
+  onSurface: '#E2E2E9',
+  onSurfaceVariant: '#C4C6CF',
+  outline: '#8E9099',
+  outlineVariant: '#43474E',
   error: '#FFB4AB',
   onError: '#690005',
 };

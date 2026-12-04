@@ -12,6 +12,10 @@
   /* glyph duotone: bentuk utama + aksen */
   --glyph-ink: #4f6386;
   --glyph-accent: #8fa5c6;
+  /* nada isi tool (LocalKey, Calculator), pengganti mint/lilac/periwinkle */
+  --mist-1: #eef4fa;
+  --mist-2: #d6e4f2;
+  --mist-3: #b9cde4;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -23,6 +27,9 @@
     --tw-hill-1: #374e75;
     --glyph-ink: #d6e0ee;
     --glyph-accent: #7f95ba;
+    --mist-1: #1a2333;
+    --mist-2: #243450;
+    --mist-3: #2f4566;
   }
 }
 /* ubin project tetap terang di tema gelap, jadi glyph di dalamnya memakai warna terang */
@@ -442,7 +449,7 @@
 }
 .tools-zone-btn:active {
   transform: translateY(-50%) scale(0.92);
-  background: var(--lilac);
+  background: var(--mist-1);
 }
 .tools-zone-btn.is-left {
   left: 6px;
@@ -652,13 +659,13 @@
   transition: background-color 160ms ease, transform 160ms ease;
 }
 .lk-copy:hover:not(:disabled) {
-  background: var(--mint);
+  background: var(--mist-2);
 }
 .lk-copy:active:not(:disabled) {
   transform: scale(0.94);
 }
 .lk-copy[data-copied] {
-  background: var(--mint);
+  background: var(--mist-2);
 }
 .lk-copy:disabled {
   color: var(--ink-3);
@@ -682,7 +689,7 @@
   font-weight: 700;
 }
 .lk-strength.is-strong {
-  background: var(--mint);
+  background: var(--mist-2);
   border-color: transparent;
 }
 .lk-error {
@@ -884,8 +891,8 @@
   outline-offset: 2px;
 }
 /* ---- Calculator (CalculatorTool.tsx): gaya kalkulator Pixel (Material You) dengan palet cassandra.suite ----
-   peran tonal: angka = lilac pucat, operator = periwinkle, () dan % = periwinkle pucat, AC = mint,
-   ⌫ = lilac, = = tinta; fungsi ilmiah polos */
+   peran tonal (nada mist): angka = mist-1 pucat, operator = mist-3, () dan % = mist-3 pucat, AC = mist-2,
+   ⌫ = mist-1, = = tinta; fungsi ilmiah polos */
 .calc-scroll {
   container-type: inline-size;
   position: absolute;
@@ -945,7 +952,7 @@
   transition: background-color 160ms ease;
 }
 .calc-last button:hover {
-  background: var(--mint);
+  background: var(--mist-2);
 }
 .calc-input {
   width: 100%;
@@ -1026,7 +1033,7 @@
 }
 .calc-angle:hover,
 .calc-expand:hover {
-  background: color-mix(in srgb, var(--lilac) 45%, transparent);
+  background: color-mix(in srgb, var(--mist-1) 45%, transparent);
 }
 .calc-sci-panel {
   display: grid;
@@ -1075,23 +1082,23 @@
   border-radius: 16px;
 }
 .calc-key[data-kind='num'] {
-  background: color-mix(in srgb, var(--lilac) 40%, var(--surface));
+  background: color-mix(in srgb, var(--mist-1) 40%, var(--surface));
 }
 .calc-key[data-kind='op'] {
-  background: var(--periwinkle);
+  background: var(--mist-3);
   font-size: 26px;
 }
 .calc-key[data-kind='aux'] {
-  background: color-mix(in srgb, var(--periwinkle) 50%, var(--surface));
+  background: color-mix(in srgb, var(--mist-3) 50%, var(--surface));
   font-size: 20px;
 }
 .calc-key[data-kind='clear'] {
-  background: var(--mint);
+  background: var(--mist-2);
   font-size: 20px;
   font-weight: 500;
 }
 .calc-key[data-kind='action'] {
-  background: color-mix(in srgb, var(--lilac) 75%, var(--surface));
+  background: color-mix(in srgb, var(--mist-1) 75%, var(--surface));
   font-size: 22px;
 }
 .calc-key[data-kind='enter'] {
@@ -1107,7 +1114,7 @@
   filter: brightness(0.96);
 }
 .calc-key[data-kind='fn']:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--lilac) 45%, transparent);
+  background: color-mix(in srgb, var(--mist-1) 45%, transparent);
   color: var(--ink);
   filter: none;
 }
@@ -1559,7 +1566,7 @@
   font-weight: 700;
 }
 
-/* ---- IdeaVault (Material 3, amber; tonal tanpa bayangan; warna dari --iv-* yang dipasang ivStyle) ---- */
+/* ---- IdeaVault (Material 3, seed mist blue; tonal tanpa bayangan; warna dari --iv-* yang dipasang ivStyle) ---- */
 .iv {
   --iv-ease: cubic-bezier(0.16, 1, 0.3, 1);
   position: absolute;

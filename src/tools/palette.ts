@@ -18,4 +18,14 @@ export const MIST = {
   glyphInkDark: '#d6e0ee',
   glyphAccentDark: '#7f95ba',
   cardDark: '#1e1a21',
+  /** nada isi tool (LocalKey, Calculator): pucat → pekat; teks di atasnya tetap --ink */
+  mist1: '#eef4fa',
+  mist2: '#d6e4f2',
+  mist3: '#b9cde4',
+  mist1Dark: '#1a2333',
+  mist2Dark: '#243450',
+  mist3Dark: '#2f4566',
+  /** --ink globals.css (terang / gelap), untuk tes kontras */
+  ink: '#2b252c',
+  inkDark: '#efe6ec',
 } as const;
