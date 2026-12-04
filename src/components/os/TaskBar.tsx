@@ -4,7 +4,8 @@ import { appById, apps } from '../../config/apps.config';
 import { BAR_H, nextPageFromSwipe, pageCount, pageOf, pageSlots, slotsWidth, TB_ICON, TB_SLOT } from '../../lib/taskbar';
 import type { AppId, RectSnapshot } from '../../types/os';
 import { AppTile } from '../ui/AppTile';
-import { EASE_ARR, SCREEN_MS } from '../../config/motion';
+import { EASE, EASE_ARR, SCREEN_MS } from '../../config/motion';
+import { cancelAnimations } from '../../lib/flip';
 
 const AXIS_LOCK = 10;
 const ROW_SWIPE = 24;
@@ -35,8 +36,13 @@ interface Props {
   registerTab: (id: AppId, el: HTMLElement | null) => void;
   /** Tab yang sedang "tiba" (ikon terbang menuju ke sana): ikonnya disembunyikan sampai mendarat. */
   arriving?: AppId | null;
+  /** Tab yang berdenyut sekali (ikon terbang mendarat / jendela diperkecil ke sini); `n` naik tiap denyut. */
+  pulse?: { id: AppId; n: number } | null;
   reduced: boolean;
 }
+
+/** Denyut tab: 1 → 1.08 → 1 (transform saja). */
+const PULSE_MS = 200;
 
 type Gesture = { id: number; x0: number; y0: number; axis: 'x' | 'y' | null; lastX: number; lastT: number; v: number };
 
@@ -46,7 +52,7 @@ type Gesture = { id: number; x0: number; y0: number; axis: 'x' | 'y' | null; las
  */
 export const TaskBar = memo(TaskBarView);
 
-function TaskBarView({ tabs, activeId, minimized, row, page, perPage, onRow, onPage, onTab, onLaunch, registerTab, arriving, reduced }: Props) {
+function TaskBarView({ tabs, activeId, minimized, row, page, perPage, onRow, onPage, onTab, onLaunch, registerTab, arriving, pulse, reduced }: Props) {
   const n = tabs.length;
   const pages = pageCount(n, perPage);
   /** Lebar satu halaman tab (perPage ikon + jarak): geseran track per halaman. */
@@ -75,6 +81,15 @@ function TaskBarView({ tabs, activeId, minimized, row, page, perPage, onRow, onP
     const c = animate(rowsY, -row * BAR_H, reduced ? { duration: 0 } : SPRING);
     return () => c.stop();
   }, [row, rowsY, reduced]);
+
+  // denyut tab saat ikon/jendela mendarat di sana; reduced motion: tanpa denyut
+  useEffect(() => {
+    if (!pulse || reduced) return;
+    const el = navRef.current?.querySelector<HTMLElement>(`.tb-tab[data-app="${pulse.id}"] .tb-icon`);
+    if (!el) return;
+    cancelAnimations(el);
+    el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: PULSE_MS, easing: EASE });
+  }, [pulse, reduced]);
 
   // roda mouse: deltaY ganti baris, deltaX / shift+roda ganti halaman (non-passive agar halaman di belakang tidak ikut menggulir)
   useEffect(() => {

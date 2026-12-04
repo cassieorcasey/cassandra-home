@@ -206,3 +206,89 @@
     opacity: 0;
   }
 }
+
+/* ---- auto-hide: semua jendela diperkecil → bar menyingkir ke bawah layar ----
+   Tidak inert dan tidak aria-hidden: Tab keyboard tetap sampai ke bar, dan :focus-within membuatnya
+   bisa diklik lagi (useDock memunculkannya lewat event focus). */
+.taskbar-slot.is-away .taskbar {
+  pointer-events: none;
+}
+.taskbar-slot.is-away:focus-within .taskbar {
+  pointer-events: auto;
+}
+
+/* pegangan tipis di tepi bawah selama bar tersembunyi dan masih ada sesi berjalan */
+.dock-handle {
+  position: fixed;
+  z-index: 35;
+  left: 50%;
+  bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  width: 44px;
+  height: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: var(--card-border);
+  cursor: pointer;
+  transform: translateX(-50%);
+  animation: dock-handle-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+/* area ketuk minimal 44 px tanpa memperbesar pil */
+.dock-handle::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -19px;
+  bottom: -19px;
+}
+.dock-handle-dot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--signal);
+}
+.dock-handle:hover {
+  background: var(--ink-3);
+}
+.dock-handle:focus-visible {
+  outline: 2px solid var(--ink-2);
+  outline-offset: 4px;
+}
+@keyframes dock-handle-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(8px);
+  }
+}
+@keyframes dock-handle-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock-handle {
+    animation: dock-handle-fade 120ms ease-out;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .dock-handle {
+    background: var(--ink-3);
+  }
+}
+@media (prefers-contrast: more) {
+  .dock-handle {
+    background: var(--ink-2);
+  }
+}
+@media (forced-colors: active) {
+  .dock-handle {
+    background: CanvasText;
+  }
+  .dock-handle-dot {
+    background: Highlight;
+  }
+}

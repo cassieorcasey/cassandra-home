@@ -46,6 +46,7 @@ Wajib lolos sebelum menyatakan selesai:
 | `lib/taskbar.ts` | `screenCapacity`, `pageCount`/`pageOf`/`clampPage`, `nextPageFromSwipe`, `slotsWidth`, `pageSlots`, `tabSlotRect` |
 | `lib/flip.ts` | `boxTransform`, `cancelAnimations`, `sameBox`, `IDENTITY`, `MIN_SCALE` 0.04 |
 | `lib/wave.ts` | `squigglePath`, `liveWave` |
+| `lib/dock.ts` | auto-hide Multitask Bar: `dockStep`, `dockInitial`, `dockDeadline`, `inEdgeZone`, `DOCK` (`hideAfterMinimizeMs` 600, `edgeZonePx` 24, `dwellMs` 150, `leaveGraceMs` 900) |
 | `hooks/useViewport.ts` | `stageRect`, `BAR_RESERVED`, `MOBILE_MAX` |
 | `hooks/useWindowManager.ts` | `reducer`, `initial`, `isLive`, `tabIds` |
 | `tools/windows.ts` | `windowRect`, `layoutWindows`, `capacity`, `zoneForNew`, `compactZones`, `layoutZones`, `clampDrag`, `resizeBounds`, `MIN_TOOL_WIN` 320×260, `clockShift`, `DOCK_SPACE` |
@@ -65,6 +66,7 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
   - `useShortcuts`: Ctrl/Cmd+K, Ctrl+←/→, Esc; juga mengembalikan handler bridge iframe.
   - `useIframeFocus`: fokus iframe → jendela aktif, lewat blur + polling 200 ms.
   - `useWheelSwitch`: geser dua jari trackpad.
+  - `useDock`: lapisan React untuk `lib/dock.ts` (kursor di tepi bawah, geser sentuh, fokus keyboard, satu timer ke tenggat terdekat). `shown` diturunkan seketika dari hitungan jendela.
   - `usePerfLite`, `useStable`.
 - `components/os/StageWindow.tsx`: jendela, seret header, handle `.rz-*`, bridge keyboard.
 - `TaskBar.tsx`: Multitask Bar.
@@ -197,7 +199,7 @@ Home:
 | 10 | `.launchpad` |
 | 30 | `.stage-track`, berisi semua jendela. Di dalamnya (inline di StageWindow): lain 20, tampil 30, fokus+perbesar/flight 31, diseret 33. `.rz` 5, `.rz-se/.rz-sw` 6 |
 | 32 | `.split-line` (di luar track) |
-| 35 | `.edge-sensor`, `.screen-arrow` |
+| 35 | `.edge-sensor`, `.screen-arrow`, `.dock-handle` (pegangan bar tersembunyi, tengah bawah) |
 | 40 | `.taskbar-slot` |
 | 45 | `.icon-flight` |
 | 90 | `.gate-backdrop` (portal ke body) |
@@ -226,6 +228,12 @@ Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang men
 
 ## 7. Kontrak perilaku & interaksi
 
+- Multitask Bar auto-hide (aturan di `lib/dock.ts`, dipasang lewat `useDock`):
+  - Tanpa sesi: tidak ada bar. Ada jendela terlihat: bar menetap dan `BAR_RESERVED` tetap dicadangkan untuk jendela.
+  - Jendela terakhir diperkecil: bar turun 600 ms kemudian (220 ms), lalu `.dock-handle` (titik hijau) tampil. Bar naik lagi lewat kursor diam 150 ms di 24 px terbawah, geser ke atas dari tepi bawah, ketuk pegangan, atau fokus keyboard; turun 900 ms setelah kursor/sentuhan pergi.
+  - Memulihkan jendela (⌘K, tab, Esc) menampilkan bar pada render yang sama, karena `tabSlotRect` menganggap bar menetap.
+  - Bar tersembunyi **tidak** `inert` dan tidak `aria-hidden`; ia hanya digeser keluar layar (`.taskbar-slot.is-away`), sehingga Tab tetap sampai ke sana. Hanya fokus `:focus-visible` yang menahan bar terbuka.
+  - Tab berdenyut (scale 1 → 1.08 → 1, 200 ms) saat ikon terbang atau jendela yang diperkecil mendarat di sana; reduced motion: tanpa denyut, bar hanya memudar 120 ms.
 - Home: satu app = satu jendela = satu tab. Satu halaman bar = satu layar, kapasitas `screenCapacity(mobile)`: 4 desktop/tablet, 2 ponsel. Layar adalah potongan urutan tab.
 - Tools: kapasitas zona `capacity(mobile)` sama (4/2). Intip zona 24 px ponsel / 54 px desktop (`PEEK`), `shift = lebar − 2·intip − celah`.
 - Pintasan Home (`useShortcuts`):

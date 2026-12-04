@@ -5,6 +5,8 @@ import { useIframeFocus } from './hooks/useIframeFocus';
 import { useShortcuts } from './hooks/useShortcuts';
 import { useStable } from './hooks/useStable';
 import { useWheelSwitch } from './hooks/useWheelSwitch';
+import { useDock } from './hooks/useDock';
+import { DockHandle } from './components/os/DockHandle';
 import { Launchpad, type LaunchpadDim } from './components/os/Launchpad';
 import { SpotlightModal } from './components/os/SpotlightModal';
 import { StageWindow, type Placement } from './components/os/StageWindow';
@@ -70,6 +72,21 @@ export default function App() {
   const [iconFlight, setIconFlight] = useState<IconFlightSpec | null>(null);
   const iconSeq = useRef(0);
   const running = useMemo(() => new Set(live.map((w) => w.id)), [live]);
+  // tab yang berdenyut sekali saat ikon terbang / jendela yang diperkecil mendarat di sana
+  const [pulse, setPulse] = useState<{ id: AppId; n: number } | null>(null);
+  const pulseSeq = useRef(0);
+  const pulseTab = (id: AppId) => {
+    pulseSeq.current += 1;
+    setPulse({ id, n: pulseSeq.current });
+  };
+  // auto-hide bar: tampil selama ada jendela terlihat; setelah semua diperkecil turun dan muncul
+  // lagi dari tepi bawah (aturan di lib/dock.ts)
+  const dock = useDock({ sessions: tabs.length, visible: tabs.length - minimizedSet.size, safeBottom: vp.sab });
+  // bar pernah menyingkir selama sesi ini: naik berikutnya memakai durasi muncul-dari-tepi (280 ms),
+  // bukan durasi kemunculan pertama (380 ms)
+  const [dockHid, setDockHid] = useState(false);
+  if (tabs.length > 0 && !dock.shown && !dockHid) setDockHid(true);
+  if (tabs.length === 0 && dockHid) setDockHid(false);
 
   const stage = stageRect(vp, false);
   /** Area "penuhi layar" untuk jendela yang di-expand. */
@@ -333,7 +350,12 @@ export default function App() {
       else wm.toggleExpand();
     },
     markReady: wm.markReady,
-    landed: wm.landed,
+    landed: (key) => {
+      // jendela yang diperkecil mendarat di tabnya: tab berdenyut
+      const f = state.flight;
+      if (f && f.key === key && f.phase === 'closing') pulseTab(f.id);
+      wm.landed(key);
+    },
     goToScreen: (s) => goScreen(s),
     dragScreen,
     endScreenDrag,
@@ -442,6 +464,10 @@ export default function App() {
   const launchFromCard = useStable((id: AppId) => launch(id, null));
   const launchFromBar = useStable((id: AppId, origin: RectSnapshot) => launch(id, origin, 'bar'));
   const goScreenStable = useStable((s: number) => goScreen(s));
+  const onFlightDone = useStable((key: number) => {
+    if (iconFlight && iconFlight.key === key) pulseTab(iconFlight.id);
+    setIconFlight((f) => (f && f.key === key ? null : f));
+  });
   const onTab = useStable((id: AppId) => {
     if (id === focusedId) minimize(id);
     else if (minimizedSet.has(id)) launch(id, wm.getTabRect(id), 'bar');
@@ -557,16 +583,29 @@ export default function App() {
       {edgeControl('right')}
 
       {/* Bar hanya ada selama ada app berjalan: muncul dari bawah saat app pertama dibuka,
-          turun lagi setelah app terakhir ditutup. Home tanpa app tetap bersih. */}
+          turun lagi setelah app terakhir ditutup. Home tanpa app tetap bersih. Selama semua jendela
+          diperkecil bar menyingkir ke bawah layar (auto-hide), tetapi tetap terpasang dan tidak
+          inert: Tab keyboard tetap sampai ke sana dan memunculkannya. */}
       <AnimatePresence>
         {tabs.length > 0 && (
           <motion.div
             key="taskbar"
-            className="taskbar-slot"
+            className={dock.shown ? 'taskbar-slot' : 'taskbar-slot is-away'}
+            {...dock.slotProps}
             initial={reduced ? { opacity: 0 } : { y: '140%' }}
-            animate={reduced ? { opacity: 1 } : { y: 0 }}
-            exit={reduced ? { opacity: 0 } : { y: '140%' }}
-            transition={reduced ? { duration: 0.12 } : { duration: 0.38, ease: EASE_ARR }}
+            animate={
+              reduced
+                ? { opacity: dock.shown ? 1 : 0, transition: { duration: 0.12 } }
+                : dock.shown
+                  ? { y: 0, transition: { duration: dockHid ? 0.28 : 0.38, ease: EASE_ARR } }
+                  : { y: '140%', transition: { duration: 0.22, ease: EASE_ARR } }
+            }
+            // app terakhir ditutup: jendela pudar dulu (220 ms), lalu bar turun sambil memudar
+            exit={
+              reduced
+                ? { opacity: 0, transition: { duration: 0.12 } }
+                : { y: '140%', opacity: 0, transition: { duration: 0.22, delay: 0.22, ease: EASE_ARR } }
+            }
           >
             <TaskBar
               tabs={tabs}
@@ -580,14 +619,16 @@ export default function App() {
               onTab={onTab}
               onLaunch={launchFromBar}
               arriving={iconFlight?.id ?? null}
+              pulse={pulse}
               registerTab={wm.registerTabElement}
               reduced={reduced}
             />
           </motion.div>
         )}
       </AnimatePresence>
+      {dock.handle && <DockHandle onReveal={dock.reveal} />}
 
-      <IconFlight flight={iconFlight} onDone={(key) => setIconFlight((f) => (f && f.key === key ? null : f))} />
+      <IconFlight flight={iconFlight} onDone={onFlightDone} />
 
       <AnimatePresence>
         {spotlight && (
