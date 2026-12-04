@@ -2255,6 +2255,11 @@
   color: var(--iv-on-surface-variant);
   cursor: pointer;
 }
+.iv-icon-btn.iv-delete:hover,
+.iv-icon-btn.iv-delete:focus-visible {
+  /* ikon hapus: diam netral, hover/fokus memakai peran error M3 */
+  color: var(--iv-error);
+}
 .iv-preview {
   flex: 1;
   min-height: 0;

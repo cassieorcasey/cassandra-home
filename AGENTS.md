@@ -155,6 +155,7 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
   - Akses storage dibungkus `storage()` karena bisa melempar di Safari privat. Event `storage` menyinkronkan antartab lewat `tryReadKey` + `mergeLists`.
   - `persistConversion` menulis vault dulu, baru inbox: gagal di tengah membuat ide dobel, tidak pernah hilang.
   - Draft disimpan dengan debounce 300 ms.
+  - Hapus = ikon tempat sampah (`.iv-delete`) di kepala sheet detail, di samping Tutup (prop `onDelete` `SheetFrame`); tanpa konfirmasi, Urungkan lewat snackbar.
   - Tema Material 3 seed mist blue (`IV` primary `#3D5F90`, `IV_DARK` `#A7C8FF`), terang dan gelap lewat `light-dark()`: `ivStyle()` memasang `--iv-<peran>` inline di `.iv`. Warna baru ditambahkan ke `IV`, bukan di-hardcode di CSS. Kurva `EASE_SUITE` ada di `tools/motion.ts`.
 
 ### Kunci `localStorage` (daftar lengkap; kunci baru wajib berawalan `tools.<id>.`)

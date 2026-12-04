@@ -37,7 +37,16 @@ const MOBILE = '(max-width: 767px)';
  * IdeaVault sehingga tidak menambah lapisan z-index di tumpukan Tools. Masuk 280 ms, keluar 220 ms
  * (CSS, kurva suite); reduced motion: pudar 120 ms.
  */
-export function SheetFrame({ closing, onClose, onExited, label, title, children }: FrameProps & { label: string; title: string; children: ReactNode }) {
+export function SheetFrame({
+  closing,
+  onClose,
+  onExited,
+  label,
+  title,
+  children,
+  onDelete,
+  deleteLabel = 'Hapus',
+}: FrameProps & { label: string; title: string; children: ReactNode; onDelete?: () => void; deleteLabel?: string }) {
   const sheetRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const drag = useRef<{ y: number; t: number; dy: number; vy: number } | null>(null);
@@ -114,6 +123,21 @@ export function SheetFrame({ closing, onClose, onExited, label, title, children 
             <h2 ref={titleRef} className="iv-sheet-title" tabIndex={-1}>
               {title}
             </h2>
+            {/* Hapus: ikon tetap di pojok kanan atas, di samping Tutup (Urungkan lewat snackbar) */}
+            {onDelete && (
+              <button type="button" className="iv-icon-btn iv-delete iv-state" onClick={onDelete} aria-label={deleteLabel} title="Hapus">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
+                  <path
+                    d="M4 7h16M10 7V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2M6.5 7l.8 11.2A2 2 0 0 0 9.3 20h5.4a2 2 0 0 0 2-1.8L17.5 7M10.2 11v5M13.8 11v5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            )}
             <button type="button" className="iv-icon-btn iv-state" onClick={onClose} aria-label="Tutup detail" title="Tutup">
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
                 <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -240,7 +264,7 @@ export function IdeaSheet({ item, onDelete, onCopy, onDownload, onSave, onDirtyC
       </button>
     );
   return (
-    <SheetFrame {...frame} label={isNote ? `Catatan: ${title}` : 'Ide yang belum diubah'} title={title}>
+    <SheetFrame {...frame} label={isNote ? `Catatan: ${title}` : 'Ide yang belum diubah'} title={title} onDelete={onDelete} deleteLabel={isNote ? 'Hapus catatan' : 'Hapus ide'}>
       {isNote ? (
         <>
           {item.note.tags.length > 0 && (
@@ -262,9 +286,6 @@ export function IdeaSheet({ item, onDelete, onCopy, onDownload, onSave, onDirtyC
             <button type="button" className="iv-btn is-outlined iv-state" onClick={() => onDownload(item.note.name, noteBody(item.note.markdown))}>
               Unduh .md
             </button>
-            <button type="button" className="iv-btn is-text iv-state" onClick={onDelete}>
-              Hapus
-            </button>
           </div>
         </>
       ) : (
@@ -280,12 +301,7 @@ export function IdeaSheet({ item, onDelete, onCopy, onDownload, onSave, onDirtyC
               ),
             )}
           </p>
-          <div className="iv-sheet-actions">
-            {editButton}
-            <button type="button" className="iv-btn is-text iv-state" onClick={onDelete}>
-              Hapus
-            </button>
-          </div>
+          {editButton && <div className="iv-sheet-actions">{editButton}</div>}
         </>
       )}
     </SheetFrame>
