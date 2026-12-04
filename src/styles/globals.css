@@ -506,23 +506,23 @@ body {
   --tile-tint: rgba(239, 221, 234, 0.62);
   --tile-glow: rgba(239, 221, 234, 0.42);
 }
-/* project di desktop Tools (/tools/): ikon garis SVG, swatch mint seperti Subset */
+/* project di desktop Tools (/tools/): glyph duotone di ubin mist (palet Mist segar, pilihan pengguna) */
 .app-tile[data-app='localkey'] {
   --mark: 0.56;
-  --tile-tint: rgba(212, 253, 235, 0.65);
-  --tile-glow: rgba(212, 253, 235, 0.45);
+  --tile-tint: rgba(214, 228, 242, 0.7);
+  --tile-glow: rgba(214, 228, 242, 0.45);
 }
-/* Calculator di folder Tools: mint seperti LocalKey (pilihan pengguna) */
+/* Calculator di folder Tools: mist seperti LocalKey */
 .app-tile[data-app='calculator'] {
   --mark: 0.56;
-  --tile-tint: rgba(212, 253, 235, 0.65);
-  --tile-glow: rgba(212, 253, 235, 0.45);
+  --tile-tint: rgba(214, 228, 242, 0.7);
+  --tile-glow: rgba(214, 228, 242, 0.45);
 }
-/* IdeaVault di folder Tools: mint seperti LocalKey dan Calculator (pilihan pengguna); isi jendelanya tetap amber */
+/* IdeaVault di folder Tools: mist seperti LocalKey dan Calculator; isi jendelanya tetap amber */
 .app-tile[data-app='ideavault'] {
   --mark: 0.56;
-  --tile-tint: rgba(212, 253, 235, 0.65);
-  --tile-glow: rgba(212, 253, 235, 0.45);
+  --tile-tint: rgba(214, 228, 242, 0.7);
+  --tile-glow: rgba(214, 228, 242, 0.45);
 }
 .app-tile svg {
   display: block;

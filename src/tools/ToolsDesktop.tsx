@@ -176,16 +176,16 @@ function shut(ws: PlacedWin[], key: number, layout: Layout): PlacedWin[] {
 
 function FolderIcon({ kind }: { kind: Folder }) {
   if (kind === 'projects') {
-    // datar ala cutefish: dua bilah bertumpuk (makin sempit) di atas jendela padat; titik dan </> dilubangi
+    // duotone: dua bilah bertumpuk (aksen, makin sempit) di atas jendela padat (ink); titik dan </> dilubangi
     return (
       <Glyph
         kind="projects"
         size={48}
-        body={
+        body={<rect x="4" y="17.5" width="40" height="25" rx="6" fill="currentColor" />}
+        accent={
           <>
-            <rect className="glyph-bar-2" x="12" y="6.5" width="24" height="4" rx="2" fill="currentColor" />
-            <rect className="glyph-bar-1" x="8" y="12" width="32" height="4.2" rx="2.1" fill="currentColor" />
-            <rect x="4" y="17.5" width="40" height="25" rx="6" fill="currentColor" />
+            <rect className="glyph-bar-2" x="12" y="6.5" width="24" height="4" rx="2" />
+            <rect className="glyph-bar-1" x="8" y="12" width="32" height="4.2" rx="2.1" />
           </>
         }
         holes={

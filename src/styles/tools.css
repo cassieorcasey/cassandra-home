@@ -1,14 +1,34 @@
 /* ============ Desktop Tools (/tools/) ============
    z-index: wallpaper 0 · desktop 10 · tombol Home 20 · jendela 30 · dock 40 · modal folder 50 */
 
-/* warna wallpaper diturunkan dari palet Nebula Ore (globals.css), tanpa warna baru */
+/* palet "Mist segar" (disetujui pemilik); nilai sama dengan MIST di src/tools/palette.ts */
 :root {
-  --tw-sky-top: var(--surface);
-  --tw-sky-bottom: var(--rose);
-  --tw-sun: var(--mint);
-  --tw-hill-3: var(--rose);
-  --tw-hill-2: var(--lilac);
-  --tw-hill-1: color-mix(in srgb, var(--quartz) 55%, var(--lilac));
+  --tw-sky-top: #f7fbff;
+  --tw-sky-bottom: #d6e4f2;
+  --tw-sun: #ffffff;
+  --tw-hill-3: #b9cde4;
+  --tw-hill-2: #a3bcda;
+  --tw-hill-1: #8ea9cc;
+  /* glyph duotone: bentuk utama + aksen */
+  --glyph-ink: #4f6386;
+  --glyph-accent: #8fa5c6;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tw-sky-top: #141b27;
+    --tw-sky-bottom: #1f2c40;
+    --tw-sun: #2a3a52;
+    --tw-hill-3: #263650;
+    --tw-hill-2: #2e4262;
+    --tw-hill-1: #374e75;
+    --glyph-ink: #d6e0ee;
+    --glyph-accent: #7f95ba;
+  }
+}
+/* ubin project tetap terang di tema gelap, jadi glyph di dalamnya memakai warna terang */
+.app-tile {
+  --glyph-ink: #4f6386;
+  --glyph-accent: #8fa5c6;
 }
 
 /* probe safe area: dibaca ToolsDesktop untuk windowRect */
@@ -138,6 +158,12 @@
 }
 
 /* ---- ikon datar padat (Glyph di ProjectTile.tsx) + gerak saat hover/sentuh (poke.ts) ---- */
+.glyph {
+  color: var(--glyph-ink);
+}
+.glyph-accent {
+  fill: var(--glyph-accent);
+}
 .glyph-move,
 .glyph-bar-1,
 .glyph-bar-2 {
@@ -318,7 +344,7 @@
   padding: 22px 24px;
   border-radius: 24px;
   border: 1px solid var(--card-border);
-  background: linear-gradient(135deg, var(--surface) 0%, var(--mint) 140%);
+  background: linear-gradient(135deg, var(--surface) 0%, var(--tw-sky-bottom) 140%);
   cursor: pointer;
   text-align: left;
   color: var(--ink);
@@ -1322,7 +1348,7 @@
   padding: 22px;
   border-radius: 24px;
   border: 1px solid var(--card-border);
-  background: linear-gradient(135deg, var(--surface) 0%, var(--mint) 140%);
+  background: linear-gradient(135deg, var(--surface) 0%, var(--tw-sky-bottom) 140%);
   overflow: hidden;
 }
 /* jendela sempit: nama panjang (Calculator) tidak muat di samping ikon, teks turun ke bawahnya */
@@ -2496,6 +2522,13 @@
   .iv-map li::before,
   .iv-map li::after {
     border-color: var(--iv-on-surface);
+  }
+}
+@media (forced-colors: active) {
+  .glyph,
+  .app-tile {
+    --glyph-ink: CanvasText;
+    --glyph-accent: CanvasText;
   }
 }
 @media (forced-colors: active) {

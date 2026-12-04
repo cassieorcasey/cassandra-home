@@ -59,6 +59,7 @@ Wajib lolos sebelum menyatakan selesai:
 | `lib/contextMenu.ts` | menu klik kanan Vault: `menuItems` (ikon bebas: Buka · Buka di tab baru · Pindahkan; ikon grid: tanpa Pindahkan; wallpaper: Rapikan ikon · Cari app), `menuPosition` (balik + jepit `MENU_EDGE` 8), `moveStep` (panah 8 px, Shift 32 px, lewat `clampPos`) |
 | `lib/welcome.ts` | layar sambut: `shouldWelcome`, `WELCOME_KEY`, `WELCOME_AUTO_MS` 2400, `WELCOME_FLY_MS` 420 |
 | `lib/desk.ts` | posisi ikon Vault: `defaultLayout`, `clampPos`, `parseLayout`, `serializeLayout`, `isDrag`, `DESK_KEY`, `DRAG_THRESHOLD_PX` 6. Posisi = pusat wajah ikon sebagai pecahan 0..1 area desk |
+| `tools/palette.ts` | palet **Mist segar** desktop Projects: `MIST` (langit, matahari, bukit, tint ubin, `glyphInk`/`glyphAccent` terang + gelap); tes kontras glyph ≥ 3:1. Nilainya ditulis ulang di `tools.css` (`--tw-*`, `--glyph-*`) dan tint ubin di `globals.css`, jadi ubah bersamaan |
 | `tools/poke.ts` | `shouldPoke`, `installPoke`, `POKE_MS` 640: ikon (`svg.glyph`) bergerak saat hover mouse/pen atau ditekan/disentuh; reduced motion tidak memasang apa pun |
 
 Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta tesnya. Lapisan React di bawah tidak boleh menyimpan aturan geometri sendiri.
@@ -128,6 +129,7 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
   - Scrim pucat, permukaan tumbuh dari kartu, baris dari ikon mini.
   - `closing: 'card'` mengalir balik ke kartu.
   - Saat tool dipilih, modal turun ke `belowWindows` (z 25) lalu menutup di belakang jendela yang tumbuh.
+- Palet **Mist segar** (`tools/palette.ts`, `tools.css`): wallpaper langit `#f7fbff` → `#d6e4f2`, matahari putih, bukit `#b9cde4`/`#a3bcda`/`#8ea9cc` (gelap: navy). Glyph duotone `--glyph-ink` `#4f6386` + `--glyph-accent` `#8fa5c6`; ubin project tetap terang di tema gelap, jadi `.app-tile` selalu memakai nilai terang, sedangkan glyph folder Projects di kartu gelap memakai `#d6e0ee`/`#7f95ba`. Isi jendela tool (mint LocalKey/Calculator, amber IdeaVault) tidak ikut.
 - Lainnya: `ProjectsContent`, `ProjectDetail` ("Run it here" untuk `isRunnable`), `Readme` (README diambil dari `raw.githubusercontent.com`, lalu melewati `render()`: marked → `absolutize` → `DOMPurify.sanitize`), `Clock`, `Wallpaper`, `ProjectTile`.
 
 ### Tiga tool Python (Pyodide di Web Worker)
@@ -325,7 +327,7 @@ Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang men
 ### Project di folder Projects
 
 1. `src/tools/projects.ts`: tambahkan id ke union `Project['id']` dan entrinya (`repo`, `branch`, `version`, `language`, `format`, `demoUrl` atau `null`, `install.windows` / `install.unix` disalin dari README project). Perbarui `projects.test.ts`.
-2. `src/styles/globals.css`: blok `.app-tile[data-app='<id>']` (warna ditanyakan ke pengguna). Ikonnya glyph datar padat satu warna ala cutefish di `ProjectTile.tsx` lewat `Glyph` (`kind`, `body` terisi `currentColor`, detail dilubangi lewat `holes`; tanpa bayangan, kedalaman, kilap, atau gradasi). Gerak hover/sentuh: tambahkan keyframes `.glyph[data-glyph='<id>'].is-poked .glyph-move` di `tools.css` (dipicu `tools/poke.ts`).
+2. `src/styles/globals.css`: blok `.app-tile[data-app='<id>']` (warna ditanyakan ke pengguna). Ikonnya glyph datar duotone di `ProjectTile.tsx` lewat `Glyph` (`kind`, `body` terisi `currentColor` = `--glyph-ink`, `accent` = warna kedua `--glyph-accent`, detail dilubangi lewat `holes`; tanpa bayangan, kedalaman, kilap, atau gradasi). Gerak hover/sentuh: tambahkan keyframes `.glyph[data-glyph='<id>'].is-poked .glyph-move` di `tools.css` (dipicu `tools/poke.ts`).
 3. README dibaca saat detail dibuka. Jangan memasukkan HTML README tanpa melewati `render()` di `Readme.tsx`.
 
 ### Tool baru di folder Python Tools
