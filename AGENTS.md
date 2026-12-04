@@ -356,6 +356,7 @@ Berlaku untuk semua agent dan semua perubahan, sekecil apa pun.
 2. Bila pengguna memilih sendiri: jangan jalankan `git commit` atau `git push`. Cukup sebutkan file yang berubah.
 3. Bila agent yang melakukannya: **tanya lagi mau diisi apa pesan commit-nya**, lalu pakai pesan itu persis. Jangan mengarang pesan, dan jangan commit sebelum dijawab.
 4. Persetujuan hanya berlaku untuk commit & push saat itu. Untuk perubahan berikutnya, tanya lagi.
+5. Branch kerja: **`octopath`**. Semua commit dan push masuk ke `octopath` (`git push -u origin octopath`), bukan ke branch lain. Gabung ke `main` hanya bila pengguna memintanya: fast-forward (`git merge-base --is-ancestor origin/main HEAD`, lalu `git push origin HEAD:main`), tanpa force push.
 
 ### Identitas (bila agent yang commit & push)
 
