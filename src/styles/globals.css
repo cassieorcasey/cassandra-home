@@ -251,7 +251,9 @@ body {
 .launchpad {
   position: fixed;
   inset: 0;
-  padding-top: env(safe-area-inset-top, 0px);
+  /* ruang pulau sistem (= ISLAND_RESERVED_DESKTOP / _MOBILE) di atas hero */
+  --island-space: 56px;
+  padding-top: calc(var(--island-space) + env(safe-area-inset-top, 0px));
   overflow-y: auto;
   z-index: 10;
   /* jarak napas + indikator Home */
@@ -261,7 +263,7 @@ body {
 .hero {
   /* judul diskalakan terhadap lebar hero (bukan viewport) */
   container-type: inline-size;
-  min-height: calc(100svh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  min-height: calc(100svh - 24px - var(--island-space) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   max-width: 1048px;
   margin-inline: auto;
   padding: clamp(32px, 7vh, 72px) 24px 24px;
@@ -492,64 +494,165 @@ body {
   }
 }
 
-/* ---- tab Vault | Projects (pintu ke desktop Tools) ---- */
-.home-tabs {
+/* ---- pulau sistem (tengah atas): tanda + judul, pengalih ruang, jam, pencarian ----
+   Tinggi 40 px di top 10 px (ponsel 36 px di 6 px + safe area) = ISLAND_RESERVED_* (56 / 48)
+   yang disisakan stageRect dan .launchpad. Tepi lewat box-shadow, bukan border. */
+.island {
+  position: fixed;
+  z-index: 36;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 40px;
+  max-width: calc(100vw - 24px);
   display: flex;
-  justify-content: center;
+  align-items: center;
   gap: 12px;
-  margin-top: 18px;
+  padding: 0 5px 0 14px;
+  border-radius: 20px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  box-shadow:
+    0 0 0 1px var(--card-border),
+    var(--shadow);
+  white-space: nowrap;
 }
-/* catatan tempel: kertas bersudut kecil yang sedikit miring, seperti ditempel tangan */
-.home-tab {
-  --tilt: 1.5deg;
-  position: relative;
-  min-height: 40px;
-  padding: 0 20px;
-  border-radius: 3px;
-  border: 1px solid var(--card-border);
+.island-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font: 700 13px var(--font-body);
+  color: var(--ink);
+}
+.island-mark {
+  font-size: 11px;
+  color: var(--brand-a);
+}
+.island-name {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.island-spaces {
+  display: flex;
+  gap: 2px;
+}
+/* tombol ruang (class .home-tab dipertahankan: pegangan internal, lihat AGENTS.md §1) */
+.home-tab,
+.island-search {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 13px;
   background: transparent;
   color: var(--ink-2);
-  font: 700 14px var(--font-body);
+  font: 700 13px var(--font-body);
   cursor: pointer;
-  transform: rotate(var(--tilt));
   transition:
     background-color 160ms ease,
-    color 160ms ease,
-    transform 160ms ease;
+    color 160ms ease;
 }
-.home-tab:hover {
+.home-tab:not(.is-active):hover,
+.island-search:hover {
   color: var(--ink);
   background: var(--surface-card);
 }
-.home-tab:not(.is-active):hover {
-  transform: translateY(-1px);
-}
-.home-tab:not(.is-active):active {
-  transform: translateY(0);
-}
 .home-tab.is-active {
-  --tilt: -2deg;
   background: var(--ink);
-  border-color: var(--ink);
   color: var(--surface);
   cursor: default;
 }
-/* selotip di kertas yang aktif; dilawan-putar supaya tidak ikut miring bersama kertas */
-.home-tab.is-active::before {
-  content: '';
-  position: absolute;
-  top: -7px;
-  left: 50%;
-  width: 28px;
-  height: 11px;
-  border-radius: 1px;
-  background: var(--card-border);
-  transform: translateX(-50%) rotate(calc(-6deg + 2deg));
-  pointer-events: none;
-}
-.home-tab:focus-visible {
+.home-tab:focus-visible,
+.island-search:focus-visible {
   outline: 2px solid var(--ink);
-  outline-offset: 3px;
+  outline-offset: 2px;
+}
+.island-clock {
+  font: 600 13px var(--font-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.island-search {
+  display: grid;
+  place-items: center;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.island-search-icon {
+  display: none;
+}
+@media (max-width: 767px) {
+  .launchpad {
+    --island-space: 48px;
+  }
+  .island {
+    top: calc(6px + env(safe-area-inset-top, 0px));
+    height: 36px;
+    gap: 8px;
+    padding-left: 12px;
+  }
+  .island-name {
+    max-width: 96px;
+  }
+  .home-tab {
+    padding: 0 10px;
+  }
+  .island-clock,
+  .island-kbd {
+    display: none;
+  }
+  .island-search {
+    padding: 0 6px;
+  }
+  .island-search-icon {
+    display: grid;
+  }
+}
+/* ponsel/layar sentuh & perangkat lambat: permukaan solid tanpa blur (seperti .glass) */
+@media (max-width: 767px), (pointer: coarse) {
+  .island {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--surface);
+  }
+}
+:root[data-perf='lite'] .island {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: var(--surface);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .island {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--surface);
+  }
+}
+@media (prefers-contrast: more) {
+  .island {
+    box-shadow:
+      0 0 0 1px var(--ink-2),
+      var(--shadow);
+  }
+}
+@media (forced-colors: active) {
+  /* box-shadow tidak digambar di forced colors: tepi lewat outline (tidak menggeser isi) */
+  .island {
+    outline: 1px solid CanvasText;
+  }
+  .home-tab.is-active {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-tab,
+  .island-search {
+    transition: none;
+  }
 }
 
 /* ---- dialog pengalihan ke Tools (di atas bar 40, di bawah Spotlight 100) ----
@@ -726,13 +829,6 @@ body.has-gate #root {
   outline-offset: 3px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .home-tab {
-    transition: none;
-  }
-  .home-tab:not(.is-active):hover,
-  .home-tab:not(.is-active):active {
-    transform: rotate(var(--tilt));
-  }
   .gate-backdrop,
   .gate {
     animation: none;
@@ -792,24 +888,13 @@ body.page-is-exiting {
   }
 }
 @media (prefers-contrast: more) {
-  .home-tab,
   .gate {
     border-color: var(--ink-2);
   }
 }
 @media (forced-colors: active) {
-  .home-tab,
   .gate {
     border: 1px solid CanvasText;
-  }
-  .home-tab.is-active {
-    forced-color-adjust: none;
-    background: Highlight;
-    color: HighlightText;
-  }
-  /* selotip hanya dekorasi */
-  .home-tab.is-active::before {
-    display: none;
   }
 }
 

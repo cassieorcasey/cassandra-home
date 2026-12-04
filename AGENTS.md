@@ -11,7 +11,7 @@ Acuan kebenaran adalah kode di `src/`. `docs/superpowers/` hanya riwayat desain;
 
 | Label yang tampil ke pengguna | Id / file / URL internal (dilarang diganti, supaya tautan lama tetap jalan) |
 |---|---|
-| Tab Home **Vault** (aktif) | `.home-tab.is-active`, `.quick-apps` di `Launchpad.tsx` |
+| Tab Home **Vault** (aktif) | `.home-tab.is-active` di pulau sistem (`Island.tsx`), `.quick-apps` di `Launchpad.tsx` |
 | Tab Home **Projects**, judul dialog gate **Projects**, `<title>` "Projects · cassandra.suite" | `ToolsGate`, `TOOLS_URL` = `${BASE_URL}tools/`, `ToolsDesktop`, `.tools-*` |
 | Folder **Projects** (perkenalan) | `data-folder="projects"`, jendela `id="projects"` |
 | Folder **Python Tools** | `data-folder="tools"`, `runnables` di `src/tools/tools.ts` |
@@ -54,7 +54,8 @@ Wajib lolos sebelum menyatakan selesai:
 | `tools/calculator.ts` | `KEYS`, `insertKey`/`insertText`/`deleteBack`, `smartParen`, `toInput`/`fullInput`, `MAX_INPUT` 200, `MESSAGES`, `parseAngle`, `ANGLE_KEY`, `CORE_URL` |
 | `tools/ideavault.ts` | `addIdea`/`removeIdea`/`restoreIdea`, `readKey`/`writeKey`/`tryReadKey`, `parseDraft`, `mergeLists`, `applyConversion`, `persistConversion`, `escAction`, `noteSource`, `replaceIdea`/`replaceNote`, `boardItems`, `noteMarkdownParts`, `parseMindmap`, `MAX_IDEA` 5000, `BRANCH_HINT`, kunci storage |
 | `tools/ideavaultTheme.ts` | `IV`, `IV_SHAPE`, `IV_STATE`, `ivStyle`, `contrastRatio` |
-| `tools/projects.ts`, `clock.ts`, `readme.ts` (`absolutize`) | data project, jam/zona waktu, tautan README |
+| `tools/projects.ts`, `clock.ts` (`readZone`, `ZONE_KEY`), `readme.ts` (`absolutize`) | data project, jam/zona waktu, tautan README |
+| `lib/island.ts` | `islandTitle` (judul pulau sistem) |
 | `tools/poke.ts` | `shouldPoke`, `installPoke`, `POKE_MS` 640: ikon (`svg.glyph`) bergerak saat hover mouse/pen atau ditekan/disentuh; reduced motion tidak memasang apa pun |
 
 Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta tesnya. Lapisan React di bawah tidak boleh menyimpan aturan geometri sendiri.
@@ -71,6 +72,7 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
 - `components/os/StageWindow.tsx`: jendela, seret header, handle `.rz-*`, bridge keyboard.
 - `TaskBar.tsx`: Multitask Bar.
 - `Launchpad.tsx` + `SpaceCard.tsx`: kartu `.app-card`, jangkar morph `.app-card-face`.
+- `Island.tsx`: pulau sistem di tengah atas (z 36): ◆ + nama app yang difokus (`islandTitle`), pengalih ruang Vault | Projects (`.home-tab`), jam (`formatClock` + `readZone`, zona sama dengan jam Projects), tombol pencarian ⌘K. Dirender sebelum `Launchpad` dan di luarnya, jadi tidak ikut `inert`.
 - `SpotlightModal.tsx`, `ToolsGate.tsx`. `components/stage/IconFlight.tsx`: ikon terbang (lintasan Bézier disampel jadi keyframe).
 - Gerak jendela meniru `window-manager.js` cutefish:
   - Semuanya Web Animations API pada `transform` + `opacity` saja, `transform-origin: 0 0`. Kurva `EASE` = `cubic-bezier(0.16, 1, 0.3, 1)` (`config/motion.ts`).
@@ -84,7 +86,7 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
   - `.stage-track` selalu punya `transform: translateX(0px)` (bukan `none`) supaya containing block jendela fixed tidak berganti.
   - Layout effect `slideTrack` sengaja berjalan setelah layout effect jendela (anak dulu).
 - Split: `.split-line` (`splitLines` + `clampRatio`, `MIN_SPLIT` 320×200, klik dua kali = rata). Resize jendela tunggal: `resizeRect`, `.rz-e/w/s/se/sw`, `MIN_WIN`. Keduanya perilaku yang berlaku sekarang.
-- Pintu ke Tools: `ToolsGate`, dipasang dari Launchpad.
+- Pintu ke Tools: `ToolsGate`, dipasang dari `App.tsx` (tombol Projects di pulau; fokus kembali ke tombol itu saat dialog ditutup). `App` juga memasang `clearExitOnRestore` dan listener `pageshow`.
   - Hitung mundur `GATE_SECONDS` 3 dengan gelombang `liveWave` yang ditulis ke path per frame lewat ref. Saat dialog dibuka, halaman Tools di-prefetch.
   - `body.has-gate` membuat `#root` mundur (scale 0.94, 400 ms).
   - Dialog di-portal ke `body` di luar `#root` dan mengurung fokus Tab di dalamnya.
@@ -150,7 +152,7 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
 | `tools.ideavault.vault` | `VAULT_KEY` | `Note[]` |
 | `tools.ideavault.draft` | `DRAFT_KEY` | teks composer |
 
-Home tidak memakai `localStorage`. Hanya isi LocalKey yang berganti bahasa; sisa UI Tools tetap berbahasa Inggris.
+Home tidak menulis `localStorage`; pulau sistem hanya **membaca** `tools.zone` (`readZone`). Hanya isi LocalKey yang berganti bahasa; sisa UI Tools tetap berbahasa Inggris.
 
 ## 4. Kopling geometri JS ↔ CSS (ubah kedua sisi bersamaan)
 
@@ -201,6 +203,7 @@ Home:
 | 30 | `.stage-track`, berisi semua jendela. Di dalamnya (inline di StageWindow): lain 20, tampil 30, fokus+perbesar/flight 31, diseret 33. `.rz` 5, `.rz-se/.rz-sw` 6 |
 | 32 | `.split-line` (di luar track) |
 | 35 | `.edge-sensor`, `.screen-arrow`, `.dock-handle` (pegangan bar tersembunyi, tengah bawah) |
+| 36 | `.island` (pulau sistem; `stageRect` menyisakan ruangnya sehingga tidak menutupi jendela) |
 | 40 | `.taskbar-slot` |
 | 45 | `.icon-flight` |
 | 90 | `.gate-backdrop` (portal ke body) |

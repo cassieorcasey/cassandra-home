@@ -7,6 +7,8 @@ import { useStable } from './hooks/useStable';
 import { useWheelSwitch } from './hooks/useWheelSwitch';
 import { useDock } from './hooks/useDock';
 import { DockHandle } from './components/os/DockHandle';
+import { Island } from './components/os/Island';
+import { ToolsGate } from './components/os/ToolsGate';
 import { Launchpad, type LaunchpadDim } from './components/os/Launchpad';
 import { SpotlightModal } from './components/os/SpotlightModal';
 import { StageWindow, type Placement } from './components/os/StageWindow';
@@ -20,6 +22,8 @@ import { Icon } from './components/ui/Icon';
 import { EASE, EASE_ARR, SCREEN_MS } from './config/motion';
 import { cancelAnimations } from './lib/flip';
 import { probeBusy } from './lib/perfProbe';
+import { clearExitOnRestore } from './lib/leave';
+import { appById } from './config/apps.config';
 import type { AppId, Rect, RectSnapshot } from './types/os';
 
 /** Atur posisi (desktop): tahan jendela yang diseret sedekat ini dengan tepi selama ini → pindah layar. */
@@ -44,6 +48,28 @@ export default function App() {
   const reduced = !!useReducedMotion();
   const lite = usePerfLite(); // perangkat lambat: jendela tetap beranimasi, ikon terbang dilewati
   const [spotlight, setSpotlight] = useState(false);
+
+  // pintu ke desktop Tools (/tools/) lewat dialog pengalihan, dari tombol Projects di pulau.
+  // Seperti cutefish, dialog langsung muncul saat Home dibuka; kecuali datang dari halaman Tools,
+  // supaya pengunjung yang kembali tidak terlempar lagi ke sana
+  const [gate, setGate] = useState(() => !document.referrer.includes(`${import.meta.env.BASE_URL}tools/`));
+  const projectsBtn = useRef<HTMLButtonElement>(null);
+  const openGate = useStable(() => setGate(true));
+  const closeGate = useStable(() => {
+    setGate(false);
+    projectsBtn.current?.focus();
+  });
+  const toggleSpotlight = useStable(() => setSpotlight((v) => !v));
+  // kembali dari Tools lewat tombol Back: halaman dipulihkan dari bfcache lengkap dengan dialognya
+  // dan sisa fade-out sebelum pindah (yang terakhir dibuang clearExitOnRestore)
+  useEffect(() => clearExitOnRestore(), []);
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setGate(false);
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, []);
 
   // turunan state.wins dimemo: identitasnya tetap selama jendela tidak berubah (komponen ber-memo tidak render)
   const live = useMemo(() => state.wins.filter(isLive), [state.wins]);
@@ -485,6 +511,15 @@ export default function App() {
       <div className="wallpaper" aria-hidden />
       <div id="safe-probe-top" aria-hidden />
       <div id="safe-probe" aria-hidden />
+
+      {/* sebelum Launchpad: Tab pertama jatuh ke pengalih ruang; di luar .launchpad, jadi tidak ikut inert */}
+      <Island
+        activeName={focusedId ? appById(focusedId).name : null}
+        onOpenProjects={openGate}
+        onSpotlight={toggleSpotlight}
+        projectsRef={projectsBtn}
+      />
+      {gate && <ToolsGate reduced={reduced} onClose={closeGate} />}
 
       <Launchpad dim={dim} running={running} reduced={reduced} onLaunch={launchFromCard} registerTile={wm.registerTileElement} />
 

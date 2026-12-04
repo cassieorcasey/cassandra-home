@@ -7,6 +7,20 @@ export const ZONES: readonly { label: ZoneLabel; tz: string }[] = [
   { label: 'WIT', tz: 'Asia/Jayapura' },
 ];
 
+/** Kunci localStorage zona jam (pemilik: Clock.tsx; pulau Home hanya membaca). */
+export const ZONE_KEY = 'tools.zone';
+
+/** Zona tersimpan; penyimpanan tidak ada/diblokir atau nilai asing → WIB. */
+export function readZone(): ZoneLabel {
+  try {
+    const z = localStorage.getItem(ZONE_KEY);
+    if (ZONES.some((x) => x.label === z)) return z as ZoneLabel;
+  } catch {
+    /* penyimpanan diblokir: pakai WIB */
+  }
+  return 'WIB';
+}
+
 export function nextZone(z: ZoneLabel): ZoneLabel {
   const i = ZONES.findIndex((x) => x.label === z);
   return ZONES[(i + 1) % ZONES.length].label;

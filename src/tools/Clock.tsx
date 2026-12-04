@@ -1,22 +1,10 @@
 import { useEffect, useState } from 'react';
-import { formatClock, msToNextMinute, nextZone, ZONES, type ZoneLabel } from './clock';
-
-const KEY = 'tools.zone';
-
-function savedZone(): ZoneLabel {
-  try {
-    const z = localStorage.getItem(KEY);
-    if (ZONES.some((x) => x.label === z)) return z as ZoneLabel;
-  } catch {
-    /* penyimpanan diblokir: pakai WIB */
-  }
-  return 'WIB';
-}
+import { formatClock, msToNextMinute, nextZone, readZone, ZONE_KEY } from './clock';
 
 /** Jam besar desktop Tools. Berganti tepat di pergantian menit; klik tanggal untuk ganti zona. */
 export function Clock() {
   const [now, setNow] = useState(() => new Date());
-  const [zone, setZone] = useState(savedZone);
+  const [zone, setZone] = useState(readZone);
 
   useEffect(() => {
     let t = 0;
@@ -46,7 +34,7 @@ export function Clock() {
     const z = nextZone(zone);
     setZone(z);
     try {
-      localStorage.setItem(KEY, z);
+      localStorage.setItem(ZONE_KEY, z);
     } catch {
       /* abaikan */
     }

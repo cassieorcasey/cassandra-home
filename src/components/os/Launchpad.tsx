@@ -1,12 +1,10 @@
-import { Fragment, memo, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, memo } from 'react';
 import { apps } from '../../config/apps.config';
 import { EASE, WINDOW_MORPH } from '../../config/motion';
-import { clearExitOnRestore } from '../../lib/leave';
 import type { AppId } from '../../types/os';
 import { RotatingGreeting } from '../ui/RotatingGreeting';
 import { Squiggle } from '../ui/Squiggle';
 import { SpaceCard } from './SpaceCard';
-import { ToolsGate } from './ToolsGate';
 
 /**
  * Keadaan Launchpad di belakang jendela:
@@ -92,25 +90,7 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile }: Props)
   const hidden = dim !== 'none';
   // fitur unggulan di depan, sisanya mengikuti urutan registri
   const ordered = [...apps.filter((a) => a.featured), ...apps.filter((a) => !a.featured)];
-  // tab Tools = pintu ke desktop Tools (/tools/), lewat dialog pengalihan
-  // seperti cutefish, dialog langsung muncul saat Home dibuka; kecuali datang dari halaman Tools,
-  // supaya pengunjung yang kembali tidak terlempar lagi ke sana
-  const [gate, setGate] = useState(() => !document.referrer.includes(`${import.meta.env.BASE_URL}tools/`));
-  const toolsTab = useRef<HTMLButtonElement>(null);
-  const closeGate = useCallback(() => {
-    setGate(false);
-    toolsTab.current?.focus();
-  }, []);
-  // kembali dari Tools lewat tombol Back: halaman dipulihkan dari bfcache lengkap dengan dialognya
-  // dan sisa fade-out sebelum pindah (yang terakhir dibuang clearExitOnRestore)
-  useEffect(() => clearExitOnRestore(), []);
-  useEffect(() => {
-    const onShow = (e: PageTransitionEvent) => {
-      if (e.persisted) setGate(false);
-    };
-    window.addEventListener('pageshow', onShow);
-    return () => window.removeEventListener('pageshow', onShow);
-  }, []);
+
 
   return (
     <main
@@ -143,16 +123,6 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile }: Props)
         <p className="prompt" lang="en">
           <Split text={PROMPT} delay={420} />
         </p>
-
-        <div className="home-tabs enter" role="group" aria-label="Bagian" lang="en" style={{ '--d': '420ms' } as React.CSSProperties}>
-          <button type="button" aria-pressed="true" className="home-tab is-active">
-            Vault
-          </button>
-          <button ref={toolsTab} type="button" className="home-tab" aria-haspopup="dialog" onClick={() => setGate(true)}>
-            Projects
-          </button>
-        </div>
-        {gate && <ToolsGate reduced={reduced} onClose={closeGate} />}
 
         <section className="quick-apps" aria-label="Vault" lang="en">
           <div className="quick-apps-grid">

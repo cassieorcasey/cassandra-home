@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { formatClock, msToNextMinute, nextZone } from './clock';
+import { afterEach, expect, test, vi } from 'vitest';
+import { formatClock, msToNextMinute, nextZone, readZone } from './clock';
 
 const at = (iso: string) => new Date(iso);
 
@@ -26,4 +26,17 @@ test('zone button cycles WIB → WITA → WIT → WIB', () => {
   expect(nextZone('WIB')).toBe('WITA');
   expect(nextZone('WITA')).toBe('WIT');
   expect(nextZone('WIT')).toBe('WIB');
+});
+
+afterEach(() => vi.unstubAllGlobals());
+test('readZone falls back to WIB when storage is missing, blocked or holds an unknown zone', () => {
+  expect(readZone()).toBe('WIB');
+  vi.stubGlobal('localStorage', { getItem: () => { throw new Error('blocked'); } });
+  expect(readZone()).toBe('WIB');
+  vi.stubGlobal('localStorage', { getItem: () => 'PST' });
+  expect(readZone()).toBe('WIB');
+});
+test('readZone returns a saved zone', () => {
+  vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'tools.zone' ? 'WITA' : null) });
+  expect(readZone()).toBe('WITA');
 });
