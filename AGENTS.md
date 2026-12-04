@@ -56,6 +56,7 @@ Wajib lolos sebelum menyatakan selesai:
 | `tools/ideavaultTheme.ts` | `IV`, `IV_SHAPE`, `IV_STATE`, `ivStyle`, `contrastRatio` |
 | `tools/projects.ts`, `clock.ts` (`readZone`, `ZONE_KEY`), `readme.ts` (`absolutize`) | data project, jam/zona waktu, tautan README |
 | `lib/island.ts` | `islandTitle` (judul pulau sistem) |
+| `lib/desk.ts` | posisi ikon Vault: `defaultLayout`, `clampPos`, `parseLayout`, `serializeLayout`, `isDrag`, `DESK_KEY`, `DRAG_THRESHOLD_PX` 6. Posisi = pusat wajah ikon sebagai pecahan 0..1 area desk |
 | `tools/poke.ts` | `shouldPoke`, `installPoke`, `POKE_MS` 640: ikon (`svg.glyph`) bergerak saat hover mouse/pen atau ditekan/disentuh; reduced motion tidak memasang apa pun |
 
 Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta tesnya. Lapisan React di bawah tidak boleh menyimpan aturan geometri sendiri.
