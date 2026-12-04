@@ -1,12 +1,9 @@
 import { memo } from 'react';
 import { leaveTo } from '../../lib/leave';
-import { islandTitle } from '../../lib/island';
 
 interface Props {
   /** Ruang yang sedang dibuka: Vault (Home) atau Projects (desktop Tools). */
   space?: 'vault' | 'projects';
-  /** Nama app / jendela yang difokus, atau null saat desktop kosong. */
-  activeName: string | null;
   /** Tombol Projects di Vault: buka dialog hitung mundur ke desktop Tools. */
   onOpenProjects?: () => void;
   /** Tombol Projects (fokus kembali ke sini saat dialog ditutup). */
@@ -20,21 +17,15 @@ interface Props {
 }
 
 /**
- * Pulau sistem melayang di tengah atas: tanda + judul (nama app aktif) dan pengalih ruang
- * Vault | Projects, tanpa jam dan tanpa tombol pencarian (Spotlight lewat Ctrl/Cmd+K). Berada di
+ * Pulau sistem melayang di tengah atas: hanya pengalih ruang Vault | Projects (judul
+ * cassandra.suite sudah tampil besar di halaman), tanpa jam dan tanpa tombol pencarian (Spotlight lewat Ctrl/Cmd+K). Berada di
  * luar .launchpad sehingga tetap bisa dipakai saat jendela terbuka; stageRect menyisakan ruangnya
  * (ISLAND_RESERVED_*). Dipakai juga di desktop Projects (`space="projects"`): Vault menjadi
  * tautan ke Home.
  */
-export const Island = memo(function Island({ space = 'vault', activeName, onOpenProjects, projectsRef, reduced = false, blocked = false, veiled = false }: Props) {
+export const Island = memo(function Island({ space = 'vault', onOpenProjects, projectsRef, reduced = false, blocked = false, veiled = false }: Props) {
   return (
     <header className="island" lang="en" inert={veiled || blocked}>
-      <span className="island-title">
-        <span className="island-mark" aria-hidden>
-          ◆
-        </span>
-        <span className="island-name">{islandTitle(activeName)}</span>
-      </span>
       <div className="island-spaces" role="group" aria-label="Ruang">
         {space === 'vault' ? (
           <>

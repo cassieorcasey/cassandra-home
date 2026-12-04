@@ -24,7 +24,6 @@ import { EASE, EASE_ARR, SCREEN_MS } from './config/motion';
 import { cancelAnimations } from './lib/flip';
 import { probeBusy } from './lib/perfProbe';
 import { clearExitOnRestore } from './lib/leave';
-import { appById } from './config/apps.config';
 import { shouldWelcome, WELCOME_KEY } from './lib/welcome';
 import type { AppId, Rect, RectSnapshot } from './types/os';
 
@@ -526,7 +525,6 @@ export default function App() {
 
       {/* sebelum Launchpad: Tab pertama jatuh ke pengalih ruang; di luar .launchpad, jadi tidak ikut inert */}
       <Island
-        activeName={focusedId ? appById(focusedId).name : null}
         onOpenProjects={openGate}
         projectsRef={projectsBtn}
         veiled={welcome}

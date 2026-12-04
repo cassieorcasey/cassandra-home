@@ -550,7 +550,7 @@ body {
   }
 }
 
-/* ---- pulau sistem (tengah atas): tanda + judul dan pengalih ruang ----
+/* ---- pulau sistem (tengah atas): pengalih ruang Vault | Projects ----
    Tinggi 40 px di top 10 px (ponsel 36 px di 6 px + safe area) = ISLAND_RESERVED_* (56 / 48)
    yang disisakan stageRect dan .launchpad. Tepi lewat box-shadow, bukan border.
    Kaca timbul seperti .app-tile: kilau dari atas, garis cahaya tepi atas, bayangan dua lapis;
@@ -571,7 +571,7 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 0 3px 0 14px;
+  padding: 0 3px;
   border-radius: 20px;
   background-color: var(--glass-bg);
   background-image: linear-gradient(180deg, var(--island-sheen), transparent 70%);
@@ -593,24 +593,6 @@ body {
     --island-well: color-mix(in srgb, var(--surface) 55%, transparent);
   }
 }
-.island-title {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  font: 700 13px var(--font-body);
-  color: var(--ink);
-}
-.island-mark {
-  font-size: 11px;
-  color: var(--brand-a);
-}
-.island-name {
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* lekuk tempat kapsul aktif terangkat (segmented control) */
 .island-spaces {
   display: flex;
   gap: 2px;
@@ -666,10 +648,6 @@ body {
     top: calc(6px + env(safe-area-inset-top, 0px));
     height: 36px;
     gap: 8px;
-    padding-left: 12px;
-  }
-  .island-name {
-    max-width: 96px;
   }
   .island-spaces {
     border-radius: 16px;

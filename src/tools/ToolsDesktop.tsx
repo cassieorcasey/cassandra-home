@@ -440,7 +440,6 @@ export function ToolsDesktop() {
       {/* pulau sistem yang sama dengan Home: Vault kembali ke Home, Projects aktif; jendela & modal di bawahnya */}
       <Island
         space="projects"
-        activeName={front ? (front.win.kind === 'projects' ? 'Projects' : runnableById(front.win.id).name) : null}
         reduced={reduced}
         blocked={folderBlocking}
       />
