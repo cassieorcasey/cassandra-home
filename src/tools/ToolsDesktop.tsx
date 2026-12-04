@@ -4,6 +4,8 @@ import { islandReserve, MOBILE_MAX } from '../hooks/useViewport';
 import { Island } from '../components/os/Island';
 import { boxTransform, cancelAnimations, IDENTITY, type Box } from '../lib/flip';
 import { clearExitOnRestore } from '../lib/leave';
+import { usePerfLite } from '../hooks/usePerfLite';
+import { ARRIVAL } from './arrival';
 import { Clock } from './Clock';
 import { CalculatorTool } from './CalculatorTool';
 import { IdeaVaultTool } from './IdeaVaultTool';
@@ -207,9 +209,18 @@ function FolderIcon({ kind }: { kind: Folder }) {
   );
 }
 
+/** Jeda `tools-in` jam & folder dari jadwal kedatangan (arrival.ts), dibaca tools.css. */
+const ARRIVE_VARS = {
+  '--arrive-clock': `${ARRIVAL.clockDelay}ms`,
+  '--arrive-folder': `${ARRIVAL.folderDelay}ms`,
+  '--arrive-folder-2': `${ARRIVAL.folderDelay + ARRIVAL.folderStagger}ms`,
+  '--arrive-rise': `${ARRIVAL.riseMs}ms`,
+} as React.CSSProperties;
+
 /** Desktop Tools: jam, folder Projects (perkenalan) dan Tools (langsung berjalan), jendela, dock. */
 export function ToolsDesktop() {
   const reduced = !!useReducedMotion();
+  const lite = usePerfLite();
   const raw = useViewport();
   const mobile = raw.w <= MOBILE_MAX;
   // ruang pulau sistem di atas (sama dengan stageRect Home: 56 desktop, 48 + safe area ponsel),
@@ -435,7 +446,7 @@ export function ToolsDesktop() {
 
   return (
     <>
-      <Wallpaper />
+      <Wallpaper reduced={reduced} lite={lite} />
       <div id="tools-safe" aria-hidden />
       {/* pulau sistem yang sama dengan Home: Vault kembali ke Home, Projects aktif; jendela & modal di bawahnya */}
       <Island
@@ -444,7 +455,7 @@ export function ToolsDesktop() {
         blocked={folderBlocking}
       />
 
-      <main ref={desktopRef} className={win ? 'tools-desktop has-window' : 'tools-desktop'} inert={anyOpen} aria-hidden={anyOpen || undefined}>
+      <main ref={desktopRef} className={win ? 'tools-desktop has-window' : 'tools-desktop'} style={ARRIVE_VARS} inert={anyOpen} aria-hidden={anyOpen || undefined}>
         <Clock />
         <div className="tools-folders" lang="en">
           {folderButton('projects', 'Projects', 'tools-folder')}

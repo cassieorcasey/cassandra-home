@@ -60,6 +60,7 @@ Wajib lolos sebelum menyatakan selesai:
 | `lib/welcome.ts` | layar sambut: `shouldWelcome`, `WELCOME_KEY`, `WELCOME_AUTO_MS` 2400, `WELCOME_FLY_MS` 420 |
 | `lib/desk.ts` | posisi ikon Vault: `defaultLayout`, `clampPos`, `parseLayout`, `serializeLayout`, `isDrag`, `DESK_KEY`, `DRAG_THRESHOLD_PX` 6. Posisi = pusat wajah ikon sebagai pecahan 0..1 area desk |
 | `tools/palette.ts` | palet **Mist segar** desktop Projects: `MIST` (langit, matahari, bukit, tint ubin, `glyphInk`/`glyphAccent` terang + gelap); tes kontras glyph ≥ 3:1. Nilainya ditulis ulang di `tools.css` (`--tw-*`, `--glyph-*`) dan tint ubin di `globals.css`, jadi ubah bersamaan |
+| `tools/arrival.ts` | koreografi masuk desktop Projects ("Kabut terangkat"): `ARRIVAL` (tirai 560 ms, bukit 640 ms jeda 70, matahari 200, jam 260, folder 380/440, `riseMs` 520, `hillLift` 48) dan `arrivalSchedule()`; semuanya selesai < 1,1 dtk |
 | `tools/poke.ts` | `shouldPoke`, `installPoke`, `POKE_MS` 640: ikon (`svg.glyph`) bergerak saat hover mouse/pen atau ditekan/disentuh; reduced motion tidak memasang apa pun |
 
 Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta tesnya. Lapisan React di bawah tidak boleh menyimpan aturan geometri sendiri.
@@ -100,7 +101,7 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
 - `Welcome.tsx`: layar sambut sekali per sesi browser (portal ke `body`, z 80). Berisi sapaan (`RotatingGreeting`) dan wordmark (`Split` dari `ui/SplitText.tsx` + `Squiggle`); `Launchpad` punya judul tetap yang sama (`.hero .title`). Ditutup dengan ketuk, tombol apa pun (listener capture + `stopImmediatePropagation`), atau sendiri setelah `WELCOME_AUTO_MS`. Wordmark lalu terbang ke `.hero .title` (ukurannya sama, jadi hanya bergeser; `boxTransform`, 420 ms `EASE`) sementara latar memudar; tanpa judul hero cukup memudar; reduced motion / lite: crossfade 120 ms. Selama tampil, pulau dan `Launchpad` `inert` (`veiled`).
 - Pintu ke Tools: `ToolsGate`, dipasang dari `App.tsx` (tombol Projects di pulau; fokus kembali ke tombol itu saat dialog ditutup). Dialog muncul sendiri sesudah layar sambut ditutup (atau saat dimuat bila sambutan sudah dilihat), kecuali referrer `/tools/`. `App` juga memasang `clearExitOnRestore` dan listener `pageshow`.
   - Hitung mundur `GATE_SECONDS` 3 dengan gelombang `liveWave` yang ditulis ke path per frame lewat ref. Saat dialog dibuka, halaman Tools di-prefetch.
-  - `body.has-gate` membuat `#root` mundur (scale 0.94, 400 ms).
+  - `body.has-gate` membuat `#root` mundur (scale 0.94, 400 ms) di atas bingkai `--veil-lavender` (`#ece6f4`, gelap `#221d2b`); scrim `.gate-backdrop` = `--brand-a` 16 %.
   - Dialog di-portal ke `body` di luar `#root` dan mengurung fokus Tab di dalamnya.
   - Reduced motion: tanpa animasi dan tanpa pindah otomatis.
 
@@ -109,6 +110,7 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
 - Halaman ini tidak memuat App, window manager, maupun iframe. Tool adalah UI native.
 - Pulau sistem (`Island`) menggantikan tombol Home lama. `ToolsDesktop` menambah ruang pulau ke `vp.insets.top` (`islandReserve(mobile)` − `EDGE`/`PHONE_EDGE`), sehingga `windowRect`/`layoutZones` menaruh jendela di y 56 (ponsel 48 + safe area), sama dengan `stageRect` Home. Modal folder dijepit di bawah pulau; `.tools-desktop` `padding-top` minimum 64 px.
 - `main.tsx` membungkus `ToolsDesktop` dengan `MotionConfig reducedMotion="user"`.
+- Kedatangan "Kabut terangkat" (jadwal `arrival.ts`): `Wallpaper` (prop `reduced`, `lite`) menjalankan WAAPI sekali saat mount: `.tools-veil` (z 5, gradasi `--veil-lavender` → `--veil-mist`, diam = opacity 0) memudar, `.tw-hill-3/2/1` naik bergiliran (`translateY` + opacity, `transform-box: fill-box`), lalu `.tw-sun` (scale 0.85 → 1). Jam & folder memakai `tools-in` dengan jeda `--arrive-*` yang dipasang `ToolsDesktop` dari `ARRIVAL`. Reduced motion: tanpa kedatangan, veil `display: none`; lite: veil saja, bukit diam; forced-colors: veil `display: none`.
 - State `ToolsDesktop`: `Desk { ws: PlacedWin[]; cur }`. `PlacedWin` berisi `key, win, origin, closing, z, custom, zone, frozen?`.
   - Diubah bersama dan dirapatkan `normalize` (→ `compactZones`) di setiap aksi.
   - Kotak dihitung murni oleh `placeWins`; `shut` membekukan kotak jendela yang menutup tanpa membaca DOM.
@@ -233,6 +235,7 @@ Tools:
 | z | Lapisan |
 |---|---|
 | 0 | `.tools-wallpaper` |
+| 5 | `.tools-veil` (tirai kedatangan, `pointer-events: none`, diam = opacity 0) |
 | 10 | `.tools-desktop` |
 | 25 | `.fm-scrim` / `.folder-modal` dengan `.is-below-windows` (folder yang turun saat tool dipilih) |
 | 30 | `.tools-stage` (semua `.tool-window`; z tumpuk antarjendela inline dari `PlacedWin.z`; `.tw-rz` 5, sudut 6) |
@@ -309,7 +312,7 @@ Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang men
   - Setiap animasi baru butuh cabang JS **dan** blok `@media (prefers-reduced-motion: reduce)`.
 - Permukaan baru wajib mengikuti blok `prefers-reduced-transparency`, `prefers-contrast: more`, dan `forced-colors: active` yang sudah ada di `globals.css` dan `tools.css`.
 - Perpindahan halaman Home ↔ Tools:
-  - `leaveTo()` (`lib/leave.ts`) memasang `body.page-is-exiting`, lalu pindah setelah `EXIT_MS` 220. Ditambah `@view-transition` di `globals.css`.
+  - `leaveTo()` (`lib/leave.ts`) memasang `body.page-is-exiting` + `html.is-leaving` (latar html jadi tirai lavender → mist, jadi body yang memudar tidak menampilkan putih), lalu pindah setelah `EXIT_MS` 220. Ditambah `@view-transition` di `globals.css`. `clearExitOnRestore()` membuang keduanya.
   - `clearExitOnRestore()` membuang sisa fade saat halaman dipulihkan dari bfcache (`pageshow` `persisted`); dipasang di `ToolsDesktop`. Halaman baru wajib memasangnya juga.
   - Skrip inline di `<head>` `index.html` dan `tools/index.html` menangkap promise `pageswap`/`pagereveal` View Transition yang dibatalkan browser. Jangan dihapus.
 

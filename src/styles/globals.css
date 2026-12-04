@@ -53,6 +53,9 @@
   --wp-glow-b: rgba(223, 230, 238, 0.5); /* mist blue */
   --glow-lavender: rgba(236, 230, 244, 0.9); /* sorot kursor & kilau app terakhir */
   --wp-step: #f8f3f7;
+  /* tirai perpindahan Home ↔ Projects: bingkai gate + "Kabut terangkat" (lavender → mist) */
+  --veil-lavender: #ece6f4;
+  --veil-mist: #d6e4f2;
 
   --font-display: 'Unbounded', system-ui, sans-serif;
   --font-body: 'Syne', system-ui, sans-serif;
@@ -100,6 +103,8 @@
     --wp-glow-b: rgba(111, 120, 168, 0.16);
     --glow-lavender: rgba(143, 123, 181, 0.22);
     --wp-step: #1c171f;
+    --veil-lavender: #221d2b;
+    --veil-mist: #1f2c40;
   }
 }
 
@@ -753,7 +758,8 @@ body {
   grid-template-columns: minmax(0, 380px);
   justify-content: center;
   padding: 20px;
-  background: rgba(43, 37, 44, 0.2);
+  /* scrim lavender lembut (bukan abu-mauve) */
+  background: color-mix(in srgb, var(--brand-a) 16%, transparent);
 }
 .gate {
   width: 100%;
@@ -860,14 +866,14 @@ body {
   cursor: pointer;
 }
 /* dialog Tools terbuka: seluruh Home mundur seperti .hero cutefish (body.has-overlay):
-   scale 0.94 + sudut 28px, 400 ms kurva emphasized; latar di belakangnya --rose */
+   scale 0.94 + sudut 28px, 400 ms kurva emphasized; latar di belakangnya tirai lavender (--veil-lavender) */
 #root {
   transition:
     transform 400ms cubic-bezier(0.2, 0, 0, 1),
     border-radius 400ms cubic-bezier(0.2, 0, 0, 1);
 }
 body.has-gate {
-  background: var(--rose);
+  background: var(--veil-lavender);
 }
 body.has-gate #root {
   /* transform menjadikan #root kotak acuan lapisan fixed di dalamnya, jadi overflow ikut memotong sudutnya */
@@ -905,6 +911,11 @@ body.page-is-exiting {
   opacity: 0 !important;
   transform: scale(0.985);
   pointer-events: none;
+}
+/* "Kabut terangkat": saat body memudar, yang tampil tirai lavender → mist (bukan putih),
+   disambung .tools-veil di halaman Projects. html.is-leaving dipasang leaveTo() */
+html.is-leaving {
+  background: linear-gradient(180deg, var(--veil-lavender) 0%, var(--veil-lavender) 35%, var(--veil-mist) 100%) fixed;
 }
 @view-transition {
   navigation: auto;
