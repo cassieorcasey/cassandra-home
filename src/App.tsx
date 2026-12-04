@@ -9,6 +9,7 @@ import { useDock } from './hooks/useDock';
 import { DockHandle } from './components/os/DockHandle';
 import { Island } from './components/os/Island';
 import { ToolsGate } from './components/os/ToolsGate';
+import { Welcome } from './components/os/Welcome';
 import { Launchpad, type LaunchpadDim } from './components/os/Launchpad';
 import { SpotlightModal } from './components/os/SpotlightModal';
 import { StageWindow, type Placement } from './components/os/StageWindow';
@@ -24,6 +25,7 @@ import { cancelAnimations } from './lib/flip';
 import { probeBusy } from './lib/perfProbe';
 import { clearExitOnRestore } from './lib/leave';
 import { appById } from './config/apps.config';
+import { shouldWelcome, WELCOME_KEY } from './lib/welcome';
 import type { AppId, Rect, RectSnapshot } from './types/os';
 
 /** Atur posisi (desktop): tahan jendela yang diseret sedekat ini dengan tepi selama ini → pindah layar. */
@@ -49,10 +51,23 @@ export default function App() {
   const lite = usePerfLite(); // perangkat lambat: jendela tetap beranimasi, ikon terbang dilewati
   const [spotlight, setSpotlight] = useState(false);
 
+  // layar sambut sekali per sesi browser (sessionStorage diblokir → tampil, lalu cukup state ini)
+  const [welcome, setWelcome] = useState(() => {
+    try {
+      return shouldWelcome(sessionStorage.getItem(WELCOME_KEY));
+    } catch {
+      return true;
+    }
+  });
   // pintu ke desktop Tools (/tools/) lewat dialog pengalihan, dari tombol Projects di pulau.
-  // Seperti cutefish, dialog langsung muncul saat Home dibuka; kecuali datang dari halaman Tools,
-  // supaya pengunjung yang kembali tidak terlempar lagi ke sana
-  const [gate, setGate] = useState(() => !document.referrer.includes(`${import.meta.env.BASE_URL}tools/`));
+  // Seperti cutefish, dialog muncul sendiri saat Home dibuka (sesudah layar sambut); kecuali datang
+  // dari halaman Tools, supaya pengunjung yang kembali tidak terlempar lagi ke sana
+  const [fromTools] = useState(() => document.referrer.includes(`${import.meta.env.BASE_URL}tools/`));
+  const [gate, setGate] = useState(() => !welcome && !fromTools);
+  const endWelcome = useStable(() => {
+    setWelcome(false);
+    if (!fromTools) setGate(true);
+  });
   const projectsBtn = useRef<HTMLButtonElement>(null);
   const openGate = useStable(() => setGate(true));
   const closeGate = useStable(() => {
@@ -518,10 +533,12 @@ export default function App() {
         onOpenProjects={openGate}
         onSpotlight={toggleSpotlight}
         projectsRef={projectsBtn}
+        veiled={welcome}
       />
+      {welcome && <Welcome reduced={reduced} lite={lite} onDone={endWelcome} />}
       {gate && <ToolsGate reduced={reduced} onClose={closeGate} />}
 
-      <Launchpad dim={dim} running={running} reduced={reduced} onLaunch={launchFromCard} registerTile={wm.registerTileElement} />
+      <Launchpad dim={dim} running={running} reduced={reduced} onLaunch={launchFromCard} registerTile={wm.registerTileElement} veiled={welcome} />
 
       {/* lapisan geser layar: semua jendela ikut offset seret; posisi tetap (fixed) jendela tidak berubah */}
       <div ref={trackRef} className={resizing ? 'stage-track is-resizing' : 'stage-track'}>

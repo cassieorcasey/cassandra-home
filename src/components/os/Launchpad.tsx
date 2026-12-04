@@ -1,9 +1,8 @@
-import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { apps } from '../../config/apps.config';
 import { EASE, WINDOW_MORPH } from '../../config/motion';
 import type { AppId } from '../../types/os';
-import { RotatingGreeting } from '../ui/RotatingGreeting';
-import { Squiggle } from '../ui/Squiggle';
+import { Split } from '../ui/SplitText';
 import { clampPos, defaultLayout, DESK_KEY, parseLayout, serializeLayout, type DeskLayout, type DeskPos } from '../../lib/desk';
 import { DeskIcon, DESK_ICON_BOX } from './DeskIcon';
 
@@ -22,6 +21,8 @@ interface Props {
   reduced: boolean;
   onLaunch: (id: AppId) => void;
   registerTile: (id: AppId, el: HTMLElement | null) => void;
+  /** Layar sambut masih menutupi desktop: tidak bisa difokus, ajakan beranimasi saat terbuka. */
+  veiled: boolean;
 }
 
 const PROMPT = 'Which app are you opening today?';
@@ -51,69 +52,10 @@ function saveLayout(l: DeskLayout) {
   }
 }
 
-/** Warna gradasi wordmark di posisi t (0..1): --brand-a → --brand-m (55%) → --brand-b. */
-function gradientAt(t: number) {
-  const M = 0.55;
-  return t <= M
-    ? `color-mix(in oklab, var(--brand-a), var(--brand-m) ${Math.round((t / M) * 100)}%)`
-    : `color-mix(in oklab, var(--brand-m), var(--brand-b) ${Math.round(((t - M) / (1 - M)) * 100)}%)`;
-}
-
-/**
- * Teks dipecah per huruf untuk animasi masuk; pembaca layar membaca teks utuh.
- * Huruf dikelompokkan per kata (.split-word, nowrap) sehingga baris hanya boleh patah di
- * spasi antarkata, bukan di antara dua huruf inline-block (dulu "toda / y?" di 320 px).
- * Indeks --i tetap dihitung atas seluruh teks (spasi ikut) agar urutan animasi tidak berubah.
- */
-function Split({ text, delay = 160, gradient = false }: { text: string; delay?: number; gradient?: boolean }) {
-  const chars = [...text];
-  const n = chars.length;
-  const words: { start: number; chars: string[] }[] = [];
-  chars.forEach((c, i) => {
-    if (c === ' ') return;
-    const last = words[words.length - 1];
-    if (last && last.start + last.chars.length === i) last.chars.push(c);
-    else words.push({ start: i, chars: [c] });
-  });
-  return (
-    <>
-      <span className="split" aria-hidden>
-        {words.map((w, wi) => (
-          <Fragment key={w.start}>
-            {wi > 0 && ' '}
-            <span className="split-word">
-              {w.chars.map((c, j) => {
-                const i = w.start + j;
-                return (
-                  <span
-                    key={i}
-                    className="ch"
-                    style={
-                      {
-                        '--i': i,
-                        '--d0': `${delay}ms`,
-                        // gradasi per huruf: tetap utuh selama tiap huruf beranimasi sendiri-sendiri
-                        ...(gradient && { color: gradientAt(i / Math.max(1, n - 1)) }),
-                      } as React.CSSProperties
-                    }
-                  >
-                    {c}
-                  </span>
-                );
-              })}
-            </span>
-          </Fragment>
-        ))}
-      </span>
-      <span className="sr-only">{text}</span>
-    </>
-  );
-}
-
 export const Launchpad = memo(LaunchpadView);
 
-function LaunchpadView({ dim, running, reduced, onLaunch, registerTile }: Props) {
-  const hidden = dim !== 'none';
+function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled }: Props) {
+  const hidden = dim !== 'none' || veiled;
   // fitur unggulan di depan, sisanya mengikuti urutan registri
   const ordered = [...apps.filter((a) => a.featured), ...apps.filter((a) => !a.featured)];
 
@@ -156,28 +98,17 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile }: Props)
       // transisi CSS opacity + transform (compositor), kurva & durasi jendela cutefish
       style={{
         opacity: dim === 'away' ? 0 : dim === 'dim' ? 0.65 : 1,
-        transform: hidden && !reduced ? 'scale(0.98)' : 'scale(1)',
+        transform: dim !== 'none' && !reduced ? 'scale(0.98)' : 'scale(1)',
         transition: `opacity ${reduced ? WINDOW_MORPH.reducedFadeMs : WINDOW_MORPH.openMs}ms ${EASE}, transform ${WINDOW_MORPH.openMs}ms ${EASE}`,
       }}
     >
       <section className="hero">
-        <p className="greeting enter" style={{ '--d': '60ms' } as React.CSSProperties}>
-          <RotatingGreeting paused={hidden} reduced={reduced} />
-        </p>
+        {/* wordmark & sapaan ada di layar sambut (Welcome); judul halaman tetap untuk pembaca layar */}
+        <h1 className="sr-only">cassandra.suite</h1>
 
-        {/* seperti referensi: kedua bagian masuk bersamaan per huruf, rapat dari renggang */}
-        <h1 className="title" aria-label="cassandra.suite">
-          <span className="title-word">
-            <Split text="cassandra" gradient />
-            <Squiggle reduced={reduced} />
-          </span>
-          <span className="title-suffix">
-            <Split text=".suite" />
-          </span>
-        </h1>
-
-        <p className="prompt" lang="en">
-          <Split text={PROMPT} delay={420} />
+        {/* dipasang ulang saat layar sambut terbuka, supaya huruf ajakan masuk di depan mata */}
+        <p key={veiled ? 'veiled' : 'shown'} className="prompt" lang="en">
+          <Split text={PROMPT} delay={veiled ? 420 : 120} />
         </p>
 
         <section className="quick-apps" aria-label="Vault" lang="en">

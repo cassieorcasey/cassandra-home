@@ -11,6 +11,8 @@ interface Props {
   onSpotlight: () => void;
   /** Tombol Projects (fokus kembali ke sini saat dialog ditutup). */
   projectsRef: React.Ref<HTMLButtonElement>;
+  /** Layar sambut masih menutupi: pulau belum bisa difokus. */
+  veiled?: boolean;
 }
 
 /** Jam pulau: berganti tepat di pergantian menit, zona mengikuti jam desktop Projects (tools.zone). */
@@ -48,12 +50,12 @@ function useMinuteClock() {
  * Vault | Projects, jam, dan tombol pencarian (⌘K). Berada di luar .launchpad sehingga tetap
  * bisa dipakai saat jendela terbuka; stageRect menyisakan ruangnya (ISLAND_RESERVED_*).
  */
-export const Island = memo(function Island({ activeName, onOpenProjects, onSpotlight, projectsRef }: Props) {
+export const Island = memo(function Island({ activeName, onOpenProjects, onSpotlight, projectsRef, veiled = false }: Props) {
   const now = useMinuteClock();
   const zone = readZone();
   const { time } = formatClock(now, zone);
   return (
-    <header className="island" lang="en">
+    <header className="island" lang="en" inert={veiled}>
       <span className="island-title">
         <span className="island-mark" aria-hidden>
           ◆
