@@ -1,38 +1,28 @@
 import { animate, motion, useMotionValue } from 'motion/react';
 import { useEffect, useRef, useState, memo } from 'react';
-import { appById, apps } from '../../config/apps.config';
-import { BAR_H, nextPageFromSwipe, pageCount, pageOf, pageSlots, slotsWidth, TB_ICON, TB_SLOT } from '../../lib/taskbar';
-import type { AppId, RectSnapshot } from '../../types/os';
+import { appById } from '../../config/apps.config';
+import { nextPageFromSwipe, pageCount, pageOf, pageSlots, slotsWidth, TB_ICON, TB_SLOT } from '../../lib/taskbar';
+import type { AppId } from '../../types/os';
 import { AppTile } from '../ui/AppTile';
 import { EASE, EASE_ARR, SCREEN_MS } from '../../config/motion';
 import { cancelAnimations } from '../../lib/flip';
 
 const AXIS_LOCK = 10;
-const ROW_SWIPE = 24;
 const LONG_PRESS_MS = 450;
 const WHEEL_LOCK_MS = 250;
-/** Geser halaman/baris bar: tween kurva cutefish (sama dengan geser layar), bukan pegas. */
+/** Geser halaman bar: tween kurva cutefish (sama dengan geser layar), bukan pegas. */
 const SPRING = { duration: SCREEN_MS / 1000, ease: EASE_ARR } as const;
-
-
-const rectOf = (el: Element): RectSnapshot => {
-  const r = el.getBoundingClientRect();
-  return { left: r.left, top: r.top, width: r.width, height: r.height, borderRadius: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0 };
-};
 
 interface Props {
   tabs: AppId[];
   activeId: AppId | null;
   minimized: Set<AppId>;
-  /** 0 = tab berjalan, 1 = peluncur. Dikendalikan App supaya App bisa memaksa baris/halaman sebelum morph. */
-  row: 0 | 1;
+  /** Halaman tab yang terlihat (dikendalikan App supaya App bisa memaksa halaman sebelum morph). */
   page: number;
   /** Tab per halaman = kapasitas layar (4 desktop/tablet, 2 HP). */
   perPage: number;
-  onRow: (row: 0 | 1) => void;
   onPage: (page: number) => void;
   onTab: (id: AppId) => void;
-  onLaunch: (id: AppId, origin: RectSnapshot) => void;
   registerTab: (id: AppId, el: HTMLElement | null) => void;
   /** Tab yang sedang "tiba" (ikon terbang menuju ke sana): ikonnya disembunyikan sampai mendarat. */
   arriving?: AppId | null;
@@ -47,24 +37,22 @@ const PULSE_MS = 200;
 type Gesture = { id: number; x0: number; y0: number; axis: 'x' | 'y' | null; lastX: number; lastT: number; v: number };
 
 /**
- * Multitask Bar: pil melayang di bawah dengan dua baris yang di-snap vertikal.
- * Baris 1 = tab aplikasi berjalan (4 per halaman, geser kiri/kanan), baris 2 = peluncur kelima aplikasi.
+ * Multitask Bar: pil melayang di bawah berisi tab aplikasi yang sedang berjalan (4 per halaman,
+ * geser kiri/kanan). Tidak ada baris peluncur: app baru hanya dibuka dari ikon di halaman.
  */
 export const TaskBar = memo(TaskBarView);
 
-function TaskBarView({ tabs, activeId, minimized, row, page, perPage, onRow, onPage, onTab, onLaunch, registerTab, arriving, pulse, reduced }: Props) {
+function TaskBarView({ tabs, activeId, minimized, page, perPage, onPage, onTab, registerTab, arriving, pulse, reduced }: Props) {
   const n = tabs.length;
   const pages = pageCount(n, perPage);
   /** Lebar satu halaman tab (perPage ikon + jarak): geseran track per halaman. */
   const PAGE_W = perPage * TB_SLOT;
   const trackX = useMotionValue(-page * PAGE_W);
-  const rowsY = useMotionValue(-row * BAR_H);
   const gesture = useRef<Gesture | null>(null);
   const swallowClick = useRef(false);
   const wheelAt = useRef(0);
   const pressTimer = useRef<number | undefined>(undefined);
   const [label, setLabel] = useState<AppId | null>(null);
-  const [bounce, setBounce] = useState<AppId | null>(null);
   const navRef = useRef<HTMLElement>(null);
 
   const trackAnim = useRef<ReturnType<typeof animate> | null>(null);
@@ -77,10 +65,6 @@ function TaskBarView({ tabs, activeId, minimized, row, page, perPage, onRow, onP
     return () => trackAnim.current?.stop();
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [page, trackX, reduced, PAGE_W]);
-  useEffect(() => {
-    const c = animate(rowsY, -row * BAR_H, reduced ? { duration: 0 } : SPRING);
-    return () => c.stop();
-  }, [row, rowsY, reduced]);
 
   // denyut tab saat ikon/jendela mendarat di sana; reduced motion: tanpa denyut
   useEffect(() => {
@@ -91,7 +75,7 @@ function TaskBarView({ tabs, activeId, minimized, row, page, perPage, onRow, onP
     el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: PULSE_MS, easing: EASE });
   }, [pulse, reduced]);
 
-  // roda mouse: deltaY ganti baris, deltaX / shift+roda ganti halaman (non-passive agar halaman di belakang tidak ikut menggulir)
+  // roda mouse: deltaX / shift+roda ganti halaman (non-passive agar halaman di belakang tidak ikut menggulir)
   useEffect(() => {
     const el = navRef.current;
     if (!el) return;
@@ -104,13 +88,11 @@ function TaskBarView({ tabs, activeId, minimized, row, page, perPage, onRow, onP
       const d = horizontal ? (e.shiftKey ? e.deltaY || e.deltaX : e.deltaX) : e.deltaY;
       if (Math.abs(d) < 4) return;
       wheelAt.current = now;
-      if (horizontal) {
-        if (row === 0) onPage(Math.min(Math.max(page + (d > 0 ? 1 : -1), 0), pages - 1));
-      } else if (n > 0) onRow(d > 0 ? 1 : 0);
+      if (horizontal) onPage(Math.min(Math.max(page + (d > 0 ? 1 : -1), 0), pages - 1));
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [row, page, pages, n, onRow, onPage]);
+  }, [page, pages, onPage]);
 
   const cancelPress = () => {
     window.clearTimeout(pressTimer.current);
@@ -147,7 +129,7 @@ function TaskBarView({ tabs, activeId, minimized, row, page, perPage, onRow, onP
     if (dt > 0) g.v = ((e.clientX - g.lastX) / dt) * 1000;
     g.lastX = e.clientX;
     g.lastT = e.timeStamp;
-    if (g.axis === 'x' && row === 0) {
+    if (g.axis === 'x') {
       const atEdge = (page === 0 && dx > 0) || (page === pages - 1 && dx < 0);
       trackX.set(-page * PAGE_W + dx * (atEdge ? 0.25 : 1));
     }
@@ -160,14 +142,10 @@ function TaskBarView({ tabs, activeId, minimized, row, page, perPage, onRow, onP
     gesture.current = null;
     if (!g.axis) return;
     const dx = e.clientX - g.x0;
-    const dy = e.clientY - g.y0;
-    if (g.axis === 'x' && row === 0) {
+    if (g.axis === 'x') {
       const next = cancelled ? page : nextPageFromSwipe(page, n, dx, PAGE_W, g.v, perPage);
       if (next !== page) onPage(next);
       else settleTrack(page);
-    } else if (g.axis === 'y' && !cancelled && Math.abs(dy) >= ROW_SWIPE && n > 0) {
-      // tarik ke atas = "gulir ke bawah" ke baris peluncur
-      onRow(dy < 0 ? 1 : 0);
     }
   };
 
@@ -182,38 +160,22 @@ function TaskBarView({ tabs, activeId, minimized, row, page, perPage, onRow, onP
   const onKeyDown = (e: React.KeyboardEvent) => {
     const nav = navRef.current;
     if (!nav) return;
-    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-      if (n === 0) return;
-      e.preventDefault();
-      const next = e.key === 'ArrowDown' ? 1 : 0;
-      onRow(next);
-      requestAnimationFrame(() => {
-        const target =
-          next === 1
-            ? nav.querySelector<HTMLElement>('.tb-launch')
-            : (nav.querySelector<HTMLElement>('.tb-tab[aria-current="true"]') ?? nav.querySelector<HTMLElement>('.tb-tab'));
-        target?.focus({ preventScroll: true });
-      });
-      return;
-    }
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    const list = [...nav.querySelectorAll<HTMLElement>(row === 0 ? '.tb-tab' : '.tb-launch')];
+    const list = [...nav.querySelectorAll<HTMLElement>('.tb-tab')];
     const i = list.indexOf(document.activeElement as HTMLElement);
     if (i === -1) return;
     e.preventDefault();
     const j = Math.min(Math.max(i + (e.key === 'ArrowRight' ? 1 : -1), 0), list.length - 1);
-    if (row === 0) onPage(Math.floor(j / perPage));
+    onPage(Math.floor(j / perPage));
     list[j].focus({ preventScroll: true });
   };
 
-  const slots = row === 1 ? apps.length : pageSlots(n, page, perPage);
-  const running = new Set(tabs);
+  const slots = pageSlots(n, page, perPage);
 
   return (
     <motion.nav
       ref={navRef}
       className="taskbar"
-      data-row={row}
       data-page={page}
       aria-label="Aplikasi berjalan"
       onPointerDown={onPointerDown}
@@ -227,81 +189,43 @@ function TaskBarView({ tabs, activeId, minimized, row, page, perPage, onRow, onP
       onKeyDown={onKeyDown}
       onContextMenu={(e) => e.preventDefault()}
     >
-      {n > 0 && (
-        <button
-          type="button"
-          className="tb-hint"
-          aria-label={row === 0 ? 'Tampilkan semua aplikasi' : 'Kembali ke tab'}
-          onClick={() => onRow(row === 0 ? 1 : 0)}
-        />
-      )}
       {/* lebar berubah lewat transisi CSS (seperti dock cutefish), tanpa loop JS per frame */}
       <div className="tb-viewport" style={{ width: slotsWidth(slots) }}>
-        <motion.div className="tb-rows" style={{ y: rowsY }}>
-          <div className="tb-row" aria-hidden={row !== 0 || undefined} inert={row !== 0 || undefined}>
-            <motion.div className="tb-track" style={{ x: trackX }}>
-              {tabs.map((id, index) => {
-                const app = appById(id);
-                const active = id === activeId;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    className="tb-tab"
-                    data-app={id}
-                    data-min={minimized.has(id) || undefined}
-                    data-arriving={arriving === id || undefined}
-                    aria-current={active || undefined}
-                    aria-label={active ? `${app.name} (aktif), perkecil` : `Buka ${app.name}`}
-                    onClick={() => onTab(id)}
-                    onPointerEnter={(e) => e.pointerType === 'mouse' && setLabel(id)}
-                    onPointerLeave={() => setLabel(null)}
-                    onFocus={(e) => {
-                      onPage(pageOf(index, perPage)); // tab yang difokus keyboard selalu di halaman yang terlihat
-                      if (e.currentTarget.matches(':focus-visible')) setLabel(id);
-                    }}
-                    onBlur={() => setLabel(null)}
-                  >
-                    <span className="tb-icon" ref={(el) => registerTab(id, el)}>
-                      <AppTile id={id} size={TB_ICON} />
-                    </span>
-                    <span className="tb-ind" aria-hidden />
-                  </button>
-                );
-              })}
-            </motion.div>
-          </div>
-          <div className="tb-row" aria-hidden={row !== 1 || undefined} inert={row !== 1 || undefined}>
-            <div className="tb-track">
-              {apps.map((app) => (
+        <div className="tb-row">
+          <motion.div className="tb-track" style={{ x: trackX }}>
+            {tabs.map((id, index) => {
+              const app = appById(id);
+              const active = id === activeId;
+              return (
                 <button
-                  key={app.id}
+                  key={id}
                   type="button"
-                  className="tb-launch"
-                  data-app={app.id}
-                  aria-label={running.has(app.id) ? `${app.name} (berjalan)` : `Buka ${app.name}`}
-                  data-bounce={bounce === app.id || undefined}
-                  onClick={(e) => {
-                    setBounce(app.id);
-                    window.setTimeout(() => setBounce(null), 220);
-                    onLaunch(app.id, rectOf(e.currentTarget.querySelector('.tb-icon')!));
-                  }}
-                  onPointerEnter={(e) => e.pointerType === 'mouse' && setLabel(app.id)}
+                  className="tb-tab"
+                  data-app={id}
+                  data-min={minimized.has(id) || undefined}
+                  data-arriving={arriving === id || undefined}
+                  aria-current={active || undefined}
+                  aria-label={active ? `${app.name} (aktif), perkecil` : `Buka ${app.name}`}
+                  onClick={() => onTab(id)}
+                  onPointerEnter={(e) => e.pointerType === 'mouse' && setLabel(id)}
                   onPointerLeave={() => setLabel(null)}
-                  onFocus={(e) => e.currentTarget.matches(':focus-visible') && setLabel(app.id)}
+                  onFocus={(e) => {
+                    onPage(pageOf(index, perPage)); // tab yang difokus keyboard selalu di halaman yang terlihat
+                    if (e.currentTarget.matches(':focus-visible')) setLabel(id);
+                  }}
                   onBlur={() => setLabel(null)}
                 >
-                  <span className="tb-icon">
-                    <AppTile id={app.id} size={TB_ICON} />
+                  <span className="tb-icon" ref={(el) => registerTab(id, el)}>
+                    <AppTile id={id} size={TB_ICON} />
                   </span>
-                  {running.has(app.id) && <span className="tb-dot" aria-hidden />}
+                  <span className="tb-ind" aria-hidden />
                 </button>
-              ))}
-            </div>
-          </div>
-        </motion.div>
+              );
+            })}
+          </motion.div>
+        </div>
       </div>
-      {row === 0 && pages > 1 && (
+      {pages > 1 && (
         <div className="tb-pages" aria-label={`Halaman ${page + 1} dari ${pages}`}>
           {Array.from({ length: pages }, (_, i) => (
             <i key={i} data-on={i === page || undefined} />
@@ -320,8 +244,7 @@ function LabelBubble({ id, navRef }: { id: AppId | null; navRef: React.RefObject
     const nav = navRef.current;
     if (!id || !nav) return;
     const raf = requestAnimationFrame(() => {
-      const row = nav.dataset.row === '1' ? '.tb-launch' : '.tb-tab';
-      const el = nav.querySelector(`${row}[data-app="${id}"]`);
+      const el = nav.querySelector(`.tb-tab[data-app="${id}"]`);
       if (!el) return setX(null);
       const r = el.getBoundingClientRect();
       setX(r.left + r.width / 2 - nav.getBoundingClientRect().left);

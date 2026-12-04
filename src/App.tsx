@@ -74,7 +74,6 @@ export default function App() {
     setGate(false);
     projectsBtn.current?.focus();
   });
-  const toggleSpotlight = useStable(() => setSpotlight((v) => !v));
   const openSpotlight = useStable(() => setSpotlight(true));
   // kembali dari Tools lewat tombol Back: halaman dipulihkan dari bfcache lengkap dengan dialognya
   // dan sisa fade-out sebelum pindah (yang terakhir dibuang clearExitOnRestore)
@@ -95,10 +94,8 @@ export default function App() {
   const K = screenCapacity(vp.mobile);
   const gap = vp.mobile ? 8 : 12;
   const minimizedSet = useMemo(() => new Set(live.filter((w) => w.minimized).map((w) => w.id)), [live]);
-  // Multitask Bar: baris 1 = tab, baris 2 = peluncur (dipaksa saat belum ada tab)
-  const [barRow, setBarRow] = useState<0 | 1>(0);
+  // Multitask Bar: hanya tab app yang berjalan (app baru dibuka dari ikon di halaman)
   const [barPage, setBarPage] = useState(0);
-  const row: 0 | 1 = tabs.length === 0 ? 1 : barRow;
   // K berubah (lebar melewati 767 px, mis. HP diputar): nomor layar lama tidak berarti lagi,
   // jadi layar dipasang ulang ke layar tempat jendela yang difokus berada
   const [seenK, setSeenK] = useState(K);
@@ -230,7 +227,6 @@ export default function App() {
     const idx = known === -1 ? tabs.length : known;
     const s = pageOf(idx, K);
     setBarPage(s);
-    setBarRow(0);
     const win = live.find((w) => w.id === id);
     // sudah tampil (di layar mana pun): cukup pindah layar dan fokus
     if (win && !win.minimized) {
@@ -253,7 +249,7 @@ export default function App() {
   };
 
   /**
-   * Perkecil ke tab: bar pindah ke baris tab & halaman tab ini, jendela morph ke posisi akhir ikon
+   * Perkecil ke tab: bar pindah ke halaman tab ini, jendela morph ke posisi akhir ikon
    * tab (dihitung dari tata letak, jadi morph dan animasi bar berjalan bersamaan); fokus pindah ke
    * jendela lain yang masih tampil di layar itu. Sesi iframe tetap hidup.
    */
@@ -261,7 +257,6 @@ export default function App() {
     const idx = tabs.indexOf(id);
     if (idx === -1) return;
     const s = pageOf(idx, K);
-    setBarRow(0);
     setBarPage(s);
     const rest = [...layout(s, tabs, new Set([...minimizedSet, id])).keys()];
     const next = state.activeId === id ? (rest[0] ?? null) : state.activeId;
@@ -504,7 +499,6 @@ export default function App() {
 
   // callback stabil untuk Launchpad & TaskBar (keduanya ber-memo)
   const launchFromCard = useStable((id: AppId) => launch(id, null));
-  const launchFromBar = useStable((id: AppId, origin: RectSnapshot) => launch(id, origin, 'bar'));
   const goScreenStable = useStable((s: number) => goScreen(s));
   const onFlightDone = useStable((key: number) => {
     if (iconFlight && iconFlight.key === key) pulseTab(iconFlight.id);
@@ -532,7 +526,6 @@ export default function App() {
       <Island
         activeName={focusedId ? appById(focusedId).name : null}
         onOpenProjects={openGate}
-        onSpotlight={toggleSpotlight}
         projectsRef={projectsBtn}
         veiled={welcome}
       />
@@ -664,13 +657,10 @@ export default function App() {
               tabs={tabs}
               activeId={focusedId}
               minimized={minimizedSet}
-              row={row}
               page={screen}
               perPage={K}
-              onRow={setBarRow}
               onPage={goScreenStable}
               onTab={onTab}
-              onLaunch={launchFromBar}
               arriving={iconFlight?.id ?? null}
               pulse={pulse}
               registerTab={wm.registerTabElement}

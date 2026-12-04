@@ -73,9 +73,9 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
   - `useDock`: lapisan React untuk `lib/dock.ts` (kursor di tepi bawah, geser sentuh, fokus keyboard, satu timer ke tenggat terdekat). `shown` diturunkan seketika dari hitungan jendela.
   - `usePerfLite`, `useStable`.
 - `components/os/StageWindow.tsx`: jendela, seret header, handle `.rz-*`, bridge keyboard.
-- `TaskBar.tsx`: Multitask Bar.
+- `TaskBar.tsx`: Multitask Bar, satu baris berisi tab app yang berjalan (geser halaman). Tidak ada baris peluncur: app baru hanya dibuka dari ikon di halaman (atau Spotlight).
 - `Launchpad.tsx` + `DeskIcon.tsx` + `SpaceCard.tsx`: kartu `.app-card` (logo asli lewat `AppTile`), jangkar morph `.app-card-face`. `DeskIcon` meletakkan kartu bebas di area desk `.quick-apps-grid.is-free`.
-- `Island.tsx`: pulau sistem di tengah atas (z 36): ◆ + nama app yang difokus (`islandTitle`), pengalih ruang Vault | Projects (`.home-tab`), jam (`formatClock` + `readZone`, zona sama dengan jam Projects), tombol pencarian ⌘K. Dirender sebelum `Launchpad` dan di luarnya, jadi tidak ikut `inert`. Dipakai juga di desktop Projects (`space="projects"`): Vault menjadi tautan `leaveTo(BASE_URL)` (klik dengan modifier tetap tab baru), Projects aktif, tanpa ⌘K, judul = jendela terdepan, `inert` hanya saat modal folder memblokir.
+- `Island.tsx`: pulau sistem di tengah atas (z 36): ◆ + nama app yang difokus (`islandTitle`), pengalih ruang Vault | Projects (`.home-tab`), jam (`formatClock` + `readZone`, zona sama dengan jam Projects). Tanpa tombol pencarian: Spotlight hanya lewat Ctrl/Cmd+K dan "Cari app" di menu klik kanan. Dirender sebelum `Launchpad` dan di luarnya, jadi tidak ikut `inert`. Dipakai juga di desktop Projects (`space="projects"`): Vault menjadi tautan `leaveTo(BASE_URL)` (klik dengan modifier tetap tab baru), Projects aktif, tanpa jam pulau (jam besar desktop sudah ada), judul = jendela terdepan, `inert` hanya saat modal folder memblokir.
 - `SpotlightModal.tsx`, `ToolsGate.tsx`. `components/stage/IconFlight.tsx`: ikon terbang (lintasan Bézier disampel jadi keyframe).
 - Gerak jendela meniru `window-manager.js` cutefish:
   - Semuanya Web Animations API pada `transform` + `opacity` saja, `transform-origin: 0 0`. Kurva `EASE` = `cubic-bezier(0.16, 1, 0.3, 1)` (`config/motion.ts`).
@@ -169,7 +169,7 @@ Home hanya menulis `suite.desk.v1` (posisi ikon) dan `suite.welcome.v1` di sessi
 | TS | CSS |
 |---|---|
 | `BAR_H = 64` (`lib/taskbar.ts`) | `taskbar.css`: `height: 64px` pada `.taskbar` dan baris di dalamnya |
-| `TB_ICON = 44`, `TB_GAP = 14`, `TB_RADIUS = 13` | ikon tab/launch `44px`, `gap: 14px`, `border-radius: 13px`, `margin-left: -14px` |
+| `TB_ICON = 44`, `TB_GAP = 14`, `TB_RADIUS = 13` | ikon tab `44px`, `gap: 14px`, `border-radius: 13px`, `margin-left: -14px` |
 | `BAR_PAD = 10`, `BAR_BOTTOM = 12`, `DOTS_W = 15` | `.taskbar` `padding: 0 10px`; `.taskbar-slot` `bottom: calc(12px + env(safe-area-inset-bottom, 0px))`; titik 5 px + jarak 10 |
 | `BAR_RESERVED = BAR_H + 24` = 88 (`useViewport.ts`) | hanya `stageRect` (ruang jendela di atas bar); bar melayang dan tidak mengubah tata letak `.launchpad` |
 | `ISLAND_RESERVED_DESKTOP = 56`, `ISLAND_RESERVED_MOBILE = 48` (`useViewport.ts`; `stageRect.y`, ponsel + `sat`) | `.island` `top: 10px` + `height: 40px` (ponsel `6px` + safe area atas + `36px`); `.launchpad` `--island-space: 56px` (ponsel `48px`) di `padding-top` |
@@ -246,7 +246,7 @@ Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang men
 - Multitask Bar auto-hide (aturan di `lib/dock.ts`, dipasang lewat `useDock`):
   - Tanpa sesi: tidak ada bar. Ada jendela terlihat: bar menetap dan `BAR_RESERVED` tetap dicadangkan untuk jendela.
   - Jendela terakhir diperkecil: bar turun 600 ms kemudian (220 ms), lalu `.dock-handle` (titik hijau) tampil. Bar naik lagi lewat kursor diam 150 ms di 24 px terbawah, geser ke atas dari tepi bawah, ketuk pegangan, atau fokus keyboard; turun 900 ms setelah kursor/sentuhan pergi.
-  - Memulihkan jendela (⌘K, tab, Esc) menampilkan bar pada render yang sama, karena `tabSlotRect` menganggap bar menetap.
+  - Memulihkan jendela (Spotlight, tab, ikon di halaman) menampilkan bar pada render yang sama, karena `tabSlotRect` menganggap bar menetap.
   - Bar tersembunyi **tidak** `inert` dan tidak `aria-hidden`; ia hanya digeser keluar layar (`.taskbar-slot.is-away`), sehingga Tab tetap sampai ke sana. Hanya fokus `:focus-visible` yang menahan bar terbuka.
   - Tab berdenyut (scale 1 → 1.08 → 1, 200 ms) saat ikon terbang atau jendela yang diperkecil mendarat di sana; reduced motion: tanpa denyut, bar hanya memudar 120 ms.
 - Ikon Vault (desktop + mouse/pen, bukan `max-width: 767px` / `pointer: coarse`):
@@ -281,7 +281,6 @@ Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang men
 - Fokus:
   - Minimize → tab di bar. Menutup app terakhir → kartunya (`focusEl`).
   - Tools: semua lapisan tertutup → folder pembukanya. Modal ditutup sementara jendela terbuka → ikon dock Tools, atau kolom masukan tool yang dipilih.
-  - Baris bar yang tak tampil diberi `inert` + `aria-hidden`.
 - Dihapus permanen: Side Stage Strip dan state `deck` (dijaga tes `state has no deck`), serta morph tutup ke kartu. Jangan dihadirkan lagi.
 
 ## 8. Performa, aksesibilitas & transisi halaman
@@ -314,7 +313,7 @@ Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang men
 2. `src/config/apps.config.ts`: isi `id`, `name`, `tagline`, `category`, `url`, `embedMode`. Pakai origin `https://cassieorcasey.github.io` agar bridge keyboard/fokus berfungsi; pakai `'preview-card'` bila situs menolak di-frame. `featured` menentukan urutan di Home.
 3. `public/icons/<id>-mark.webp` (dipakai `AppTile`), plus `<id>.webp` seperti app lain.
 4. `src/styles/globals.css`: `--swatch-<id>` dan blok `.app-tile[data-app='<id>']` (`--mark`, `--tile-tint`, `--tile-glow`). Warna ditanyakan ke pengguna, jangan dikarang.
-5. Baris peluncur bar memuat semua app dengan lebar `n·44 + (n−1)·14 + 20`. Untuk 7 app atau lebih (412 px), bar melebihi ponsel 390, jadi perlu keputusan desain dulu.
+5. Bar hanya memuat tab app yang berjalan (maks. `screenCapacity` per halaman), jadi app baru tidak memperlebar bar. Pastikan ikon desktop Vault masih muat dan tidak bertumpuk di `defaultLayout()` (`lib/desk.ts` + tesnya).
 6. Perbarui daftar app di README dan `<meta name="description">` di `index.html`, cek Home di tiga lebar, lalu jalankan ketiga perintah verifikasi.
 
 ### Project di folder Projects

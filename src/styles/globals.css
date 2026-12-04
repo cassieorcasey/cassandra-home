@@ -586,8 +586,7 @@ body {
   gap: 2px;
 }
 /* tombol ruang (class .home-tab dipertahankan: pegangan internal, lihat AGENTS.md §1) */
-.home-tab,
-.island-search {
+.home-tab {
   height: 30px;
   padding: 0 12px;
   border: 0;
@@ -606,8 +605,7 @@ body {
   align-items: center;
   text-decoration: none;
 }
-.home-tab:not(.is-active):hover,
-.island-search:hover {
+.home-tab:not(.is-active):hover {
   color: var(--ink);
   background: var(--surface-card);
 }
@@ -616,8 +614,7 @@ body {
   color: var(--surface);
   cursor: default;
 }
-.home-tab:focus-visible,
-.island-search:focus-visible {
+.home-tab:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
@@ -625,15 +622,6 @@ body {
   font: 600 13px var(--font-body);
   font-variant-numeric: tabular-nums;
   color: var(--ink-2);
-}
-.island-search {
-  display: grid;
-  place-items: center;
-  padding: 0 10px;
-  font-size: 12px;
-}
-.island-search-icon {
-  display: none;
 }
 @media (max-width: 767px) {
   .launchpad {
@@ -651,15 +639,8 @@ body {
   .home-tab {
     padding: 0 10px;
   }
-  .island-clock,
-  .island-kbd {
+  .island-clock {
     display: none;
-  }
-  .island-search {
-    padding: 0 6px;
-  }
-  .island-search-icon {
-    display: grid;
   }
 }
 /* ponsel/layar sentuh & perangkat lambat: permukaan solid tanpa blur (seperti .glass) */
@@ -701,8 +682,7 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .home-tab,
-  .island-search {
+  .home-tab {
     transition: none;
   }
 }

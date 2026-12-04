@@ -60,7 +60,7 @@ Working with several windows:
 
 A single window can also be pulled from its edges to resize it. Edges of the neighbouring screens peek in, and you can switch screens by hovering them, with a two-finger swipe, with the arrows, or with `Ctrl+←` and `Ctrl+→`.
 
-The Multitask Bar is a pill with one tab per open app, one page per screen. Scroll down on it to see every app. When you minimize a window, its icon flies to its tab.
+The Multitask Bar is a pill with one tab per open app, one page per screen. New apps open from their icons on the page. When you minimize a window, its icon flies to its tab.
 
 Spotlight opens with `⌘K` or `Ctrl+K`.
 
@@ -200,7 +200,7 @@ Bekerja dengan beberapa jendela:
 
 Satu jendela juga bisa ditarik dari tepinya untuk mengubah ukuran. Tepi layar di sebelahnya mengintip, dan kamu bisa berpindah layar dengan mengarahkan kursor ke sana, geser dua jari, tombol panah, atau `Ctrl+←` dan `Ctrl+→`.
 
-Multitask Bar adalah pil berisi satu tab per aplikasi yang terbuka, satu halaman per layar. Gulir ke bawah di sana untuk melihat semua aplikasi. Saat jendela diminimalkan, ikonnya terbang ke tabnya.
+Multitask Bar adalah pil berisi satu tab per aplikasi yang terbuka, satu halaman per layar. Aplikasi baru dibuka dari ikonnya di halaman. Saat jendela diminimalkan, ikonnya terbang ke tabnya.
 
 Spotlight terbuka dengan `⌘K` atau `Ctrl+K`.
 
