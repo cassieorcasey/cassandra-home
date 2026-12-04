@@ -75,7 +75,7 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
 - `components/os/StageWindow.tsx`: jendela, seret header, handle `.rz-*`, bridge keyboard.
 - `TaskBar.tsx`: Multitask Bar, satu baris berisi tab app yang berjalan (geser halaman). Tidak ada baris peluncur: app baru hanya dibuka dari ikon di halaman (atau Spotlight).
 - `Launchpad.tsx` + `DeskIcon.tsx` + `SpaceCard.tsx`: kartu `.app-card` (logo asli lewat `AppTile`), jangkar morph `.app-card-face`. `DeskIcon` meletakkan kartu bebas di area desk `.quick-apps-grid.is-free`.
-- `Island.tsx`: pulau sistem di tengah atas (z 36): ◆ + nama app yang difokus (`islandTitle`), pengalih ruang Vault | Projects (`.home-tab`), jam (`formatClock` + `readZone`, zona sama dengan jam Projects). Tanpa tombol pencarian: Spotlight hanya lewat Ctrl/Cmd+K dan "Cari app" di menu klik kanan. Dirender sebelum `Launchpad` dan di luarnya, jadi tidak ikut `inert`. Dipakai juga di desktop Projects (`space="projects"`): Vault menjadi tautan `leaveTo(BASE_URL)` (klik dengan modifier tetap tab baru), Projects aktif, tanpa jam pulau (jam besar desktop sudah ada), judul = jendela terdepan, `inert` hanya saat modal folder memblokir.
+- `Island.tsx`: pulau sistem di tengah atas (z 36): ◆ + nama app yang difokus (`islandTitle`), pengalih ruang Vault | Projects (`.home-tab`; tab aktif = kapsul terangkat). Tanpa jam. Permukaannya kaca timbul seperti `.app-tile` (kilau atas, garis cahaya `inset`, bayangan dua lapis) lewat variabel lokal `--island-*` yang hanya menunjuk token yang ada (tema gelap: `color-mix` dari `--ink`). Tanpa tombol pencarian: Spotlight hanya lewat Ctrl/Cmd+K dan "Cari app" di menu klik kanan. Dirender sebelum `Launchpad` dan di luarnya, jadi tidak ikut `inert`. Dipakai juga di desktop Projects (`space="projects"`): Vault menjadi tautan `leaveTo(BASE_URL)` (klik dengan modifier tetap tab baru), Projects aktif, judul = jendela terdepan, `inert` hanya saat modal folder memblokir.
 - `SpotlightModal.tsx`, `ToolsGate.tsx`. `components/stage/IconFlight.tsx`: ikon terbang (lintasan Bézier disampel jadi keyframe).
 - Gerak jendela meniru `window-manager.js` cutefish:
   - Semuanya Web Animations API pada `transform` + `opacity` saja, `transform-origin: 0 0`. Kurva `EASE` = `cubic-bezier(0.16, 1, 0.3, 1)` (`config/motion.ts`).
@@ -160,7 +160,7 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
 | `suite.desk.v1` | `DESK_KEY` (Home, `Launchpad`) | posisi ikon Vault (`DeskLayout`); rusak/diblokir/tidak lengkap → `defaultLayout()` |
 | `suite.welcome.v1` (**sessionStorage**) | `WELCOME_KEY` (Home, `Welcome`) | `'1'` = layar sambut sudah dilihat di sesi ini; diblokir → tampil, lalu cukup state App |
 
-Home hanya menulis `suite.desk.v1` (posisi ikon) dan `suite.welcome.v1` di sessionStorage, keduanya dibungkus try/catch; pulau sistem hanya **membaca** `tools.zone` (`readZone`). Hanya isi LocalKey yang berganti bahasa; sisa UI Tools tetap berbahasa Inggris.
+Home hanya menulis `suite.desk.v1` (posisi ikon) dan `suite.welcome.v1` di sessionStorage, keduanya dibungkus try/catch; pulau sistem tidak membaca kunci storage apa pun. Hanya isi LocalKey yang berganti bahasa; sisa UI Tools tetap berbahasa Inggris.
 
 ## 4. Kopling geometri JS ↔ CSS (ubah kedua sisi bersamaan)
 

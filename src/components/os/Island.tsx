@@ -1,7 +1,6 @@
-import { memo, useEffect, useState } from 'react';
+import { memo } from 'react';
 import { leaveTo } from '../../lib/leave';
 import { islandTitle } from '../../lib/island';
-import { formatClock, msToNextMinute, readZone } from '../../tools/clock';
 
 interface Props {
   /** Ruang yang sedang dibuka: Vault (Home) atau Projects (desktop Tools). */
@@ -20,58 +19,12 @@ interface Props {
   veiled?: boolean;
 }
 
-/** Jam pulau: berganti tepat di pergantian menit, zona mengikuti jam desktop Projects (tools.zone). */
-function useMinuteClock() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    let t = 0;
-    const schedule = () => {
-      window.clearTimeout(t);
-      t = window.setTimeout(() => {
-        setNow(new Date());
-        schedule();
-      }, msToNextMinute(Date.now()));
-    };
-    // tab di latar / kembali dari Projects: timer bisa tertunda, zona bisa sudah diganti
-    const sync = () => {
-      if (document.visibilityState !== 'visible') return;
-      setNow(new Date());
-      schedule();
-    };
-    schedule();
-    document.addEventListener('visibilitychange', sync);
-    window.addEventListener('pageshow', sync);
-    return () => {
-      window.clearTimeout(t);
-      document.removeEventListener('visibilitychange', sync);
-      window.removeEventListener('pageshow', sync);
-    };
-  }, []);
-  return now;
-}
-
-/** Jam pulau (komponen sendiri: timer per menit hanya berjalan bila jam ditampilkan). */
-function IslandClock() {
-  const now = useMinuteClock();
-  const zone = readZone();
-  const { time } = formatClock(now, zone);
-  return (
-    <time className="island-clock" dateTime={now.toISOString()}>
-      {time}
-      <span className="sr-only" lang="id">
-        {' '}
-        {zone}
-      </span>
-    </time>
-  );
-}
-
 /**
- * Pulau sistem melayang di tengah atas: tanda + judul (nama app aktif), pengalih ruang
- * Vault | Projects, dan jam (pencarian tetap lewat Ctrl/Cmd+K, tanpa tombol). Berada di luar .launchpad sehingga tetap
- * bisa dipakai saat jendela terbuka; stageRect menyisakan ruangnya (ISLAND_RESERVED_*).
- * Dipakai juga di desktop Projects (`space="projects"`): Vault menjadi tautan ke Home, tanpa jam
- * (jam besar desktop sudah ada).
+ * Pulau sistem melayang di tengah atas: tanda + judul (nama app aktif) dan pengalih ruang
+ * Vault | Projects, tanpa jam dan tanpa tombol pencarian (Spotlight lewat Ctrl/Cmd+K). Berada di
+ * luar .launchpad sehingga tetap bisa dipakai saat jendela terbuka; stageRect menyisakan ruangnya
+ * (ISLAND_RESERVED_*). Dipakai juga di desktop Projects (`space="projects"`): Vault menjadi
+ * tautan ke Home.
  */
 export const Island = memo(function Island({ space = 'vault', activeName, onOpenProjects, projectsRef, reduced = false, blocked = false, veiled = false }: Props) {
   return (
@@ -112,8 +65,6 @@ export const Island = memo(function Island({ space = 'vault', activeName, onOpen
           </>
         )}
       </div>
-      {/* desktop Projects sudah punya jam besar: jam pulau hanya di Vault */}
-      {space === 'vault' && <IslandClock />}
     </header>
   );
 });
