@@ -24,6 +24,7 @@ export function SpaceCard({ app, index, running, onLaunch, registerTile }: Props
       type="button"
       className="app-card enter"
       data-app={id}
+      data-running={running || undefined}
       style={{ '--d': `${460 + index * 60}ms` } as React.CSSProperties}
       aria-label={running ? `Open ${app.name} (running): ${app.tagline}` : `Open ${app.name}: ${app.tagline}`}
       title={app.tagline}

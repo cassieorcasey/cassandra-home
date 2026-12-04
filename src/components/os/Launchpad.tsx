@@ -1,10 +1,11 @@
-import { Fragment, memo } from 'react';
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { apps } from '../../config/apps.config';
 import { EASE, WINDOW_MORPH } from '../../config/motion';
 import type { AppId } from '../../types/os';
 import { RotatingGreeting } from '../ui/RotatingGreeting';
 import { Squiggle } from '../ui/Squiggle';
-import { SpaceCard } from './SpaceCard';
+import { clampPos, defaultLayout, DESK_KEY, parseLayout, serializeLayout, type DeskLayout, type DeskPos } from '../../lib/desk';
+import { DeskIcon, DESK_ICON_BOX } from './DeskIcon';
 
 /**
  * Keadaan Launchpad di belakang jendela:
@@ -24,6 +25,31 @@ interface Props {
 }
 
 const PROMPT = 'Which app are you opening today?';
+
+/** Ponsel / layar sentuh: ikon tersusun sebagai grid tenang tanpa seret. */
+const GRID_QUERY = '(max-width: 767px), (pointer: coarse)';
+const subscribeGrid = (cb: () => void) => {
+  const m = window.matchMedia(GRID_QUERY);
+  m.addEventListener('change', cb);
+  return () => m.removeEventListener('change', cb);
+};
+const gridNow = () => window.matchMedia(GRID_QUERY).matches;
+
+/** Susunan ikon tersimpan; diblokir, rusak, atau tidak lengkap → susunan bawaan. */
+function readLayout(ids: readonly AppId[]): DeskLayout {
+  try {
+    return parseLayout(localStorage.getItem(DESK_KEY), ids) ?? defaultLayout();
+  } catch {
+    return defaultLayout();
+  }
+}
+function saveLayout(l: DeskLayout) {
+  try {
+    localStorage.setItem(DESK_KEY, serializeLayout(l));
+  } catch {
+    /* penyimpanan diblokir: susunan hanya berlaku selama halaman terbuka */
+  }
+}
 
 /** Warna gradasi wordmark di posisi t (0..1): --brand-a → --brand-m (55%) → --brand-b. */
 function gradientAt(t: number) {
@@ -91,6 +117,36 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile }: Props)
   // fitur unggulan di depan, sisanya mengikuti urutan registri
   const ordered = [...apps.filter((a) => a.featured), ...apps.filter((a) => !a.featured)];
 
+  // ---- area desk: ikon diletakkan bebas (desktop + mouse) dan posisinya diingat
+  const free = !useSyncExternalStore(subscribeGrid, gridNow, () => false);
+  const [layout, setLayout] = useState<DeskLayout>(() => readLayout(apps.map((a) => a.id)));
+  const dirty = useRef(false);
+  useEffect(() => {
+    if (!dirty.current) return;
+    dirty.current = false;
+    saveLayout(layout);
+  }, [layout]);
+  const areaRef = useRef<HTMLDivElement>(null);
+  const [area, setArea] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const el = areaRef.current;
+    if (!el || !free) return;
+    const measure = () => setArea((a) => (a.w === el.clientWidth && a.h === el.clientHeight ? a : { w: el.clientWidth, h: el.clientHeight }));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [free]);
+  const getArea = useCallback(() => {
+    const el = areaRef.current;
+    return el ? { w: el.clientWidth, h: el.clientHeight } : { w: 0, h: 0 };
+  }, []);
+  const place = useCallback((id: AppId, pos: DeskPos) => {
+    dirty.current = true;
+    setLayout((l) => ({ ...l, [id]: pos }));
+  }, []);
+  // layar berubah ukuran / diputar: posisi dijepit kembali ke dalam area (tidak disimpan)
+  const posOf = (id: AppId) => (area.w > 0 ? clampPos(layout[id], area, DESK_ICON_BOX) : layout[id]);
 
   return (
     <main
@@ -125,15 +181,20 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile }: Props)
         </p>
 
         <section className="quick-apps" aria-label="Vault" lang="en">
-          <div className="quick-apps-grid">
+          {/* urutan DOM tetap urutan app: Tab & pembaca layar lurus Lemma → Wishy, apa pun posisi visualnya */}
+          <div ref={areaRef} className={free ? 'quick-apps-grid is-free' : 'quick-apps-grid'}>
             {ordered.map((app, i) => (
-              <SpaceCard
+              <DeskIcon
                 key={app.id}
                 app={app}
                 index={i}
                 running={running.has(app.id)}
                 onLaunch={onLaunch}
                 registerTile={registerTile}
+                pos={posOf(app.id)}
+                free={free}
+                getArea={getArea}
+                onPlace={place}
               />
             ))}
           </div>

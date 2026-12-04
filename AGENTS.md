@@ -72,7 +72,7 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
   - `usePerfLite`, `useStable`.
 - `components/os/StageWindow.tsx`: jendela, seret header, handle `.rz-*`, bridge keyboard.
 - `TaskBar.tsx`: Multitask Bar.
-- `Launchpad.tsx` + `SpaceCard.tsx`: kartu `.app-card`, jangkar morph `.app-card-face`.
+- `Launchpad.tsx` + `DeskIcon.tsx` + `SpaceCard.tsx`: kartu `.app-card` (logo asli lewat `AppTile`), jangkar morph `.app-card-face`. `DeskIcon` meletakkan kartu bebas di area desk `.quick-apps-grid.is-free`.
 - `Island.tsx`: pulau sistem di tengah atas (z 36): ◆ + nama app yang difokus (`islandTitle`), pengalih ruang Vault | Projects (`.home-tab`), jam (`formatClock` + `readZone`, zona sama dengan jam Projects), tombol pencarian ⌘K. Dirender sebelum `Launchpad` dan di luarnya, jadi tidak ikut `inert`.
 - `SpotlightModal.tsx`, `ToolsGate.tsx`. `components/stage/IconFlight.tsx`: ikon terbang (lintasan Bézier disampel jadi keyframe).
 - Gerak jendela meniru `window-manager.js` cutefish:
@@ -152,8 +152,9 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
 | `tools.ideavault.inbox` | `INBOX_KEY` | `Idea[]` |
 | `tools.ideavault.vault` | `VAULT_KEY` | `Note[]` |
 | `tools.ideavault.draft` | `DRAFT_KEY` | teks composer |
+| `suite.desk.v1` | `DESK_KEY` (Home, `Launchpad`) | posisi ikon Vault (`DeskLayout`); rusak/diblokir/tidak lengkap → `defaultLayout()` |
 
-Home tidak menulis `localStorage`; pulau sistem hanya **membaca** `tools.zone` (`readZone`). Hanya isi LocalKey yang berganti bahasa; sisa UI Tools tetap berbahasa Inggris.
+Home hanya menulis `suite.desk.v1` (posisi ikon, dibungkus try/catch); pulau sistem hanya **membaca** `tools.zone` (`readZone`). Hanya isi LocalKey yang berganti bahasa; sisa UI Tools tetap berbahasa Inggris.
 
 ## 4. Kopling geometri JS ↔ CSS (ubah kedua sisi bersamaan)
 
@@ -239,6 +240,12 @@ Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang men
   - Memulihkan jendela (⌘K, tab, Esc) menampilkan bar pada render yang sama, karena `tabSlotRect` menganggap bar menetap.
   - Bar tersembunyi **tidak** `inert` dan tidak `aria-hidden`; ia hanya digeser keluar layar (`.taskbar-slot.is-away`), sehingga Tab tetap sampai ke sana. Hanya fokus `:focus-visible` yang menahan bar terbuka.
   - Tab berdenyut (scale 1 → 1.08 → 1, 200 ms) saat ikon terbang atau jendela yang diperkecil mendarat di sana; reduced motion: tanpa denyut, bar hanya memudar 120 ms.
+- Ikon Vault (desktop + mouse/pen, bukan `max-width: 767px` / `pointer: coarse`):
+  - Diletakkan lewat `left/top` persen dari area desk, **tanpa transform saat diam**, supaya `restSnapshot` membaca kotak `.app-card-face` yang tepat. Posisi dijepit `clampPos` (kotak 92 px) setiap render, jadi resize/putar layar tidak membawa ikon keluar area.
+  - Seret mulai setelah `isDrag` (6 px), ditulis ke `transform` sekali per rAF, React diberi tahu saat dilepas (`onPlace` → simpan). Klik sesudah seret ditelan; di bawah ambang klik membuka app.
+  - Urutan DOM tetap urutan app (Lemma → Wishy); posisi visual tidak memengaruhi Tab.
+  - App berjalan: `.app-card-icon` (di dalam wajah) terangkat 4 px + titik hijau; wajah tetap diam. Reduced motion: tanpa angkat.
+  - Ponsel/layar sentuh: grid `.quick-apps-grid` biasa tanpa seret.
 - Home: satu app = satu jendela = satu tab. Satu halaman bar = satu layar, kapasitas `screenCapacity(mobile)`: 4 desktop/tablet, 2 ponsel. Layar adalah potongan urutan tab.
 - Tools: kapasitas zona `capacity(mobile)` sama (4/2). Intip zona 24 px ponsel / 54 px desktop (`PEEK`), `shift = lebar − 2·intip − celah`.
 - Pintasan Home (`useShortcuts`):
