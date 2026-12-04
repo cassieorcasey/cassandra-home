@@ -19,8 +19,6 @@ export type LaunchpadDim = 'none' | 'dim' | 'away';
 
 interface Props {
   dim: LaunchpadDim;
-  /** Multitask Bar tampil di bawah: Home menyisakan ruang untuknya. */
-  barShown: boolean;
   running: Set<string>;
   reduced: boolean;
   onLaunch: (id: AppId) => void;
@@ -90,7 +88,7 @@ function Split({ text, delay = 160, gradient = false }: { text: string; delay?: 
 
 export const Launchpad = memo(LaunchpadView);
 
-function LaunchpadView({ dim, barShown, running, reduced, onLaunch, registerTile }: Props) {
+function LaunchpadView({ dim, running, reduced, onLaunch, registerTile }: Props) {
   const hidden = dim !== 'none';
   // fitur unggulan di depan, sisanya mengikuti urutan registri
   const ordered = [...apps.filter((a) => a.featured), ...apps.filter((a) => !a.featured)];
@@ -116,7 +114,7 @@ function LaunchpadView({ dim, barShown, running, reduced, onLaunch, registerTile
 
   return (
     <main
-      className={barShown ? 'launchpad has-bar' : 'launchpad'}
+      className="launchpad"
       inert={hidden}
       aria-hidden={hidden}
       // transisi CSS opacity + transform (compositor), kurva & durasi jendela cutefish

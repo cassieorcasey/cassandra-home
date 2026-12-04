@@ -151,15 +151,10 @@ export const initial: WMState = { wins: [], activeId: null, expanded: false, fli
  * diperkecil ke 0.98 (scale dari tengahnya); getBoundingClientRect() mentah akan bergeser
  * dari posisi kartu begitu skala kembali ke 1. Skala itu dibalik di sini.
  */
-function restSnapshot(el: HTMLElement, barShown?: boolean): RectSnapshot {
+function restSnapshot(el: HTMLElement): RectSnapshot {
   const pad = el.closest<HTMLElement>('.launchpad');
-  // Bar akan muncul/hilang bersama aksi ini (mis. menutup app terakhir): .has-bar mengubah ruang
-  // bawah hero yang terpusat, jadi kartu bergeser ±44 px. Ukur kartu di tata letak yang akan
-  // berlaku (class dibalik sesaat, satu layout sinkron) agar morph mendarat tepat di kartunya.
-  const flip = !!pad && barShown !== undefined && pad.classList.contains('has-bar') !== barShown;
-  if (flip) pad.classList.toggle('has-bar', barShown);
+  // bar melayang tanpa memengaruhi tata letak Home, jadi kartu tidak bergeser saat bar muncul/hilang
   const r = el.getBoundingClientRect();
-  if (flip) pad.classList.toggle('has-bar', !barShown);
   const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
   const s = pad && pad.offsetWidth ? pad.getBoundingClientRect().width / pad.offsetWidth : 1;
   if (!pad || Math.abs(s - 1) < 0.001) {
@@ -186,11 +181,10 @@ export function useWindowManager() {
     if (el) tileElements.current.set(id, el);
     else tileElements.current.delete(id);
   }, []);
-  /** Rect kartu SpaceCard terbaru (dibaca saat itu juga) atau null bila tidak terpasang.
-   *  `barShown`: keadaan Multitask Bar sesudah aksi ini, bila berbeda dari sekarang. */
-  const getTileRect = useCallback((id: AppId, barShown?: boolean): RectSnapshot | null => {
+  /** Rect kartu SpaceCard terbaru (dibaca saat itu juga) atau null bila tidak terpasang. */
+  const getTileRect = useCallback((id: AppId): RectSnapshot | null => {
     const el = tileElements.current.get(id);
-    return el && el.isConnected ? restSnapshot(el, barShown) : null;
+    return el && el.isConnected ? restSnapshot(el) : null;
   }, []);
 
   // ---- registry ikon tab di Multitask Bar: target morph minimize dan ikon terbang

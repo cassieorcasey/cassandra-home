@@ -486,7 +486,7 @@ export default function App() {
       <div id="safe-probe-top" aria-hidden />
       <div id="safe-probe" aria-hidden />
 
-      <Launchpad dim={dim} barShown={tabs.length > 0} running={running} reduced={reduced} onLaunch={launchFromCard} registerTile={wm.registerTileElement} />
+      <Launchpad dim={dim} running={running} reduced={reduced} onLaunch={launchFromCard} registerTile={wm.registerTileElement} />
 
       {/* lapisan geser layar: semua jendela ikut offset seret; posisi tetap (fixed) jendela tidak berubah */}
       <div ref={trackRef} className={resizing ? 'stage-track is-resizing' : 'stage-track'}>

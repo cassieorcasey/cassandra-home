@@ -161,7 +161,7 @@ Home tidak memakai `localStorage`. Hanya isi LocalKey yang berganti bahasa; sisa
 | `BAR_H = 64` (`lib/taskbar.ts`) | `taskbar.css`: `height: 64px` pada `.taskbar` dan baris di dalamnya |
 | `TB_ICON = 44`, `TB_GAP = 14`, `TB_RADIUS = 13` | ikon tab/launch `44px`, `gap: 14px`, `border-radius: 13px`, `margin-left: -14px` |
 | `BAR_PAD = 10`, `BAR_BOTTOM = 12`, `DOTS_W = 15` | `.taskbar` `padding: 0 10px`; `.taskbar-slot` `bottom: calc(12px + env(safe-area-inset-bottom, 0px))`; titik 5 px + jarak 10 |
-| `BAR_RESERVED = BAR_H + 24` = 88 (`useViewport.ts`) | `.launchpad.has-bar { --bar-space: 88px; padding-bottom: calc(88px + 24px + …) }` |
+| `BAR_RESERVED = BAR_H + 24` = 88 (`useViewport.ts`) | hanya `stageRect` (ruang jendela di atas bar); bar melayang dan tidak mengubah tata letak `.launchpad` |
 | `MOBILE_MAX = 767` | `@media (max-width: 767px)`. Batas 639 hanya ada di CSS. |
 | `DOCK_SPACE = 88` (`tools/windows.ts`: dock 64 + 12 + 12) | `.tools-dock` `bottom: calc(12px + env(safe-area-inset-bottom, 0px))` + tinggi dock |
 | `clockShift` → `--clock-dy` (ToolsDesktop) | `.tools-desktop.has-window .tools-clock { transform: translateY(var(--clock-dy, 0px)) }` |
