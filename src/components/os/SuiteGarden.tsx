@@ -2,6 +2,7 @@ import { apps } from '../../config/apps.config';
 import { gardenOrigin } from '../../lib/gardenOrigin';
 import type { AppId, RectSnapshot } from '../../types/os';
 import { GardenNode } from './GardenNode';
+import { AppTile } from '../ui/AppTile';
 
 interface Props {
   running: ReadonlySet<AppId>;
@@ -23,11 +24,27 @@ export function SuiteGarden({ running, onLaunch }: Props) {
                 });
                 onLaunch(app.id, origin);
               }} />
+              <div className="garden-preview">
+                <div className="garden-preview-heading">
+                  <AppTile id={app.id} size={24} />
+                  <strong>{app.name}</strong>
+                  <span>{app.category}</span>
+                </div>
+                <p>{app.tagline}</p>
+                <button type="button" onClick={(event) => {
+                  const node = event.currentTarget.closest('li')?.querySelector<HTMLButtonElement>('.garden-node');
+                  const origin = !active && node ? gardenOrigin(node.getBoundingClientRect(), {
+                    w: window.innerWidth,
+                    h: window.innerHeight,
+                  }) : null;
+                  onLaunch(app.id, origin);
+                }}>Launch in Vault</button>
+              </div>
             </li>
           );
         })}
       </ul>
-      <p id="garden-hint" className="garden-hint">Launch in Vault</p>
+      <p id="garden-hint" className="garden-hint">Hover or focus any node</p>
     </div>
   );
 }

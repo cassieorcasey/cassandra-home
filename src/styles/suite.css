@@ -169,6 +169,37 @@
   top: var(--node-y);
   transform: translate(-50%, -50%);
 }
+.garden-nodes li:hover, .garden-nodes li:focus-within { z-index: 2; }
+.garden-preview {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 220px;
+  padding: 10px;
+  border: 1px solid var(--suite-line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -4px);
+  transition: opacity 160ms var(--ease-tile), transform 160ms var(--ease-tile), visibility 160ms;
+}
+.garden-nodes li:hover .garden-preview,
+.garden-nodes li:focus-within .garden-preview {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+.garden-preview-heading { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; }
+.garden-preview-heading > span:last-child { margin-left: auto; font-size: 0.7rem; }
+.garden-preview p { margin: 7px 0; font-size: 0.75rem; line-height: 1.35; }
+.garden-preview button { width: 100%; min-height: 36px; border-radius: 6px; background: var(--ink); color: var(--surface); font-size: 0.75rem; }
+.garden-preview button:focus-visible { outline: 2px solid var(--brand-b); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .garden-node:hover .garden-node-mark { transform: translateY(-3px) scale(1.06); }
+}
 
 .garden-node {
   position: relative;
@@ -319,6 +350,7 @@
     gap: 8px 6px;
   }
   .garden-nodes li { position: static; transform: none; }
+  .garden-preview { display: none; }
   .garden-nodes li:last-child:nth-child(odd) { grid-column: span 2; }
   .garden-hint { justify-self: center; }
   .suite-contours i:nth-child(-n+2) { display: none; }
@@ -329,6 +361,8 @@
   .suite-spaces { gap: 36px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .garden-preview { transition: none; }
+  .garden-node:hover .garden-node-mark { transform: none; }
   .suite-action:hover, .garden-node:active .garden-node-mark { transform: none; }
   .suite-action, .garden-node-mark { transition: none; }
   .suite-contours { animation: none; }
