@@ -15,7 +15,7 @@ interface Props {
 export function SuiteHome({ reduced, running, onOpenVault, onLaunchGarden }: Props) {
   return (
     <div className="suite-home">
-      <section className="suite-wrap suite-hero" aria-labelledby="suite-title">
+      <section className="suite-hero" aria-labelledby="suite-title">
         <div className="suite-contours" aria-hidden><i /><i /><i /><i /><i /></div>
         <div className="suite-hero-copy">
           <p className="suite-wordmark"><span>cassandra</span>.suite</p>
