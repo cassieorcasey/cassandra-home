@@ -1,7 +1,6 @@
 import { memo } from 'react';
 import { leaveTo } from '../../lib/leave';
 import { ProjectsLink } from './ProjectsLink';
-import { Icon } from '../ui/Icon';
 
 export type SuiteView = 'home' | 'vault';
 
@@ -10,10 +9,9 @@ interface Props {
   onSelect?: (view: SuiteView) => void;
   reduced?: boolean;
   blocked?: boolean;
-  onSearch?: () => void;
 }
 
-export const Island = memo(function Island({ space = 'home', onSelect, reduced = false, blocked = false, onSearch }: Props) {
+export const Island = memo(function Island({ space = 'home', onSelect, reduced = false, blocked = false }: Props) {
   return (
     <header className="island suite-island" lang="en" inert={blocked}>
       <nav className="island-spaces" aria-label="Suite">
@@ -38,7 +36,6 @@ export const Island = memo(function Island({ space = 'home', onSelect, reduced =
           </>
         )}
       </nav>
-      {onSearch && <button type="button" className="home-tab suite-search" aria-label="Search apps" aria-haspopup="dialog" onClick={onSearch}><Icon name="search" size={17} /></button>}
     </header>
   );
 });

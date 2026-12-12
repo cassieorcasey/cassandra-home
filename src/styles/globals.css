@@ -604,7 +604,6 @@ body {
 .suite-island .home-tab { display: inline-flex; align-items: center; gap: 5px; }
 .suite-island .home-tab svg { flex: none; }
 .suite-island .home-tab { min-height: 30px; }
-.suite-island .suite-search { min-width: 34px; justify-content: center; padding-inline: 7px; }
 .island-spaces {
   display: flex;
   gap: 2px;

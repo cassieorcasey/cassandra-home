@@ -58,7 +58,7 @@ export default function App() {
   });
   const closeSpotlight = useStable(() => {
     setSpotlight(false);
-    focusAfterPaint(spotlightOpener.current, '.suite-search');
+    focusAfterPaint(spotlightOpener.current, '.island [aria-pressed="true"]');
   });
   useEffect(clearExitOnRestore, []);
 
@@ -500,7 +500,7 @@ export default function App() {
       <div id="safe-probe" aria-hidden />
 
       {/* sebelum Launchpad: Tab pertama jatuh ke pengalih ruang; di luar .launchpad, jadi tidak ikut inert */}
-      <Island space={view} onSelect={setView} reduced={reduced} blocked={spotlight} onSearch={openSpotlight} />
+      <Island space={view} onSelect={setView} reduced={reduced} blocked={spotlight} />
       <Launchpad dim={dim} view={view} barShown={tabs.length > 0 && dock.shown} running={running} reduced={reduced}
         onLaunch={launchFromCard} registerTile={wm.registerTileElement} spotlight={spotlight}
         onOpenVault={() => { setView('vault'); focusAfterPaint('.island [aria-pressed="true"]'); }}
