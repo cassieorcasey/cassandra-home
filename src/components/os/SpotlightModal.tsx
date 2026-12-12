@@ -62,7 +62,10 @@ export function SpotlightModal({ reduced, onClose, onLaunch }: Props) {
         className="spotlight glass"
         role="dialog"
         aria-modal="true"
-        aria-label="Cari aplikasi"
+        aria-label="Search apps"
+        onKeyDown={(event) => {
+          if (event.key === 'Tab') event.preventDefault();
+        }}
         // tween pendek kurva cutefish (dulu pegas yang memantul di atas blur)
         initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
         animate={{ opacity: 1, scale: 1 }}
@@ -78,8 +81,11 @@ export function SpotlightModal({ reduced, onClose, onLaunch }: Props) {
               setQ(e.target.value);
               setSel(0); // hasil berubah → sorotan kembali ke baris pertama
             }}
-            placeholder="Cari nama atau fungsi aplikasi"
-            aria-label="Cari aplikasi"
+            placeholder="Search by app name or purpose"
+            aria-label="Search apps"
+            role="combobox"
+            aria-expanded="true"
+            aria-autocomplete="list"
             aria-controls="spotlight-results"
             aria-activedescendant={results[sel] ? `sr-${results[sel].id}` : undefined}
             enterKeyHint="go"
@@ -108,7 +114,7 @@ export function SpotlightModal({ reduced, onClose, onLaunch }: Props) {
               </span>
             </li>
           ))}
-          {results.length === 0 && <li className="empty">Tidak ada aplikasi yang cocok dengan “{q}”.</li>}
+          {results.length === 0 && <li role="presentation" className="empty">No apps match "{q}".</li>}
         </ul>
       </motion.div>
     </motion.div>

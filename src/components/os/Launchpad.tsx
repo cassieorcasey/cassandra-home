@@ -9,6 +9,8 @@ import { followStep, lightOffset, promptFor } from '../../lib/vault';
 import { clampPos, defaultLayout, DESK_KEY, parseLayout, serializeLayout, type DeskLayout, type DeskPos } from '../../lib/desk';
 import { DeskIcon, DESK_ICON_BOX } from './DeskIcon';
 import { ContextMenu } from './ContextMenu';
+import type { SuiteView } from './Island';
+import { SuiteHome } from './SuiteHome';
 import { menuItems, moveStep, type MenuItemId, type MenuTarget } from '../../lib/contextMenu';
 
 /**
@@ -26,17 +28,15 @@ interface Props {
   reduced: boolean;
   onLaunch: (id: AppId) => void;
   registerTile: (id: AppId, el: HTMLElement | null) => void;
-  /** Layar sambut masih menutupi desktop: tidak bisa difokus, ajakan beranimasi saat terbuka. */
-  veiled: boolean;
+  view: SuiteView;
+  barShown: boolean;
+  spotlight: boolean;
+  onOpenVault: () => void;
   /** "Cari app" di menu wallpaper: buka Spotlight. */
   onSearch: () => void;
   /** App berjalan yang terakhir difokus (kilau tipis di ikonnya, namanya disebut di ajakan). */
   recentId: AppId | null;
 }
-
-/** Gelombang naik ikon setelah layar sambut dilepas (kurva EASE jendela). */
-const REVEAL_MS = 520;
-const REVEAL_STAGGER_MS = 45;
 
 /** Ponsel / layar sentuh: ikon tersusun sebagai grid tenang tanpa seret. */
 const GRID_QUERY = '(max-width: 767px), (pointer: coarse)';
@@ -65,8 +65,10 @@ function saveLayout(l: DeskLayout) {
 
 export const Launchpad = memo(LaunchpadView);
 
-function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled, onSearch, recentId }: Props) {
-  const hidden = dim !== 'none' || veiled;
+function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, view, barShown, spotlight, onOpenVault, onSearch, recentId }: Props) {
+  const hidden = dim !== 'none' || spotlight;
+  const padRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => { padRef.current?.scrollTo(0, 0); }, [view]);
   const lite = usePerfLite();
   const recentName = recentId ? (apps.find((a) => a.id === recentId)?.name ?? null) : null;
   // jam lokal untuk sapaan; diperbarui saat tab kembali terlihat (pagi → siang → malam)
@@ -84,22 +86,6 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled, 
   }, []);
   const prompt = promptFor(hour, recentName);
 
-  // layar sambut baru dilepas: ikon naik bersama ajakan dalam satu gelombang (transform + opacity)
-  const wasVeiled = useRef(veiled);
-  useEffect(() => {
-    const was = wasVeiled.current;
-    wasVeiled.current = veiled;
-    if (!was || veiled || reduced || lite) return;
-    const cards = areaRef.current?.querySelectorAll<HTMLElement>('.app-card');
-    cards?.forEach((el, i) => {
-      el.animate([{ opacity: 0, transform: 'translateY(14px) scale(0.97)' }, { opacity: 1, transform: 'none' }], {
-        duration: REVEAL_MS,
-        delay: 140 + i * REVEAL_STAGGER_MS,
-        easing: EASE,
-        fill: 'backwards',
-      });
-    });
-  }, [veiled, reduced, lite]);
   // fitur unggulan di depan, sisanya mengikuti urutan registri
   const ordered = [...apps.filter((a) => a.featured), ...apps.filter((a) => !a.featured)];
 
@@ -122,7 +108,7 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled, 
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [free]);
+  }, [free, view]);
   const getArea = useCallback(() => {
     const el = areaRef.current;
     return el ? { w: el.clientWidth, h: el.clientHeight } : { w: 0, h: 0 };
@@ -263,11 +249,14 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled, 
 
   return (
     <main
-      className="launchpad"
+      ref={padRef}
+      className={barShown ? "launchpad has-bar" : "launchpad"}
+      data-view={view}
+      data-dim={dim}
       onContextMenu={(e) => {
         // wallpaper desktop (bukan ikon, bukan teks ajakan); ponsel memakai menu bawaan
         const t = e.target as Element;
-        if (!free || t.closest('.desk-icon, .prompt, .title')) return;
+        if (view !== 'vault' || !free || t.closest('.desk-icon, .prompt, .title')) return;
         e.preventDefault();
         returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setMoving(null);
@@ -282,15 +271,15 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled, 
         transition: `opacity ${reduced ? WINDOW_MORPH.reducedFadeMs : WINDOW_MORPH.openMs}ms ${EASE}, transform ${WINDOW_MORPH.openMs}ms ${EASE}`,
       }}
     >
+      {view === 'home' ? <SuiteHome reduced={reduced} onOpenVault={onOpenVault} /> : <>
       {lit && (
         <div className="desk-light-layer" aria-hidden>
           <div ref={lightRef} className="desk-light" />
         </div>
       )}
       <section className="hero">
-        <h1 className="sr-only">cassandra.suite</h1>
-        {/* wordmark tetap di halaman; layar sambut mendarat di kotak ini (disembunyikan selama veiled) */}
-        <div className={veiled ? 'title is-veiled' : 'title'} lang="en" aria-hidden>
+        <h1 id="vault-title" className="sr-only">Vault</h1>
+        <div className="title" lang="en" aria-hidden>
           <span className="title-word">
             <Split text="cassandra" gradient />
             <Squiggle reduced={reduced} />
@@ -300,8 +289,7 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled, 
           </span>
         </div>
 
-        {/* dipasang ulang saat layar sambut terbuka / teksnya berganti, supaya huruf masuk di depan mata */}
-        <p key={`${veiled ? 'veiled' : 'shown'}-${prompt}`} className="prompt" lang="en">
+        <p key={prompt} className="prompt" lang="en">
           {/* kalimat panjang: jeda antarhuruf pendek supaya masuk sebagai satu gelombang, tidak merayap */}
           <Split text={prompt} delay={120} step={14} />
         </p>
@@ -348,6 +336,7 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled, 
           />
         )}
       </section>
+      </>}
     </main>
   );
 }

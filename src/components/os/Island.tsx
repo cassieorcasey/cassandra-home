@@ -1,61 +1,44 @@
 import { memo } from 'react';
 import { leaveTo } from '../../lib/leave';
+import { ProjectsLink } from './ProjectsLink';
+import { Icon } from '../ui/Icon';
+
+export type SuiteView = 'home' | 'vault';
 
 interface Props {
-  /** Ruang yang sedang dibuka: Vault (Home) atau Projects (desktop Tools). */
-  space?: 'vault' | 'projects';
-  /** Tombol Projects di Vault: buka dialog hitung mundur ke desktop Tools. */
-  onOpenProjects?: () => void;
-  /** Tombol Projects (fokus kembali ke sini saat dialog ditutup). */
-  projectsRef?: React.Ref<HTMLButtonElement>;
-  /** Mode reduced motion: perpindahan ke Home tanpa pudar. */
+  space?: SuiteView | 'projects';
+  onSelect?: (view: SuiteView) => void;
   reduced?: boolean;
-  /** Lapisan lain (modal) memblokir: pulau belum bisa difokus. */
   blocked?: boolean;
-  /** Layar sambut masih menutupi: pulau belum bisa difokus. */
-  veiled?: boolean;
+  onSearch?: () => void;
 }
 
-/**
- * Pulau sistem melayang di tengah atas: hanya pengalih ruang Vault | Projects (judul
- * cassandra.suite sudah tampil besar di halaman), tanpa jam dan tanpa tombol pencarian (Spotlight lewat Ctrl/Cmd+K). Berada di
- * luar .launchpad sehingga tetap bisa dipakai saat jendela terbuka; stageRect menyisakan ruangnya
- * (ISLAND_RESERVED_*). Dipakai juga di desktop Projects (`space="projects"`): Vault menjadi
- * tautan ke Home.
- */
-export const Island = memo(function Island({ space = 'vault', onOpenProjects, projectsRef, reduced = false, blocked = false, veiled = false }: Props) {
+export const Island = memo(function Island({ space = 'home', onSelect, reduced = false, blocked = false, onSearch }: Props) {
   return (
-    <header className="island" lang="en" inert={veiled || blocked}>
-      <div className="island-spaces" role="group" aria-label="Ruang">
-        {space === 'vault' ? (
-          <>
-            <button type="button" aria-pressed="true" className="home-tab is-active">
-              Vault
-            </button>
-            <button ref={projectsRef} type="button" className="home-tab" aria-haspopup="dialog" onClick={onOpenProjects}>
-              Projects
-            </button>
-          </>
-        ) : (
+    <header className="island suite-island" lang="en" inert={blocked}>
+      <nav className="island-spaces" aria-label="Suite">
+        {space === 'projects' ? (
           <>
             <a
               className="home-tab"
               href={import.meta.env.BASE_URL}
-              onClick={(e) => {
-                // klik biasa: Projects memudar dulu seperti saat masuk; ctrl/cmd/tengah tetap buka tab baru
-                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                e.preventDefault();
-                leaveTo(import.meta.env.BASE_URL, reduced);
+              onClick={(event) => {
+                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                leaveTo(event.currentTarget.href, reduced);
               }}
-            >
-              Vault
-            </a>
-            <button type="button" aria-pressed="true" className="home-tab is-active">
-              Projects
-            </button>
+            >Home</a>
+            <span className="home-tab is-active" aria-current="page">Projects</span>
+          </>
+        ) : (
+          <>
+            <button type="button" aria-pressed={space === 'home'} className={space === 'home' ? 'home-tab is-active' : 'home-tab'} onClick={() => onSelect?.('home')}>Home</button>
+            <button type="button" aria-pressed={space === 'vault'} className={space === 'vault' ? 'home-tab is-active' : 'home-tab'} onClick={() => onSelect?.('vault')}>Vault</button>
+            <ProjectsLink className="home-tab" reduced={reduced}>Projects</ProjectsLink>
           </>
         )}
-      </div>
+      </nav>
+      {onSearch && <button type="button" className="home-tab suite-search" aria-label="Search apps" aria-haspopup="dialog" onClick={onSearch}><Icon name="search" size={17} /></button>}
     </header>
   );
 });

@@ -289,21 +289,6 @@
 }
 
 /* ---- folder ---- */
-.tools-folder-card > svg {
-  width: 80px;
-  height: 80px;
-}
-.folder-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 44px);
-  gap: 10px;
-}
-.folder-slot {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  border: 1px dashed var(--card-border);
-}
 .tools-folders {
   display: flex;
   flex-wrap: wrap;
@@ -320,17 +305,6 @@
   border: 0;
   color: var(--ink);
   cursor: pointer;
-}
-.tools-folder-card {
-  display: grid;
-  place-items: center;
-  width: clamp(112px, 16vw, 148px);
-  aspect-ratio: 1;
-  border-radius: 28px;
-  background: var(--surface-card);
-  border: 1px solid var(--card-border);
-  box-shadow: var(--shadow-mauve);
-  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
 }
 .tools-folder:hover .tools-folder-card {
   transform: scale(1.025);

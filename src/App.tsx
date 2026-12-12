@@ -8,8 +8,6 @@ import { useWheelSwitch } from './hooks/useWheelSwitch';
 import { useDock } from './hooks/useDock';
 import { DockHandle } from './components/os/DockHandle';
 import { Island } from './components/os/Island';
-import { ToolsGate } from './components/os/ToolsGate';
-import { Welcome } from './components/os/Welcome';
 import { Launchpad, type LaunchpadDim } from './components/os/Launchpad';
 import { SpotlightModal } from './components/os/SpotlightModal';
 import { StageWindow, type Placement } from './components/os/StageWindow';
@@ -24,7 +22,9 @@ import { EASE, EASE_ARR, SCREEN_MS } from './config/motion';
 import { cancelAnimations } from './lib/flip';
 import { probeBusy } from './lib/perfProbe';
 import { clearExitOnRestore } from './lib/leave';
-import { shouldWelcome, WELCOME_KEY } from './lib/welcome';
+import { focusAfterPaint } from './lib/focusAfterPaint';
+import { openingOrigin } from './lib/openingOrigin';
+import type { SuiteView } from './components/os/Island';
 import type { AppId, Rect, RectSnapshot } from './types/os';
 
 /** Atur posisi (desktop): tahan jendela yang diseret sedekat ini dengan tepi selama ini → pindah layar. */
@@ -50,40 +50,17 @@ export default function App() {
   const lite = usePerfLite(); // perangkat lambat: jendela tetap beranimasi, ikon terbang dilewati
   const [spotlight, setSpotlight] = useState(false);
 
-  // layar sambut sekali per sesi browser (sessionStorage diblokir → tampil, lalu cukup state ini)
-  const [welcome, setWelcome] = useState(() => {
-    try {
-      return shouldWelcome(sessionStorage.getItem(WELCOME_KEY));
-    } catch {
-      return true;
-    }
+  const [view, setView] = useState<SuiteView>('home');
+  const spotlightOpener = useRef<HTMLElement | null>(null);
+  const openSpotlight = useStable(() => {
+    spotlightOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSpotlight(true);
   });
-  // pintu ke desktop Tools (/tools/) lewat dialog pengalihan, dari tombol Projects di pulau.
-  // Seperti cutefish, dialog muncul sendiri saat Home dibuka (sesudah layar sambut); kecuali datang
-  // dari halaman Tools, supaya pengunjung yang kembali tidak terlempar lagi ke sana
-  const [fromTools] = useState(() => document.referrer.includes(`${import.meta.env.BASE_URL}tools/`));
-  const [gate, setGate] = useState(() => !welcome && !fromTools);
-  const endWelcome = useStable(() => {
-    setWelcome(false);
-    if (!fromTools) setGate(true);
+  const closeSpotlight = useStable(() => {
+    setSpotlight(false);
+    focusAfterPaint(spotlightOpener.current, '.suite-search');
   });
-  const projectsBtn = useRef<HTMLButtonElement>(null);
-  const openGate = useStable(() => setGate(true));
-  const closeGate = useStable(() => {
-    setGate(false);
-    projectsBtn.current?.focus();
-  });
-  const openSpotlight = useStable(() => setSpotlight(true));
-  // kembali dari Tools lewat tombol Back: halaman dipulihkan dari bfcache lengkap dengan dialognya
-  // dan sisa fade-out sebelum pindah (yang terakhir dibuang clearExitOnRestore)
-  useEffect(() => clearExitOnRestore(), []);
-  useEffect(() => {
-    const onShow = (e: PageTransitionEvent) => {
-      if (e.persisted) setGate(false);
-    };
-    window.addEventListener('pageshow', onShow);
-    return () => window.removeEventListener('pageshow', onShow);
-  }, []);
+  useEffect(clearExitOnRestore, []);
 
   // turunan state.wins dimemo: identitasnya tetap selama jendela tidak berubah (komponen ber-memo tidak render)
   const live = useMemo(() => state.wins.filter(isLive), [state.wins]);
@@ -185,8 +162,6 @@ export default function App() {
     height: r.h,
     borderRadius: vp.mobile ? WIN_RADIUS_MOBILE : WIN_RADIUS,
   });
-  /** Kartu tidak terpasang di DOM: menyusut ke tengah layar sambil memudar. */
-  const centerFallback = (): RectSnapshot => ({ left: vp.w / 2 - 32, top: vp.h / 2 - 32, width: 64, height: 64, borderRadius: 18 });
 
   /** Setelah jendela ditutup, fokus keyboard kembali ke kartunya di Launchpad bila Home tampil. */
   const focusEl = (sel: string) =>
@@ -238,7 +213,7 @@ export default function App() {
       wm.launch(id, null); // crossfade 120 ms oleh jendela sendiri
       return;
     }
-    const from = origin ?? wm.getTileRect(id) ?? centerFallback();
+    const from = openingOrigin(origin ?? wm.getTileRect(id), vp);
     if (known === -1 && source !== 'bar' && !lite) {
       const start = source === 'tile' ? iconIn(from, 68) : iconIn(from, TB_ICON);
       iconSeq.current += 1;
@@ -273,7 +248,7 @@ export default function App() {
     const rest = [...layout(Math.min(screen, pageCount(list.length, K) - 1), list).keys()];
     const next = state.activeId === id ? (rest[0] ?? null) : state.activeId;
     wm.close(id, null, next);
-    if (!rest.length) focusEl(`.app-card[data-app="${id}"]`);
+    if (!rest.length) focusAfterPaint(`.app-card[data-app="${id}"]`, '.island [aria-pressed="true"]');
   };
 
   // ---- geser layar: seluruh lapisan jendela digeser satu transform (windows-stage cutefish).
@@ -429,7 +404,8 @@ export default function App() {
 
   const onKey = useShortcuts({
     spotlight,
-    setSpotlight,
+    openSpotlight,
+    closeSpotlight,
     step: (dir) => goScreen(screen + dir),
     minimizeFrom: (from) => {
       const id = from && visibleNow.includes(from) ? from : focusedId;
@@ -524,18 +500,14 @@ export default function App() {
       <div id="safe-probe" aria-hidden />
 
       {/* sebelum Launchpad: Tab pertama jatuh ke pengalih ruang; di luar .launchpad, jadi tidak ikut inert */}
-      <Island
-        onOpenProjects={openGate}
-        projectsRef={projectsBtn}
-        veiled={welcome}
-      />
-      {welcome && <Welcome reduced={reduced} lite={lite} onDone={endWelcome} />}
-      {gate && <ToolsGate reduced={reduced} onClose={closeGate} />}
-
-      <Launchpad dim={dim} running={running} reduced={reduced} onLaunch={launchFromCard} registerTile={wm.registerTileElement} veiled={welcome} onSearch={openSpotlight} recentId={recentId} />
+      <Island space={view} onSelect={setView} reduced={reduced} blocked={spotlight} onSearch={openSpotlight} />
+      <Launchpad dim={dim} view={view} barShown={tabs.length > 0 && dock.shown} running={running} reduced={reduced}
+        onLaunch={launchFromCard} registerTile={wm.registerTileElement} spotlight={spotlight}
+        onOpenVault={() => { setView('vault'); focusAfterPaint('.island [aria-pressed="true"]'); }}
+        onSearch={openSpotlight} recentId={recentId} />
 
       {/* lapisan geser layar: semua jendela ikut offset seret; posisi tetap (fixed) jendela tidak berubah */}
-      <div ref={trackRef} className={resizing ? 'stage-track is-resizing' : 'stage-track'}>
+      <div ref={trackRef} inert={spotlight} className={resizing ? 'stage-track is-resizing' : 'stage-track'}>
         <AnimatePresence>
           {/* urutan DOM tetap (per sesi): menukar urutan tab tidak boleh memindahkan elemen jendela,
               karena itu memutus pointer capture jendela yang sedang diseret */}
@@ -638,6 +610,7 @@ export default function App() {
             key="taskbar"
             className={dock.shown ? 'taskbar-slot' : 'taskbar-slot is-away'}
             {...dock.slotProps}
+            inert={spotlight}
             initial={reduced ? { opacity: 0 } : { y: '140%' }}
             animate={
               reduced
@@ -677,10 +650,11 @@ export default function App() {
         {spotlight && (
           <SpotlightModal
             reduced={reduced}
-            onClose={() => setSpotlight(false)}
+            onClose={closeSpotlight}
             onLaunch={(id, origin) => {
               setSpotlight(false);
               launch(id, origin, 'spotlight');
+              focusAfterPaint('.stage-window[data-app="' + id + '"] .tl-min');
             }}
           />
         )}

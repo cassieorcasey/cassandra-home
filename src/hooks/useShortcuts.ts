@@ -1,10 +1,11 @@
-import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useRef } from 'react';
 import type { AppId } from '../types/os';
 import { useStable } from './useStable';
 
 interface Shortcuts {
   spotlight: boolean;
-  setSpotlight: Dispatch<SetStateAction<boolean>>;
+  openSpotlight: () => void;
+  closeSpotlight: () => void;
   /** Ctrl+←/→: pindah ke layar sebelah. */
   step: (dir: 1 | -1) => void;
   /** Esc: perkecil jendela asal iframe (`from`) atau jendela yang difokus; Esc tidak pernah menutup sesi. */
@@ -22,7 +23,8 @@ export function useShortcuts(s: Shortcuts) {
     keyRef.current = (e: KeyboardEvent, from?: AppId) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        s.setSpotlight((v) => !v);
+        if (s.spotlight) s.closeSpotlight();
+        else s.openSpotlight();
         return;
       }
       const t = e.target as HTMLElement | null;
@@ -34,7 +36,7 @@ export function useShortcuts(s: Shortcuts) {
         return;
       }
       if (e.key === 'Escape') {
-        if (s.spotlight) s.setSpotlight(false);
+        if (s.spotlight) s.closeSpotlight();
         else s.minimizeFrom(from);
       }
     };

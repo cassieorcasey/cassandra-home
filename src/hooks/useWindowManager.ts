@@ -184,7 +184,8 @@ export function useWindowManager() {
   /** Rect kartu SpaceCard terbaru (dibaca saat itu juga) atau null bila tidak terpasang. */
   const getTileRect = useCallback((id: AppId): RectSnapshot | null => {
     const el = tileElements.current.get(id);
-    return el && el.isConnected ? restSnapshot(el) : null;
+    if (!el?.isConnected || el.closest('[inert], [hidden]') || !el.getClientRects().length) return null;
+    return restSnapshot(el);
   }, []);
 
   // ---- registry ikon tab di Multitask Bar: target morph minimize dan ikon terbang

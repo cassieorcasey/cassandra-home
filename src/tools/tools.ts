@@ -7,6 +7,9 @@ export interface Runnable {
   size: { w: number; h: number };
 }
 
+export const workspaceFolders = { projects: 'Projects', tools: 'Python Tools' } as const;
+export type WorkspaceFolder = keyof typeof workspaceFolders;
+
 export const runnables: readonly Runnable[] = [
   {
     id: 'localkey',

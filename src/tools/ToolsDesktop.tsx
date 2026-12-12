@@ -6,12 +6,13 @@ import { boxTransform, cancelAnimations, IDENTITY, type Box } from '../lib/flip'
 import { clearExitOnRestore } from '../lib/leave';
 import { usePerfLite } from '../hooks/usePerfLite';
 import { ARRIVAL } from './arrival';
-import { Clock } from './Clock';
+import { Clock } from './Clock.tsx';
 import { CalculatorTool } from './CalculatorTool';
 import { IdeaVaultTool } from './IdeaVaultTool';
 import { LocalKeyTool } from './LocalKeyTool';
 import { FolderModal } from './FolderModal';
-import { Glyph, ProjectTile } from './ProjectTile';
+import { ProjectTile } from './ProjectTile';
+import { FolderIcon } from './WorkspaceFolderFace';
 import { installPoke } from './poke';
 import { ProjectsContent } from './ProjectsContent';
 import { ToolWindow } from './ToolWindow';
@@ -174,39 +175,6 @@ function placeWins(ws: PlacedWin[], { vp, mobile }: Layout): { rects: Map<number
 function shut(ws: PlacedWin[], key: number, layout: Layout): PlacedWin[] {
   const { rects } = placeWins(ws, layout);
   return ws.map((w) => (w.key === key && !w.closing ? { ...w, closing: true, frozen: rects.get(w.key) } : w));
-}
-
-function FolderIcon({ kind }: { kind: Folder }) {
-  if (kind === 'projects') {
-    // duotone: dua bilah bertumpuk (aksen, makin sempit) di atas jendela padat (ink); titik dan </> dilubangi
-    return (
-      <Glyph
-        kind="projects"
-        size={48}
-        body={<rect x="4" y="17.5" width="40" height="25" rx="6" fill="currentColor" />}
-        accent={
-          <>
-            <rect className="glyph-bar-2" x="12" y="6.5" width="24" height="4" rx="2" />
-            <rect className="glyph-bar-1" x="8" y="12" width="32" height="4.2" rx="2.1" />
-          </>
-        }
-        holes={
-          <>
-            {[10, 14.5, 19].map((x) => (
-              <circle key={x} cx={x} cy="23" r="1.7" stroke="none" />
-            ))}
-            <path d="M18 29.5 13.5 34l4.5 4.5M30 29.5l4.5 4.5-4.5 4.5M26.2 28.6l-4.4 10.8" fill="none" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-          </>
-        }
-      />
-    );
-  }
-  // folder Tools: grid 2×2 ikon mini isinya, sisanya slot kosong (seperti folder cutefish)
-  return (
-    <span className="folder-grid" aria-hidden>
-      {[0, 1, 2, 3].map((i) => (runnables[i] ? <ProjectTile key={i} id={runnables[i].id} size={44} /> : <span key={i} className="folder-slot" />))}
-    </span>
-  );
 }
 
 /** Jeda `tools-in` jam & folder dari jadwal kedatangan (arrival.ts), dibaca tools.css. */

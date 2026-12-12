@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ProjectTile } from './ProjectTile';
-import { Readme } from './Readme';
+import { Readme } from './Readme.tsx';
 import { repoUrl, zipUrl, type Project } from './projects';
 import { isRunnable, type Runnable } from './tools';
 import type { Rect } from './windows';
