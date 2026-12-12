@@ -1,3 +1,4 @@
+import { useGardenMotion } from '../../hooks/useGardenMotion';
 import { apps } from '../../config/apps.config';
 import { gardenOrigin } from '../../lib/gardenOrigin';
 import type { AppId, RectSnapshot } from '../../types/os';
@@ -5,13 +6,15 @@ import { GardenNode } from './GardenNode';
 import { AppTile } from '../ui/AppTile';
 
 interface Props {
+  reduced: boolean;
   running: ReadonlySet<AppId>;
   onLaunch: (id: AppId, origin: RectSnapshot | null) => void;
 }
 
-export function SuiteGarden({ running, onLaunch }: Props) {
+export function SuiteGarden({ reduced, running, onLaunch }: Props) {
+  const ref = useGardenMotion(reduced);
   return (
-    <div className="suite-garden">
+    <div ref={ref} className="suite-garden">
       <ul className="garden-nodes" aria-label="Aplikasi Garden">
         {apps.map((app) => {
           const active = running.has(app.id);

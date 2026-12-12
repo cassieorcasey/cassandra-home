@@ -216,7 +216,7 @@
 .garden-node-mark {
   display: grid;
   place-items: center;
-  transition: transform 75ms var(--ease-tile);
+  transition: transform 75ms var(--ease-tile), opacity 160ms ease-out;
 }
 
 .garden-node:active .garden-node-mark { transform: scale(0.93); }
@@ -380,4 +380,32 @@
   .suite-nav [aria-pressed='true'] { outline: 1px solid Highlight; color: LinkText; }
   .suite-contours { display: none; }
   .garden-node:focus-visible { outline-color: Highlight; }
+}
+
+@media (min-width: 768px) {
+  .garden-nodes li:is([data-app='subset'], [data-app='wishy']) .garden-preview { top: auto; bottom: 100%; }
+  .garden-nodes li[data-app='subset'] .garden-preview { left: auto; right: 0; transform: none; }
+  .garden-preview button { min-height: 44px; }
+  .garden-nodes:has(li:hover) li:not(:hover) .garden-preview:not(:focus-within) {
+    visibility: hidden;
+    opacity: 0;
+  }
+  .garden-nodes li:has(.garden-preview:focus-within) { z-index: 3; }
+}
+
+@media (min-width: 768px) and (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  .garden-nodes:has(li:is(:hover, :focus-within)) li:not(:hover, :focus-within) .garden-node-mark {
+    opacity: 0.52;
+  }
+}
+
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-perf='lite']) .suite-contours i {
+    transform: translate(calc(7% - var(--garden-x, 0) * 12px), calc(var(--garden-y, 0) * -10px)) rotate(-27deg);
+    transition: transform 260ms ease-out;
+  }
+  :root:not([data-perf='lite']) .garden-nodes li {
+    transform: translate(calc(-50% + var(--garden-x, 0) * 7px), calc(-50% + var(--garden-y, 0) * 6px));
+    transition: transform 160ms ease-out;
+  }
 }

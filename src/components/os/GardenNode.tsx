@@ -15,7 +15,6 @@ export function GardenNode({ app, running, onLaunch }: Props) {
       type="button"
       className="garden-node"
       aria-describedby={`garden-hint ${details}`}
-      title={app.tagline}
       onClick={(event) => onLaunch(event.currentTarget)}
     >
       <span className="garden-node-mark"><AppTile id={app.id} size={52} /></span>

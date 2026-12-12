@@ -26,7 +26,7 @@ export function SuiteHome({ reduced, running, onOpenVault, onLaunchGarden }: Pro
             <ProjectsLink className="suite-action" reduced={reduced}>Explore Projects</ProjectsLink>
           </div>
         </div>
-        <SuiteGarden running={running} onLaunch={onLaunchGarden} />
+        <SuiteGarden reduced={reduced} running={running} onLaunch={onLaunchGarden} />
       </section>
 
       <section className="suite-wrap suite-explore" aria-labelledby="explore-title">
