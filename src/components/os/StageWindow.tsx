@@ -8,6 +8,7 @@ import type { AppId, Flight, Rect } from '../../types/os';
 import { resizeRect, type ResizeEdge } from '../../lib/screens';
 import { boxTransform, cancelAnimations, IDENTITY, sameBox, type Box } from '../../lib/flip';
 import { AppTile } from '../ui/AppTile';
+import { FrameLoading } from './FrameLoading';
 import { EASE, WINDOW_CLOSE, WINDOW_MORPH } from '../../config/motion';
 
 /**
@@ -51,7 +52,6 @@ interface Props {
   onFrameKey: (e: KeyboardEvent, from: AppId) => void;
 }
 
-const LOAD_TIMEOUT_MS = 15000;
 /** Cadangan bila `finish` animasi tidak pernah datang (mis. dibatalkan animasi lain). */
 const SAFETY_MS = 1400;
 /** Jendela muncul/hilang tanpa morph (fokus ke jendela yang diperkecil, reduced motion). */
@@ -207,7 +207,14 @@ function StageWindowView({ win, placement, focused, split, target, flight, mobil
       return;
     }
     if (!flight) flightKey.current = null;
-    if (flight) return; // flight yang sama masih berjalan: biarkan
+    if (flight) {
+      // Target baru saat resize membuat transform flight pembukaan berjalan terhadap kotak lama.
+      if (flight.phase === 'opening' && (reduced || (prev && !sameBox(prev, box)))) {
+        cancelAnimations(el);
+        wm.landed(flight.key);
+      }
+      return;
+    }
 
     if (!prev || reduced || instant) {
       // pertama dipasang / reduced motion: cukup crossfade
@@ -446,15 +453,6 @@ function StageWindowView({ win, placement, focused, split, target, flight, mobil
     if (!swipeable && gesture.current) endRef.current(false);
   }, [swipeable]);
 
-  // Placeholder tidak boleh menggantung selamanya bila koneksi iframe tak pernah selesai
-  // (Chrome & Safari tetap memicu load untuk halaman galat/X-Frame-Options; ini untuk yang hang).
-  useEffect(() => {
-    if (!loading) return;
-    const t = window.setTimeout(() => wm.markReady(win.id), LOAD_TIMEOUT_MS);
-    return () => clearTimeout(t);
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, win.nonce]);
-
   // Bridge pintasan: aplikasi Cassandra satu origin, jadi keydown di dalam iframe bisa didengar langsung.
   const keyRef = useRef(onFrameKey);
   const focusSelf = useRef(() => {});
@@ -565,7 +563,7 @@ function StageWindowView({ win, placement, focused, split, target, flight, mobil
           />
         </header>
 
-        <div className="window-body" aria-busy={loading}>
+        <div className="window-body">
           {app.embedMode === 'iframe' ? (
             <>
               <iframe
@@ -573,6 +571,7 @@ function StageWindowView({ win, placement, focused, split, target, flight, mobil
                 ref={frameRef}
                 src={app.url}
                 title={app.name}
+                inert={loading}
                 sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"
                 onLoad={() => {
                   attachBridge();
@@ -580,12 +579,7 @@ function StageWindowView({ win, placement, focused, split, target, flight, mobil
                 }}
                 className={loading ? 'is-loading' : ''}
               />
-              {loading && (
-                <div className="frame-placeholder">
-                  <AppTile id={app.id} size={72} />
-                  <span className="sr-only">Memuat {app.name}…</span>
-                </div>
-              )}
+              {loading && <FrameLoading key={`loading-${win.nonce}`} app={app} onReload={() => wm.refresh(win.id)} />}
             </>
           ) : (
             <div className="preview-card">

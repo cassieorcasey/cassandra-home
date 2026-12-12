@@ -190,7 +190,7 @@ export default function App() {
    * selnya sementara jendela lain di layar itu beranimasi ke sel barunya. `source`: dari kartu
    * Launchpad / Spotlight, tab baru mendapat ikon yang terbang ke slot-nya; dari bar tidak.
    */
-  const launch = (id: AppId, origin: RectSnapshot | null, source: 'tile' | 'spotlight' | 'bar' = 'tile') => {
+  const launch = (id: AppId, origin: RectSnapshot | null, source: 'tile' | 'spotlight' | 'bar' | 'garden' = 'tile') => {
     // jendela baru / yang dipulihkan bergabung dengan jendela lain di layarnya: ukuran bebas jendela
     // tunggal di sana dilepas (memulihkan satu-satunya jendela layar itu tetap memakai ukurannya)
     {
@@ -209,12 +209,15 @@ export default function App() {
       wm.focus(id);
       return;
     }
-    if (reduced) {
+    // Saat memulihkan dari Garden, bar bisa sedang menampilkan halaman atau baris lain.
+    const startRect = source === 'garden' && win ? tabSlotRect(vp, list.length, idx, s, K) : origin;
+    if (reduced || (source === 'garden' && !startRect)) {
       wm.launch(id, null); // crossfade 120 ms oleh jendela sendiri
+      if (!reduced) probeBusy();
       return;
     }
-    const from = openingOrigin(origin ?? wm.getTileRect(id), vp);
-    if (known === -1 && source !== 'bar' && !lite) {
+    const from = openingOrigin(startRect ?? wm.getTileRect(id), vp);
+    if (known === -1 && (source === 'tile' || source === 'spotlight') && !lite) {
       const start = source === 'tile' ? iconIn(from, 68) : iconIn(from, TB_ICON);
       iconSeq.current += 1;
       setIconFlight({ key: iconSeq.current, id, from: start, to: tabSlotRect(vp, list.length, idx, s, K) });
@@ -476,6 +479,11 @@ export default function App() {
 
   // callback stabil untuk Launchpad & TaskBar (keduanya ber-memo)
   const launchFromCard = useStable((id: AppId) => launch(id, null));
+  const launchFromGarden = useStable((id: AppId, origin: RectSnapshot | null) => {
+    setView('vault');
+    launch(id, origin, 'garden');
+    focusAfterPaint(`.stage-window[data-app="${id}"] .tl-min`);
+  });
   const goScreenStable = useStable((s: number) => goScreen(s));
   const onFlightDone = useStable((key: number) => {
     if (iconFlight && iconFlight.key === key) pulseTab(iconFlight.id);
@@ -502,7 +510,7 @@ export default function App() {
       {/* sebelum Launchpad: Tab pertama jatuh ke pengalih ruang; di luar .launchpad, jadi tidak ikut inert */}
       <Island space={view} onSelect={setView} reduced={reduced} blocked={spotlight} />
       <Launchpad dim={dim} view={view} barShown={tabs.length > 0 && dock.shown} running={running} reduced={reduced}
-        onLaunch={launchFromCard} registerTile={wm.registerTileElement} spotlight={spotlight}
+        onLaunch={launchFromCard} onLaunchGarden={launchFromGarden} registerTile={wm.registerTileElement} spotlight={spotlight}
         onOpenVault={() => { setView('vault'); focusAfterPaint('.island [aria-pressed="true"]'); }}
         onSearch={openSpotlight} recentId={recentId} />
 

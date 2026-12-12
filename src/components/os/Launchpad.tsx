@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { apps } from '../../config/apps.config';
 import { EASE, WINDOW_MORPH } from '../../config/motion';
-import type { AppId } from '../../types/os';
+import type { AppId, RectSnapshot } from '../../types/os';
 import { Split } from '../ui/SplitText';
 import { Squiggle } from '../ui/Squiggle';
 import { usePerfLite } from '../../hooks/usePerfLite';
@@ -24,7 +24,8 @@ export type LaunchpadDim = 'none' | 'dim' | 'away';
 
 interface Props {
   dim: LaunchpadDim;
-  running: Set<string>;
+  running: Set<AppId>;
+  onLaunchGarden: (id: AppId, origin: RectSnapshot | null) => void;
   reduced: boolean;
   onLaunch: (id: AppId) => void;
   registerTile: (id: AppId, el: HTMLElement | null) => void;
@@ -65,7 +66,7 @@ function saveLayout(l: DeskLayout) {
 
 export const Launchpad = memo(LaunchpadView);
 
-function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, view, barShown, spotlight, onOpenVault, onSearch, recentId }: Props) {
+function LaunchpadView({ dim, running, reduced, onLaunch, onLaunchGarden, registerTile, view, barShown, spotlight, onOpenVault, onSearch, recentId }: Props) {
   const hidden = dim !== 'none' || spotlight;
   const padRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => { padRef.current?.scrollTo(0, 0); }, [view]);
@@ -271,7 +272,7 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, view, ba
         transition: `opacity ${reduced ? WINDOW_MORPH.reducedFadeMs : WINDOW_MORPH.openMs}ms ${EASE}, transform ${WINDOW_MORPH.openMs}ms ${EASE}`,
       }}
     >
-      {view === 'home' ? <SuiteHome reduced={reduced} onOpenVault={onOpenVault} /> : <>
+      {view === 'home' ? <SuiteHome reduced={reduced} running={running} onOpenVault={onOpenVault} onLaunchGarden={onLaunchGarden} /> : <>
       {lit && (
         <div className="desk-light-layer" aria-hidden>
           <div ref={lightRef} className="desk-light" />
