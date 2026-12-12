@@ -158,10 +158,10 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled, 
   };
   const moveLight = (e: React.PointerEvent) => {
     if (e.pointerType === 'touch') return;
-    const el = areaRef.current;
     const light = lightRef.current;
-    if (!el || !light) return;
-    const r = el.getBoundingClientRect();
+    const layer = light?.parentElement;
+    if (!light || !layer) return;
+    const r = layer.getBoundingClientRect();
     lightTarget.current = lightOffset(e.clientX, e.clientY, { left: r.left, top: r.top, width: r.width, height: r.height });
     if (!lightPos.current) {
       // menyala di bawah kursor (tidak meluncur dari posisi terakhir), lalu memudar masuk
@@ -282,6 +282,11 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled, 
         transition: `opacity ${reduced ? WINDOW_MORPH.reducedFadeMs : WINDOW_MORPH.openMs}ms ${EASE}, transform ${WINDOW_MORPH.openMs}ms ${EASE}`,
       }}
     >
+      {lit && (
+        <div className="desk-light-layer" aria-hidden>
+          <div ref={lightRef} className="desk-light" />
+        </div>
+      )}
       <section className="hero">
         <h1 className="sr-only">cassandra.suite</h1>
         {/* wordmark tetap di halaman; layar sambut mendarat di kotak ini (disembunyikan selama veiled) */}
@@ -309,7 +314,6 @@ function LaunchpadView({ dim, running, reduced, onLaunch, registerTile, veiled, 
             onPointerMove={lit ? moveLight : undefined}
             onPointerLeave={lit ? hideLight : undefined}
           >
-            {lit && <div ref={lightRef} className="desk-light" aria-hidden />}
             {ordered.map((app, i) => (
               <DeskIcon
                 key={app.id}

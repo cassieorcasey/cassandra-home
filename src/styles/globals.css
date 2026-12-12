@@ -274,7 +274,7 @@ body {
 .hero {
   /* judul diskalakan terhadap lebar hero (bukan viewport) */
   container-type: inline-size;
-  min-height: calc(100svh - 24px - var(--island-space) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  min-height: 100%;
   max-width: 1048px;
   margin-inline: auto;
   padding: clamp(32px, 7vh, 72px) 24px 24px;
@@ -1235,6 +1235,13 @@ html.is-leaving {
 }
 
 /* sorot lavender: satu lapisan, hanya transform (posisi) + opacity (masuk/keluar); LIGHT_SIZE = 420 */
+/* Sorot memenuhi bidang Home tanpa memperluas area gulir. */
+.desk-light-layer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
 .desk-light {
   position: absolute;
   left: 0;
@@ -1725,6 +1732,17 @@ html.is-leaving {
   }
 }
 
+
+/* Rapatkan jarak vertikal Home saat tinggi viewport terbatas. */
+@media (max-height: 620px) {
+  .hero {
+    padding-block: clamp(12px, 4vh, 24px) 16px;
+    gap: clamp(8px, 2.5vh, 16px);
+  }
+  .quick-apps {
+    margin-top: 8px;
+  }
+}
 
 /* ---- Screen Swipe ----
    Lapisan semua jendela (windows-stage cutefish): ganti layar = satu translateX lapisan ini
