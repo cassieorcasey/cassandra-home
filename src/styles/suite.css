@@ -13,26 +13,8 @@
   margin-inline: auto;
 }
 
-.suite-island:has(button.home-tab:first-child.is-active) {
-  --ink: #1e1b24;
-  --ink-2: #61596e;
-  --island-well: #f1eef6;
-  --island-raised: white;
-  --island-rim: #ded8e8;
-  --glass-shadow: #38205412;
-  background: white;
-  box-shadow: 0 2px 14px #38205414;
-}
-
 .suite-hero {
-  color-scheme: light;
-  --ink: #1e1b24;
-  --ink-2: #665f70;
-  --surface: #fff;
-  --brand-b: #7863ab;
-  --suite-line: #43365e24;
-  --garden-line: #8975be30;
-  --shadow: 0 10px 32px #3820541c;
+  --garden-line: color-mix(in srgb, var(--brand-b) 23%, transparent);
   color: var(--ink);
   position: relative;
   isolation: isolate;
@@ -43,9 +25,35 @@
   min-height: calc(100dvh - var(--bar-space));
   padding: calc(var(--island-space) + env(safe-area-inset-top) + 24px) 6vw calc(32px + env(safe-area-inset-bottom));
   background:
-    radial-gradient(ellipse at 85% 24%, #ece8fa77, transparent 53%),
-    radial-gradient(ellipse at 82% 114%, #ead9ed, transparent 72%),
-    linear-gradient(#fcfbfd 25%, #f0e9f2);
+    radial-gradient(ellipse at 85% 24%, var(--garden-glow-top, var(--wp-glow-a)), transparent 53%),
+    radial-gradient(ellipse at 82% 114%, var(--garden-glow-bottom, var(--wp-glow-b)), transparent 72%),
+    linear-gradient(var(--bg-top) 25%, var(--garden-base-bottom, var(--bg-bottom)));
+}
+
+@media (prefers-color-scheme: light) {
+  .suite-island:has(button.home-tab:first-child.is-active) {
+    --ink: #1e1b24;
+    --ink-2: #61596e;
+    --island-well: #f1eef6;
+    --island-raised: white;
+    --island-rim: #ded8e8;
+    --glass-shadow: #38205412;
+    background: white;
+    box-shadow: 0 2px 14px #38205414;
+  }
+
+  .suite-hero {
+    --ink: #1e1b24;
+    --ink-2: #665f70;
+    --surface: #fff;
+    --brand-b: #7863ab;
+    --suite-line: #43365e24;
+    --garden-line: #8975be30;
+    --garden-glow-top: #ece8fa77;
+    --garden-glow-bottom: #ead9ed;
+    --garden-base-bottom: #f0e9f2;
+    --shadow: 0 10px 32px #3820541c;
+  }
 }
 
 .suite-wordmark {
@@ -277,9 +285,9 @@
   content: '';
   width: 9px;
   height: 9px;
-  border: 2px solid #278672;
+  border: 2px solid var(--signal);
   border-radius: 50%;
-  box-shadow: 0 0 0 3px #daf5ed;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal) 16%, var(--surface));
 }
 
 .garden-nodes li[data-app='lemma'] { --node-x: 26%; --node-y: 33%; }
