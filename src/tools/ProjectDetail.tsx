@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ProjectPreview } from '../components/os/ProjectPreview';
 import { Icon } from '../components/ui/Icon';
 import { ProjectTile } from './ProjectTile';
 import { Readme } from './Readme.tsx';
@@ -74,13 +75,33 @@ export function ProjectDetail({
       <header className="pd-hero">
         <ProjectTile id={project.id} size={72} />
         <div>
+          <p className="pd-meta">
+            {project.year} · {project.domain}
+          </p>
           <h2 className="pd-name">{project.name}</h2>
-          <p className="pd-tagline">{project.tagline}</p>
+          <p className="pd-tagline">{project.outcomeTitle}</p>
         </div>
         <span className="pd-version" aria-hidden>
           v{project.version}
         </span>
       </header>
+
+      <section className="pd-context" aria-label="Problem and architecture">
+        <p className="pd-summary">{project.summary}</p>
+        <p className="pd-arch">
+          <strong>Architecture:</strong> {project.architectureNote}
+        </p>
+        <ul className="pp-pills" aria-label="Technical highlights">
+          {project.highlights.map((h) => (
+            <li key={h} className="pp-pill">
+              {h}
+            </li>
+          ))}
+        </ul>
+        <div className="pd-preview">
+          <ProjectPreview project={project} compact />
+        </div>
+      </section>
 
       <dl className="pd-facts">
         <div>

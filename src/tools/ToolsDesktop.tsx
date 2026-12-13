@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { islandReserve, MOBILE_MAX } from '../hooks/useViewport';
 import { Island } from '../components/os/Island';
 import { boxTransform, cancelAnimations, IDENTITY, type Box } from '../lib/flip';
+import { parseOpenTarget } from '../lib/homeMotion';
 import { clearExitOnRestore } from '../lib/leave';
 import { usePerfLite } from '../hooks/usePerfLite';
 import { ARRIVAL } from './arrival';
@@ -199,7 +200,20 @@ export function ToolsDesktop() {
   );
   // jendela terpasang, urut buka (urutan DOM tetap: seretan tidak putus saat urutan tumpuk berubah);
   // `z` = urutan tumpuk, `custom` = kotak hasil seret/resize, yang menutup tetap terpasang sampai onExited
-  const [desk, setDesk] = useState<Desk>({ ws: [], cur: 0 });
+  const [desk, setDesk] = useState<Desk>(() => {
+    const target = parseOpenTarget(window.location.search);
+    if (!target) return { ws: [], cur: 0 };
+    const initialWin: Win = target === 'projects' ? { kind: 'projects' } : { kind: 'app', id: target };
+    return { ws: [{ key: 1, win: initialWin, origin: null, closing: false, z: 1, custom: null, zone: 0 }], cur: 0 };
+  });
+  useEffect(() => {
+    if (!parseOpenTarget(window.location.search)) return;
+    try {
+      window.history.replaceState(null, '', window.location.pathname);
+    } catch {
+      /* history diblokir */
+    }
+  }, []);
   const wins = desk.ws;
   const setWins = useCallback((f: (ws: PlacedWin[]) => PlacedWin[]) => setDesk((d) => ({ ...d, ws: f(d.ws) })), []);
   // dibaca updater setWins: tata letak saat jendela mulai menutup (disinkronkan setiap commit)
@@ -207,8 +221,8 @@ export function ToolsDesktop() {
   useLayoutEffect(() => {
     layout.current = { vp, mobile };
   });
-  const seq = useRef(0);
-  const zSeq = useRef(0);
+  const seq = useRef(desk.ws.length);
+  const zSeq = useRef(desk.ws.length);
   const live = wins.filter((w) => !w.closing);
   const front = live.reduce<(typeof live)[number] | null>((a, w) => (!a || w.z > a.z ? w : a), null);
   const win = front?.win ?? null;

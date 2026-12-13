@@ -2,16 +2,15 @@ import { memo } from 'react';
 import { leaveTo } from '../../lib/leave';
 import { ProjectsLink } from './ProjectsLink';
 
-export type SuiteView = 'home' | 'vault';
+export type SuiteSpace = 'home' | 'projects';
 
 interface Props {
-  space?: SuiteView | 'projects';
-  onSelect?: (view: SuiteView) => void;
+  space?: SuiteSpace;
   reduced?: boolean;
   blocked?: boolean;
 }
 
-export const Island = memo(function Island({ space = 'home', onSelect, reduced = false, blocked = false }: Props) {
+export const Island = memo(function Island({ space = 'home', reduced = false, blocked = false }: Props) {
   return (
     <header className="island suite-island" lang="en" inert={blocked}>
       <nav className="island-spaces" aria-label="Suite">
@@ -25,14 +24,21 @@ export const Island = memo(function Island({ space = 'home', onSelect, reduced =
                 event.preventDefault();
                 leaveTo(event.currentTarget.href, reduced);
               }}
-            >Home</a>
-            <span className="home-tab is-active" aria-current="page">Projects</span>
+            >
+              Home
+            </a>
+            <span className="home-tab is-active" aria-current="page">
+              Projects
+            </span>
           </>
         ) : (
           <>
-            <button type="button" aria-pressed={space === 'home'} className={space === 'home' ? 'home-tab is-active' : 'home-tab'} onClick={() => onSelect?.('home')}>Home</button>
-            <button type="button" aria-pressed={space === 'vault'} className={space === 'vault' ? 'home-tab is-active' : 'home-tab'} onClick={() => onSelect?.('vault')}>Vault</button>
-            <ProjectsLink className="home-tab" reduced={reduced}>Projects</ProjectsLink>
+            <span className="home-tab is-active" aria-current="page">
+              Home
+            </span>
+            <ProjectsLink className="home-tab" reduced={reduced} showArrow={false}>
+              Projects
+            </ProjectsLink>
           </>
         )}
       </nav>

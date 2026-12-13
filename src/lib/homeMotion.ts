@@ -1,7 +1,8 @@
-import type { AppId } from '../types/os';
-import type { Box } from './flip';
+import type { ProjectId } from '../tools/projects';
 
-export type SpaceTab = 'vault' | 'projects';
+export type OpenTarget = ProjectId | 'projects';
+
+const VALID_TARGETS: ReadonlySet<string> = new Set<OpenTarget>(['localkey', 'calculator', 'ideavault', 'projects']);
 
 /** Durasi & jeda transisi Home (ms); seluruhnya hanya memakai transform dan opacity. */
 export const HOME_MOTION = {
@@ -9,18 +10,8 @@ export const HOME_MOTION = {
   contourStepMs: 55,
   heroLineMs: 560,
   heroLineStepMs: 75,
-  gardenBloomMs: 480,
-  gardenBloomStepMs: 45,
-  gardenBaseDelayMs: 120,
-  flipMs: 440,
-  flipStepMs: 22,
-  traySlideMs: 240,
-  detailSwapMs: 180,
   revealMs: 520,
 } as const;
-
-/** Urutan masuk node Garden dari pusat ke tepi. */
-export const GARDEN_BLOOM_ORDER: readonly AppId[] = ['conway', 'lemma', 'synthesis', 'subset', 'wishy'];
 
 /** Jeda cincin kontur (indeks 0 = terluar, count - 1 = terdalam): mulai dari dalam ke luar. */
 export function contourRingDelay(index: number, count = 5): number {
@@ -28,21 +19,15 @@ export function contourRingDelay(index: number, count = 5): number {
   return (count - 1 - clamped) * HOME_MOTION.contourStepMs;
 }
 
-/** Jeda mekar tiap node Garden berdasarkan id app (ms). */
-export function gardenBloomDelay(id: AppId): number {
-  const rank = GARDEN_BLOOM_ORDER.indexOf(id);
-  const pos = rank === -1 ? GARDEN_BLOOM_ORDER.length : rank;
-  return HOME_MOTION.gardenBaseDelayMs + pos * HOME_MOTION.gardenBloomStepMs;
+/** Bangun tautan ke ruang Projects (`/tools/`), opsional langsung membuka jendela tertentu. */
+export function toolsUrl(baseUrl: string, open?: OpenTarget): string {
+  const root = `${baseUrl}tools/`;
+  return open ? `${root}?open=${encodeURIComponent(open)}` : root;
 }
 
-/** Arah geser Live Tray: +1 ke kanan (Vault → Projects), -1 ke kiri (Projects → Vault), 0 tetap. */
-export function trayDirection(from: SpaceTab, to: SpaceTab): -1 | 0 | 1 {
-  if (from === to) return 0;
-  return to === 'projects' ? 1 : -1;
-}
-
-/** Apakah kotak elemen berukuran valid dan sedang terlihat di viewport saat ini. */
-export function inViewport(box: Box, vw: number, vh: number): boolean {
-  if (box.width <= 0 || box.height <= 0 || vw <= 0 || vh <= 0) return false;
-  return box.left + box.width > 0 && box.left < vw && box.top + box.height > 0 && box.top < vh;
+/** Baca parameter `?open=` di `/tools/` agar tautan dari Home langsung membuka tool terkait. */
+export function parseOpenTarget(search: string): OpenTarget | null {
+  const value = new URLSearchParams(search).get('open');
+  if (!value || !VALID_TARGETS.has(value)) return null;
+  return value as OpenTarget;
 }

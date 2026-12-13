@@ -1,8 +1,24 @@
-/** Katalog project di desktop Tools. Menambah project = menambah satu entri di `projects`. */
+/** Katalog project di Home & desktop Tools. Menambah project = menambah satu entri di `projects`. */
+export type ProjectId = 'localkey' | 'calculator' | 'ideavault';
+
 export interface Project {
-  id: 'localkey' | 'calculator' | 'ideavault';
+  id: ProjectId;
   name: string;
   tagline: string;
+  year: string;
+  domain: string;
+  /** Ditampilkan sebagai kartu editorial di Selected Projects pada Home. */
+  featured?: boolean;
+  /** Judul berbasis masalah/hasil untuk kartu editorial. */
+  outcomeTitle: string;
+  /** Ringkasan singkat: masalah -> keputusan desain/teknis -> hasil. */
+  summary: string;
+  /** Dua bukti teknis/produk yang terukur dan jujur. */
+  highlights: readonly [string, string];
+  /** Catatan keputusan arsitektur untuk halaman detail /tools/. */
+  architectureNote: string;
+  /** Path relatif di `public/` (mis. `previews/localkey.webp`); null memakai mockup UI bawaan. */
+  previewImage: string | null;
   /** owner/nama repo di GitHub */
   repo: string;
   branch: string;
@@ -19,11 +35,21 @@ export const projects: readonly Project[] = [
     id: 'localkey',
     name: 'LocalKey',
     tagline: 'Password generator that refuses weak passwords.',
+    year: '2026',
+    domain: 'Security Utility',
+    featured: true,
+    outcomeTitle: 'Strong password generation that runs offline in a Web Worker.',
+    summary:
+      'Browser password tools often rely on shallow regex checks or external APIs. LocalKey runs its Python generator and validator locally via Pyodide, rejecting weak patterns before anything hits your clipboard.',
+    highlights: ['Pyodide Web Worker', 'Zero network calls'],
+    architectureNote:
+      'Python execution lives in a dedicated Web Worker so window animations stay smooth while enforcing character-class rules and bilingual EN/ID strength feedback.',
+    previewImage: null,
     repo: 'cassieorcasey/localkey',
     branch: 'main',
     version: '0.1.0',
     language: 'Python 3.10+',
-    format: 'CLI + web demo',
+    format: 'CLI + Web Tool',
     demoUrl: 'https://cassieorcasey.github.io/localkey/',
     install: {
       windows: [
@@ -43,14 +69,49 @@ export const projects: readonly Project[] = [
     },
   },
   {
+    id: 'ideavault',
+    name: 'IdeaVault',
+    tagline: 'Capture ideas fast, turn them into markdown notes.',
+    year: '2026',
+    domain: 'Note & Thinking Tool',
+    featured: true,
+    outcomeTitle: 'Turn raw fragments into structured markdown notes and mind maps.',
+    summary:
+      'Quick thoughts usually get buried in messy scratchpads or heavy note suites. IdeaVault captures drafts instantly in local storage, then converts tagged notes into clean markdown and branchable mind maps on demand.',
+    highlights: ['Local-first capture', 'Markdown + mind map'],
+    architectureNote:
+      'Conversions persist to vault storage before clearing the inbox so partial failures never lose an idea; Python parsing, rendering, and .md imports run off the main thread.',
+    previewImage: null,
+    repo: 'cassieorcasey/ideavault',
+    branch: 'main',
+    version: '0.1.0',
+    language: 'Python 3.9+',
+    format: 'CLI + Web Tool',
+    // berjalan di folder Tools (Run it here), tanpa halaman demo sendiri
+    demoUrl: null,
+    install: {
+      windows: ['git clone https://github.com/cassieorcasey/ideavault.git', 'cd ideavault', 'python idea.py add "first idea #test"'].join('\n'),
+      unix: ['git clone https://github.com/cassieorcasey/ideavault.git', 'cd ideavault', 'python3 idea.py add "first idea #test"'].join('\n'),
+    },
+  },
+  {
     id: 'calculator',
     name: 'Calculator',
     tagline: 'A scientific calculator with its own parser, no eval.',
+    year: '2026',
+    domain: 'Math & Parsing',
+    outcomeTitle: 'Scientific expression evaluation with a custom parser, zero eval.',
+    summary:
+      'Designed to evaluate implicit multiplication, trig modes, and scientific functions safely without Python eval(). Expressions compute live in a worker on every keystroke.',
+    highlights: ['Zero-eval custom parser', 'Live Deg/Rad engine'],
+    architectureNote:
+      'Tokenizes and evaluates expressions explicitly in Python, mapping CalcError codes cleanly while keeping only the latest worker response in sync.',
+    previewImage: null,
     repo: 'cassieorcasey/calculator',
     branch: 'main',
     version: '0.1.0',
     language: 'Python 3.10+',
-    format: 'Python library',
+    format: 'Python library + Web Tool',
     // berjalan di folder Tools (Run it here), tanpa halaman demo sendiri
     demoUrl: null,
     install: {
@@ -72,28 +133,15 @@ export const projects: readonly Project[] = [
       ].join('\n'),
     },
   },
-  {
-    id: 'ideavault',
-    name: 'IdeaVault',
-    tagline: 'Capture ideas fast, turn them into markdown notes.',
-    repo: 'cassieorcasey/ideavault',
-    branch: 'main',
-    version: '0.1.0',
-    language: 'Python 3.9+',
-    format: 'CLI',
-    // berjalan di folder Tools (Run it here), tanpa halaman demo sendiri
-    demoUrl: null,
-    install: {
-      windows: ['git clone https://github.com/cassieorcasey/ideavault.git', 'cd ideavault', 'python idea.py add "first idea #test"'].join('\n'),
-      unix: ['git clone https://github.com/cassieorcasey/ideavault.git', 'cd ideavault', 'python3 idea.py add "first idea #test"'].join('\n'),
-    },
-  },
 ];
+
+export const featuredProjects: readonly Project[] = projects.filter((p) => p.featured);
+export const otherProjects: readonly Project[] = projects.filter((p) => !p.featured);
 
 export function searchProjects(list: readonly Project[], q: string): Project[] {
   const t = q.trim().toLowerCase();
   if (!t) return [...list];
-  return list.filter((p) => `${p.name} ${p.tagline}`.toLowerCase().includes(t));
+  return list.filter((p) => `${p.name} ${p.tagline} ${p.domain} ${p.highlights.join(' ')}`.toLowerCase().includes(t));
 }
 
 export const repoUrl = (p: Project) => `https://github.com/${p.repo}`;

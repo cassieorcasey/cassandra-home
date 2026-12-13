@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
+import { ProjectPreview } from '../components/os/ProjectPreview';
 import { ProjectDetail } from './ProjectDetail';
 import { ProjectTile } from './ProjectTile';
 import { FADE } from './motion';
@@ -50,7 +51,7 @@ export function ProjectsContent({ reduced, onRun }: { reduced: boolean; onRun: (
               <input
                 ref={searchRef}
                 type="search"
-                placeholder="Search projects…"
+                placeholder="Search projects, domains, or tech…"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 onKeyDown={(e) => {
@@ -65,21 +66,46 @@ export function ProjectsContent({ reduced, onRun }: { reduced: boolean; onRun: (
 
             {!q.trim() && (
               <button type="button" className="pp-featured" onClick={() => setCurrent(featured)}>
-                <span className="pp-featured-name">{featured.name}</span>
-                <ProjectTile id={featured.id} size={88} />
+                <div className="pp-featured-copy">
+                  <span className="pp-featured-meta">
+                    {featured.year} · {featured.domain}
+                  </span>
+                  <span className="pp-featured-name">{featured.name}</span>
+                  <span className="pp-featured-outcome">{featured.outcomeTitle}</span>
+                  <span className="pp-pills" aria-hidden>
+                    {featured.highlights.map((h) => (
+                      <span key={h} className="pp-pill">
+                        {h}
+                      </span>
+                    ))}
+                  </span>
+                </div>
+                <div className="pp-featured-preview">
+                  <ProjectPreview project={featured} compact />
+                </div>
               </button>
             )}
 
-            <h2 className="pp-section">Projects</h2>
+            <h2 className="pp-section">All Projects</h2>
             {found.length ? (
               <ul className="pp-list">
                 {found.map((p) => (
                   <li key={p.id}>
                     <button type="button" className="pp-item" onClick={() => setCurrent(p)}>
                       <ProjectTile id={p.id} size={48} />
-                      <span>
-                        <span className="pp-item-name">{p.name}</span>
+                      <span className="pp-item-copy">
+                        <span className="pp-item-head">
+                          <span className="pp-item-name">{p.name}</span>
+                          <span className="pp-item-domain">{p.domain}</span>
+                        </span>
                         <span className="pp-item-tagline">{p.tagline}</span>
+                        <span className="pp-pills" aria-hidden>
+                          {p.highlights.map((h) => (
+                            <span key={h} className="pp-pill">
+                              {h}
+                            </span>
+                          ))}
+                        </span>
                       </span>
                     </button>
                   </li>

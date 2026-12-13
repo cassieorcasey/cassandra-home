@@ -1,17 +1,35 @@
 import { expect, test } from 'vitest';
-import { projects, readmeUrl, repoUrl, searchProjects, zipUrl } from './projects';
+import { featuredProjects, otherProjects, projects, readmeUrl, repoUrl, searchProjects, zipUrl } from './projects';
 import { isRunnable } from './tools';
 
 const names = (q: string) => searchProjects(projects, q).map((p) => p.name);
 
-test('search matches name or tagline, ignoring case', () => {
+test('search matches name, tagline, domain, or highlights, ignoring case', () => {
   expect(names('key')).toEqual(['LocalKey']);
   expect(names('PASSWORD')).toEqual(['LocalKey']);
+  expect(names('security')).toEqual(['LocalKey']);
+  expect(names('mind map')).toEqual(['IdeaVault']);
 });
 
 test('search with no match is empty', () => expect(names('xyz')).toEqual([]));
 
 test('blank search lists every project', () => expect(names('  ')).toEqual(projects.map((p) => p.name)));
+
+test('featuredProjects curates LocalKey and IdeaVault, leaving Calculator in otherProjects', () => {
+  expect(featuredProjects.map((p) => p.id)).toEqual(['localkey', 'ideavault']);
+  expect(otherProjects.map((p) => p.id)).toEqual(['calculator']);
+});
+
+test('every project provides complete editorial metadata and two highlights', () => {
+  for (const p of projects) {
+    expect(p.year).toMatch(/^\d{4}$/);
+    expect(p.domain.length).toBeGreaterThan(0);
+    expect(p.outcomeTitle.length).toBeGreaterThan(10);
+    expect(p.summary.length).toBeGreaterThan(20);
+    expect(p.architectureNote.length).toBeGreaterThan(20);
+    expect(p.highlights).toHaveLength(2);
+  }
+});
 
 test('LocalKey links point at its repo on main', () => {
   const lk = projects.find((p) => p.id === 'localkey')!;
@@ -30,7 +48,7 @@ test('Calculator links point at its repo on main, with no separate web demo', ()
   expect(readmeUrl(c)).toBe('https://raw.githubusercontent.com/cassieorcasey/calculator/main/README.md');
   expect(zipUrl(c)).toBe('https://github.com/cassieorcasey/calculator/archive/refs/heads/main.zip');
   expect(c.demoUrl).toBeNull();
-  expect(c.install.unix).toContain("pip install -e .");
+  expect(c.install.unix).toContain('pip install -e .');
   expect(c.install.windows).toContain('.venv\\Scripts\\Activate.ps1');
 });
 
