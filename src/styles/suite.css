@@ -10,7 +10,7 @@
 }
 
 .suite-home {
-  --type-hero: clamp(2rem, 3.8vw, 3.25rem);
+  --type-hero: clamp(1.55rem, 2.65vw, 2.5rem);
   --type-title: clamp(1.2rem, 1.8vw, 1.45rem);
   --type-lead: 1rem;
   --type-body: 0.9rem;
@@ -119,29 +119,30 @@
 /* ---- Spatial Stage: HeroDossier (kiri) + InteractiveLab (kanan) ---- */
 .suite-stage {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  align-items: start;
-  gap: clamp(24px, 3.5vw, 48px);
-  padding-top: calc(var(--island-space) + env(safe-area-inset-top, 0px) + clamp(30px, 5vh, 56px));
-  padding-bottom: clamp(28px, 4vh, 44px);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(28px, 4vw, 56px);
+  flex: 1;
+  padding-top: calc(var(--island-space) + env(safe-area-inset-top, 0px) + clamp(24px, 4vh, 44px));
+  padding-bottom: clamp(20px, 3vh, 36px);
 }
 
 .suite-hero-copy {
   position: relative;
   z-index: 2;
-  padding-top: clamp(6px, 2vh, 22px);
-  padding-right: 12px;
+  padding-right: 8px;
 }
 .suite-eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 12px;
+  margin: 0 0 14px;
   font-family: var(--font-mono);
   font-size: var(--type-meta);
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
+  line-height: 1.35;
   color: var(--brand-a);
 }
 .eyebrow-dot {
@@ -157,8 +158,8 @@
   font-family: var(--font-display);
   font-size: var(--type-hero);
   font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.06;
+  letter-spacing: -0.028em;
+  line-height: 1.12;
   color: var(--ink);
 }
 .suite-h1-mask {
@@ -171,6 +172,11 @@
   display: block;
   animation: suite-line-rise 560ms var(--ease-out) backwards;
 }
+@media (min-width: 961px) {
+  .suite-h1-line {
+    white-space: nowrap;
+  }
+}
 .suite-h1-mask:nth-child(2) .suite-h1-line {
   animation-delay: 75ms;
 }
@@ -178,12 +184,12 @@
   color: var(--brand-a);
 }
 .suite-lead {
-  margin: 16px 0 0;
-  max-width: 44ch;
+  margin: 18px 0 0;
+  max-width: 46ch;
   font-family: var(--font-body);
   font-size: var(--type-lead);
   font-weight: 500;
-  line-height: 1.56;
+  line-height: 1.58;
   color: var(--ink-2);
   animation: suite-soft-rise 480ms var(--ease-out) 140ms backwards;
 }
@@ -908,6 +914,21 @@
 }
 
 @media (max-width: 520px) {
+  .suite-eyebrow {
+    align-items: flex-start;
+    letter-spacing: 0.04em;
+  }
+  .eyebrow-dot {
+    margin-top: 4px;
+  }
+  .suite-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .suite-actions .suite-action--primary {
+    grid-column: 1 / -1;
+  }
   .dossier-row {
     grid-template-columns: 52px 8px minmax(0, 1fr);
   }
