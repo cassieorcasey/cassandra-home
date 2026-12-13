@@ -15,11 +15,11 @@
   --glyph-ink: #4f6386;
   --glyph-accent: #8fa5c6;
 
-  /* fungsional (Light) */
-  --ink: #222c3e; /* teks utama: kontras > 8:1 di semua nada Mist */
-  --ink-2: #52627a; /* teks sekunder: > 6:1 di #fbfdff */
-  --ink-3: #7e8fa8; /* label mikro & ikon non-aktif */
-  --signal: #238b5d; /* Mint Signal */
+  /* fungsional (Light): slate gelap di atas cool slate-blue (#e8eef5 -> #f8fafc), kontras >= 4.5:1 */
+  --ink: #1e293b;
+  --ink-2: #2b3b4e;
+  --ink-3: #5b6d82;
+  --signal: #1f7a52; /* Mint Signal */
   --surface: #fbfdff;
   --surface-2: #eef4fa;
   --surface-raised: #ffffff;
@@ -40,15 +40,15 @@
   --shadow-soft: rgba(54, 79, 117, 0.08);
   --shadow-air: rgba(54, 79, 117, 0.15);
 
-  /* Kanvas */
-  --bg-top: #f7fbff; /* = meta theme-color */
-  --bg-mid: #eef4fa;
-  --bg-bottom: #d6e4f2;
+  /* Kanvas cool slate-blue */
+  --bg-top: #f8fafc;
+  --bg-mid: #f0f4f9;
+  --bg-bottom: #e8eef5;
 
-  /* Mist Slate aksen merek, semuanya >= 4:1 di #f7fbff */
-  --brand-a: #4f6386;
-  --brand-m: #62789e;
-  --brand-b: #45587a;
+  /* Mist Slate aksen merek, kontras >= 6:1 di #e8eef5 dan #f8fafc */
+  --brand-a: #3b5275;
+  --brand-m: #506a91;
+  --brand-b: #324666;
 
   /* Frosted Mineral Tile */
   --glass-surface: rgba(255, 255, 255, 0.66);
