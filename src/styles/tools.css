@@ -1146,7 +1146,7 @@
   grid-auto-rows: var(--key-h);
   gap: 10px;
 }
-/* tombol pil berbevel keramik lembut 1.5px */
+/* tombol pil keypad */
 .calc-key {
   display: grid;
   place-items: center;
@@ -1492,6 +1492,7 @@
 .pd-hero {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 16px;
   margin-top: 16px;
@@ -1503,10 +1504,6 @@
     inset 0 1px 0 var(--rim),
     0 0 0 1px var(--edge);
   overflow: hidden;
-}
-/* jendela sempit: nama panjang (Calculator) tidak muat di samping ikon, teks turun ke bawahnya */
-.pd-hero {
-  flex-wrap: wrap;
 }
 .pd-hero > div {
   flex: 1 1 180px;

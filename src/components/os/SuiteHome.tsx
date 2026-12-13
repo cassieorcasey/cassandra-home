@@ -15,7 +15,7 @@ interface Props {
   reduced: boolean;
   running: ReadonlySet<AppId>;
   recentId: AppId | null;
-  /** Sedang kembali dari Vault lewat Constellation FLIP: lewati bloom CSS pada node Garden agar tidak bentrok dengan FLIP. */
+  /** Kembali dari Vault lewat FLIP: lewati animasi masuk node Garden agar tidak bentrok. */
   fromVaultFlip?: boolean;
   onOpenVault: () => void;
   onSearch: () => void;
@@ -93,7 +93,6 @@ export function SuiteHome({ reduced, running, recentId, fromVaultFlip = false, o
 
   return (
     <div className="suite-home" data-arrival={fromVaultFlip ? 'flip' : 'fresh'}>
-      {/* Kontur mengalir penuh dari Garden turun melewati Inside the suite hingga Creator (Kerangka A + C) */}
       <div className="suite-contours" aria-hidden>
         {CONTOUR_RINGS.map((ring) => (
           <i key={ring} style={{ '--ring-delay': `${contourRingDelay(ring, CONTOUR_RINGS.length)}ms` } as CSSProperties} />
@@ -124,7 +123,6 @@ export function SuiteHome({ reduced, running, recentId, fromVaultFlip = false, o
         <SuiteGarden reduced={reduced} running={running} onLaunch={onLaunchGarden} />
       </section>
 
-      {/* Inside the suite — Unified Space Switcher + Live Tray */}
       <section ref={exploreRef} className="suite-wrap suite-explore" data-reveal={revealInit} aria-labelledby="explore-title">
         <div className="suite-explore-intro">
           <div>
@@ -270,7 +268,6 @@ export function SuiteHome({ reduced, running, recentId, fromVaultFlip = false, o
         </div>
       </section>
 
-      {/* Creator — 7 : 5 Balanced Rhythm (Stacked Paper Card + Right Now Card) */}
       <section ref={creatorRef} className="suite-wrap suite-creator" data-reveal={revealInit} aria-labelledby="creator-title">
         <div className="suite-creator-grid">
           <div className="paper-stack">

@@ -1,4 +1,4 @@
-/* ============ Mist Segar & Soft Ceramic tokens ============ */
+/* ============ Token tema ============ */
 :root {
   --quartz: #9db0c7;
   --lilac: #d6e4f2;
@@ -6,7 +6,7 @@
   --periwinkle: #c9d3e0;
   --mint: #d4fdeb;
 
-  /* palet Mist Segar (seragam dengan /tools/palette.ts) */
+  /* palet Mist (seragam dengan /tools/palette.ts) */
   --mist-1: #eef4fa;
   --mist-2: #d6e4f2;
   --mist-3: #b9cde4;
@@ -28,7 +28,7 @@
   --shadow: 0 10px 26px -6px rgba(54, 79, 117, 0.14);
   --shadow-lg: 0 24px 56px -12px rgba(34, 44, 62, 0.18);
 
-  /* Soft Paper-Craft & Matte Ceramic elevation (bevel lembut 1.5–2px) */
+  /* Elevasi permukaan */
   --rim: rgba(255, 255, 255, 0.96);
   --edge: rgba(79, 99, 134, 0.14);
   --bevel: rgba(79, 99, 134, 0.22);
@@ -36,7 +36,7 @@
   --shadow-soft: rgba(54, 79, 117, 0.08);
   --shadow-air: rgba(54, 79, 117, 0.15);
 
-  /* Kanvas Mist Segar */
+  /* Kanvas */
   --bg-top: #f7fbff; /* = meta theme-color */
   --bg-mid: #eef4fa;
   --bg-bottom: #d6e4f2;
@@ -58,6 +58,7 @@
   --tile-rim: rgba(255, 255, 255, 0.88);
   --glass-shadow: rgba(54, 79, 117, 0.12);
   --ease-tile: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --tile-sheen: rgba(255, 255, 255, 0.75); /* kilau ujung gradasi tile */
   --tile-inset: rgba(255, 255, 255, 0.94); /* garis cahaya tepi atas tile */
   --tile-ink: var(--ink); /* warna garis ikon di dalam tile */

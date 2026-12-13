@@ -69,13 +69,13 @@ export default function App() {
       }
       return map;
     };
-    const boxes =
-      fromView === 'home'
-        ? (() => {
-            const garden = collect('.garden-nodes li[data-app] .garden-node-mark .app-tile', 'data-app');
-            return garden.size > 0 ? garden : collect('.tray-apps [data-tray-app] .app-tile', 'data-tray-app');
-          })()
-        : collect('.desk-icon[data-app] .app-card-face', 'data-app');
+    let boxes: Map<AppId, Box>;
+    if (fromView === 'home') {
+      const garden = collect('.garden-nodes li[data-app] .garden-node-mark .app-tile', 'data-app');
+      boxes = garden.size > 0 ? garden : collect('.tray-apps [data-tray-app] .app-tile', 'data-tray-app');
+    } else {
+      boxes = collect('.desk-icon[data-app] .app-card-face', 'data-app');
+    }
     return boxes.size > 0 ? boxes : null;
   };
   const switchView = useStable((next: SuiteView) => {

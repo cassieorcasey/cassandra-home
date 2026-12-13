@@ -1,6 +1,4 @@
-/* ---- Kotak folder workspace (Projects & Python Tools) ----
-   Bentuk kotak folder persegi 1:1 (tanpa tab/lembar tambahan) agar bersih dan selaras dengan
-   desktop /tools/ serta animasi FLIP `flyFolders` (desktop ↔ `.tools-dock`). */
+/* Kotak folder workspace 1:1 (dipakai bersama Home & /tools/ agar animasi FLIP flyFolders presisi) */
 
 :root {
   --glyph-ink: #4f6386;

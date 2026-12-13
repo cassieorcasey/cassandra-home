@@ -1,4 +1,4 @@
-/* ============ Suite Home — Soft Paper-Craft & Matte Ceramic (Mist Segar, A + C) ============ */
+/* ============ Suite Home ============ */
 
 .launchpad[data-view='home'] {
   padding-top: 0;
@@ -11,7 +11,6 @@
   --bar-space: 88px;
 }
 
-/* Kanvas tunggal mengalir dari atas sampai bawah (tanpa garis potong border-top) */
 .suite-home {
   position: relative;
   isolation: isolate;
@@ -31,7 +30,7 @@
   margin-inline: auto;
 }
 
-/* ---- Kontur topografi kertas mengalir ke bawah (Kerangka A + C) ---- */
+/* ---- Kontur latar ---- */
 .suite-contours {
   position: absolute;
   inset: 0;
@@ -88,7 +87,7 @@
   --depth: 1.6;
 }
 
-/* ---- 1. Hero Asimetris + Garden ---- */
+/* ---- Hero & Garden ---- */
 .suite-hero {
   display: grid;
   grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
@@ -120,7 +119,7 @@
 }
 .suite-h1-line {
   display: block;
-  animation: suite-line-rise 560ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation: suite-line-rise 560ms var(--ease-out) backwards;
 }
 .suite-h1-mask:nth-child(2) .suite-h1-line {
   animation-delay: 75ms;
@@ -156,16 +155,16 @@
   font-weight: 500;
   line-height: 1.55;
   color: var(--ink-2);
-  animation: suite-soft-rise 480ms cubic-bezier(0.16, 1, 0.3, 1) 140ms backwards;
+  animation: suite-soft-rise 480ms var(--ease-out) 140ms backwards;
 }
 
-/* ---- Tombol pil keramik lembut (bevel tipis 1.5px) ---- */
+/* ---- Tombol aksi ---- */
 .suite-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
   margin-top: 28px;
-  animation: suite-soft-rise 480ms cubic-bezier(0.16, 1, 0.3, 1) 210ms backwards;
+  animation: suite-soft-rise 480ms var(--ease-out) 210ms backwards;
 }
 .suite-action {
   display: inline-flex;
@@ -423,7 +422,7 @@
   }
 }
 
-/* ---- 2. Inside the suite — Unified Space Switcher + Live Tray ---- */
+/* ---- Inside the suite ---- */
 .suite-explore {
   padding-block: clamp(32px, 5vw, 56px);
 }
@@ -546,7 +545,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  animation: tray-enter 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: tray-enter 220ms var(--ease-out);
 }
 .tray-stage[data-dir='1'] {
   animation-name: tray-slide-right;
@@ -575,7 +574,7 @@
   }
 }
 .tray-detail-swap {
-  animation: tray-card-swap 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: tray-card-swap 180ms var(--ease-out);
 }
 @keyframes tray-card-swap {
   from {
@@ -737,7 +736,7 @@
   gap: 8px;
 }
 
-/* ---- 3. Creator — 7 : 5 Balanced Rhythm ---- */
+/* ---- Creator ---- */
 .suite-creator {
   padding-block: clamp(32px, 5vw, 60px) clamp(24px, 4vw, 48px);
 }
@@ -1053,7 +1052,7 @@
   }
 }
 
-/* ---- Koreografi masuk ("Paper Unfold & Constellation Bloom") & Scroll Reveal ("Unstacking Paper") ---- */
+/* ---- Transisi masuk & scroll ---- */
 @keyframes suite-contour-bloom {
   from {
     opacity: 0;
@@ -1080,10 +1079,10 @@
 }
 
 .suite-contours i {
-  animation: suite-contour-bloom 620ms cubic-bezier(0.16, 1, 0.3, 1) var(--ring-delay, 0ms) backwards;
+  animation: suite-contour-bloom 620ms var(--ease-out) var(--ring-delay, 0ms) backwards;
 }
 .suite-home[data-arrival='fresh'] .garden-node {
-  animation: suite-garden-bloom 480ms cubic-bezier(0.16, 1, 0.3, 1) var(--bloom-delay, 120ms) backwards;
+  animation: suite-garden-bloom 480ms var(--ease-out) var(--bloom-delay, 120ms) backwards;
 }
 
 .suite-explore[data-reveal='pending'] .suite-explore-intro,
@@ -1098,8 +1097,8 @@
 .suite-creator[data-reveal='shown'] .paper-stack-face,
 .suite-creator[data-reveal='shown'] .right-now-card {
   transition:
-    opacity 520ms cubic-bezier(0.16, 1, 0.3, 1),
-    transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+    opacity 520ms var(--ease-out),
+    transform 520ms var(--ease-out);
 }
 .suite-explore[data-reveal='shown'] .switcher-shell {
   transition-delay: 70ms;
@@ -1107,7 +1106,6 @@
 .suite-creator[data-reveal='shown'] .right-now-card {
   transition-delay: 90ms;
 }
-/* Unstacking Paper: lapisan belakang kartu Creator tergelincir keluar saat masuk viewport */
 .suite-creator[data-reveal='pending'] .paper-stack::before,
 .suite-creator[data-reveal='pending'] .paper-stack::after {
   opacity: 0;
@@ -1115,12 +1113,12 @@
 }
 .suite-creator[data-reveal='shown'] .paper-stack::before {
   transition:
-    transform 560ms cubic-bezier(0.16, 1, 0.3, 1) 140ms,
+    transform 560ms var(--ease-out) 140ms,
     opacity 420ms ease 140ms;
 }
 .suite-creator[data-reveal='shown'] .paper-stack::after {
   transition:
-    transform 520ms cubic-bezier(0.16, 1, 0.3, 1) 90ms,
+    transform 520ms var(--ease-out) 90ms,
     opacity 380ms ease 90ms;
 }
 @media (hover: hover) and (pointer: fine) {

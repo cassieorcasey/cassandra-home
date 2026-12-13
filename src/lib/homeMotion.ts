@@ -3,39 +3,26 @@ import type { Box } from './flip';
 
 export type SpaceTab = 'vault' | 'projects';
 
-/**
- * Koreografi gerak halaman Home ("Paper Unfold & Constellation Bloom" + Live Tray):
- * semua durasi singkat (< 0,85 dtk total) dan hanya menganimasikan transform + opacity (compositor).
- */
+/** Durasi & jeda transisi Home (ms); seluruhnya hanya memakai transform dan opacity. */
 export const HOME_MOTION = {
-  /** cincin kontur mengembang dari dalam ke luar */
   contourMs: 620,
   contourStepMs: 55,
-  /** baris judul Hero terangkat dari mask */
   heroLineMs: 560,
   heroLineStepMs: 75,
-  /** 5 node Garden mekar dari tengah ke tepi */
   gardenBloomMs: 480,
   gardenBloomStepMs: 45,
   gardenBaseDelayMs: 120,
-  /** Constellation FLIP ikon app saat berpindah Home ↔ Vault */
   flipMs: 440,
   flipStepMs: 22,
-  /** geser isi Live Tray sesuai arah tab Vault ↔ Projects */
   traySlideMs: 240,
-  /** tukar kartu indeks saat mengganti app/folder di Live Tray */
   detailSwapMs: 180,
-  /** munculnya seksi saat di-scroll ("Unstacking Paper") */
   revealMs: 520,
 } as const;
 
-/** Urutan mekar node Garden: mulai dari pusat (conway) mengikuti cincin kontur, lalu mengelilingi. */
+/** Urutan masuk node Garden dari pusat ke tepi. */
 export const GARDEN_BLOOM_ORDER: readonly AppId[] = ['conway', 'lemma', 'synthesis', 'subset', 'wishy'];
 
-/**
- * Jeda tiap cincin kontur (`.suite-contours i`, indeks 0 = terluar, count - 1 = terdalam):
- * mekar dari dalam ke luar seperti riak di atas kertas.
- */
+/** Jeda cincin kontur (indeks 0 = terluar, count - 1 = terdalam): mulai dari dalam ke luar. */
 export function contourRingDelay(index: number, count = 5): number {
   const clamped = Math.max(0, Math.min(count - 1, index));
   return (count - 1 - clamped) * HOME_MOTION.contourStepMs;
