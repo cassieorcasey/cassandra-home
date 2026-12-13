@@ -1,5 +1,5 @@
 import { Glyph, ProjectTile } from './ProjectTile';
-import { runnables, type WorkspaceFolder } from './tools';
+import { itemsForFolder, type WorkspaceFolder } from './tools';
 import '../styles/workspace-folder.css';
 
 export function WorkspaceFolderFace({ kind }: { kind: WorkspaceFolder }) {
@@ -32,10 +32,11 @@ export function FolderIcon({ kind }: { kind: WorkspaceFolder }) {
       />
     );
   }
-  // folder Tools: grid 2×2 ikon mini isinya, sisanya slot kosong (seperti folder cutefish)
+  // folder Tools / Model Tools: grid 2×2 ikon mini isinya, sisanya slot kosong (seperti folder cutefish)
+  const items = itemsForFolder(kind);
   return (
     <span className="folder-grid" aria-hidden>
-      {[0, 1, 2, 3].map((i) => (runnables[i] ? <ProjectTile key={i} id={runnables[i].id} size={44} /> : <span key={i} className="folder-slot" />))}
+      {[0, 1, 2, 3].map((i) => (items[i] ? <ProjectTile key={items[i].id} id={items[i].id} size={44} /> : <span key={i} className="folder-slot" />))}
     </span>
   );
 }

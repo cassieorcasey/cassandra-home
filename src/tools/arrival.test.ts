@@ -18,6 +18,7 @@ test('sun follows the hills, clock follows the sun, folders follow the clock', (
   expect(at('clock').delay).toBeGreaterThan(at('sun').delay);
   expect(at('folder1').delay).toBeGreaterThan(at('clock').delay);
   expect(at('folder2').delay - at('folder1').delay).toBe(ARRIVAL.folderStagger);
+  expect(at('folder3').delay - at('folder2').delay).toBe(ARRIVAL.folderStagger);
 });
 
 test('the whole arrival settles within 1.1 s', () => {
@@ -27,5 +28,5 @@ test('the whole arrival settles within 1.1 s', () => {
 
 test('the veil starts at once and clears before the folders land', () => {
   expect(at('veil').delay).toBe(0);
-  expect(at('veil').duration).toBeLessThan(at('folder2').delay + at('folder2').duration);
+  expect(at('veil').duration).toBeLessThan(at('folder3').delay + at('folder3').duration);
 });

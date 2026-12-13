@@ -211,7 +211,8 @@ button {
 }
 .app-tile[data-app='localkey'],
 .app-tile[data-app='calculator'],
-.app-tile[data-app='ideavault'] {
+.app-tile[data-app='ideavault'],
+.app-tile[data-app='vertex'] {
   --mark: 0.72;
   --tile-tint: rgba(214, 228, 242, 0.7);
   --tile-glow: rgba(214, 228, 242, 0.45);

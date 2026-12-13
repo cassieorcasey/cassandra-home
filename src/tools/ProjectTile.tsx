@@ -65,6 +65,24 @@ export function ProjectTile({ id, size = 56 }: { id: Project['id'] | Runnable['i
             </>
           }
         />
+      ) : id === 'vertex' ? (
+        // parabola cekung ke bawah: titik puncak berlubang + penanda sumbu (ink), dua lengan lengkung simetris (aksen)
+        <Glyph
+          kind="vertex"
+          body={
+            <>
+              <path d={circle(16, 8.2, 4.1)} fill="currentColor" />
+              <rect x="14.5" y="16.2" width="3" height="9.4" rx="1.5" fill="currentColor" />
+            </>
+          }
+          accent={
+            <>
+              <path d="M3.7 25.1Q6.2 16.5 8.9 12.1A1.95 1.95 0 0 1 12.1 14.3Q9.7 18.2 7.5 26.1A1.95 1.95 0 0 1 3.7 25.1Z" />
+              <path d="M28.3 25.1Q25.8 16.5 23.1 12.1A1.95 1.95 0 0 0 19.9 14.3Q22.3 18.2 24.5 26.1A1.95 1.95 0 0 0 28.3 25.1Z" />
+            </>
+          }
+          holes={<circle cx="16" cy="8.2" r="1.45" stroke="none" />}
+        />
       ) : (
         // kunci: kepala bulat berlubang (ink), batang dan dua gerigi (aksen)
         <Glyph

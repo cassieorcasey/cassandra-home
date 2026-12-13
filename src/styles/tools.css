@@ -115,9 +115,15 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(28px, 6vh, 56px);
+  gap: clamp(24px, 5.5vh, 52px);
   /* minimum 64: jam tetap di bawah pulau sistem (56) di layar pendek */
-  padding: calc(clamp(64px, 10vh, 96px) + env(safe-area-inset-top, 0px)) 20px 48px;
+  padding: calc(clamp(64px, 10vh, 96px) + env(safe-area-inset-top, 0px)) 20px calc(48px + env(safe-area-inset-bottom, 0px));
+}
+/* saat tanpa jendela dan 3 folder membungkus di layar sempit/pendek: izinkan gulir lokal agar tidak memotong folder atau menabrak Clock */
+.tools-desktop:not(.has-window) {
+  max-height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* ---- masuk pertama kali ("Kabut terangkat", jadwal di arrival.ts): sesudah bukit & matahari,
@@ -129,6 +135,7 @@
   }
 }
 .tools-clock {
+  flex: none;
   animation: tools-in var(--arrive-rise, 520ms) cubic-bezier(0.16, 1, 0.3, 1) var(--arrive-clock, 260ms) backwards;
 }
 .tools-folder {
@@ -139,6 +146,9 @@
 }
 .tools-folder:nth-child(2) {
   animation-delay: var(--arrive-folder-2, 440ms);
+}
+.tools-folder:nth-child(3) {
+  animation-delay: var(--arrive-folder-3, 500ms);
 }
 
 /* ---- ada jendela: jam turun ke belakang jendela, folder pindah ke dock (seperti cutefish) ---- */
@@ -264,6 +274,22 @@
     transform: rotate(5deg);
   }
 }
+/* parabola Vertex: memegas lembut ke puncak lalu mendarat kembali */
+.glyph[data-glyph='vertex'] .glyph-move {
+  transform-origin: 50% 85%;
+}
+.glyph[data-glyph='vertex'].is-poked .glyph-move {
+  animation-name: glyph-vertex;
+  animation-duration: 500ms;
+}
+@keyframes glyph-vertex {
+  35% {
+    transform: translateY(-2px) scale(0.97, 1.06);
+  }
+  70% {
+    transform: translateY(0.5px) scale(1.02, 0.98);
+  }
+}
 /* Projects: jendela sedikit naik, dua bilah atas terangkat bergiliran */
 .glyph[data-glyph='projects'].is-poked .glyph-move {
   animation-name: glyph-lift;
@@ -299,7 +325,9 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 26px;
+  gap: 20px 26px;
+  max-width: 560px;
+  width: 100%;
 }
 .tools-folder {
   display: flex;
@@ -1433,6 +1461,9 @@
   padding: 0 14px 14px;
   display: grid;
   gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .fm-item {
   position: relative;
@@ -3035,5 +3066,887 @@
   }
   .tw-splash {
     background: Canvas;
+  }
+}
+
+/* ============ Vertex Simulator ([data-win="vertex"]) — Palet Mist ============ */
+[data-win='vertex'] .vertex-scroll {
+  container-type: inline-size;
+  container-name: vertex;
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 16px 18px;
+  overscroll-behavior: contain;
+}
+
+[data-win='vertex'] .vertex {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100%;
+  color: var(--ink);
+  font: 500 13.5px/1.45 var(--font-body);
+}
+
+[data-win='vertex'] .vertex-stale-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  border-radius: 14px;
+  background: var(--mist-2);
+  border: 1px solid var(--card-border);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+/* ---- Zona 1: Top KPI Strip ---- */
+[data-win='vertex'] .vertex-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+[data-win='vertex'] .vertex-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: linear-gradient(165deg, var(--mist-1) 0%, var(--mist-2) 100%);
+  border: 1px solid var(--card-border);
+  box-shadow: inset 0 1px 0 var(--rim);
+  min-width: 0;
+}
+
+[data-win='vertex'] .vertex-kpi-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+[data-win='vertex'] .vertex-kpi-label {
+  font: 700 11.5px/1.2 var(--font-mono);
+  letter-spacing: 0.02em;
+  color: var(--ink-2);
+}
+
+[data-win='vertex'] .vertex-kpi-value {
+  font: 700 clamp(20px, 2.5vw, 25px) / 1.15 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+[data-win='vertex'] .vertex-kpi-unit {
+  font: 600 13px/1.2 var(--font-body);
+  letter-spacing: 0;
+  color: var(--ink-2);
+}
+
+[data-win='vertex'] .vertex-kpi-sub {
+  font-size: 12px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-win='vertex'] .vertex-disagree {
+  margin-top: 2px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--mist-3);
+  color: var(--ink);
+  font: 700 11px/1.3 var(--font-mono);
+}
+
+[data-win='vertex'] .vertex-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font: 700 11px/1.35 var(--font-mono);
+  white-space: nowrap;
+  border: 1px solid var(--card-border);
+}
+
+[data-win='vertex'] .vertex-badge.is-ok {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+[data-win='vertex'] .vertex-badge.is-over {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+}
+
+[data-win='vertex'] .vertex-badge.is-warn {
+  background: var(--mist-3);
+  color: var(--ink);
+}
+
+[data-win='vertex'] .vertex-mini-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--card-border);
+  font: 600 10.5px/1.3 var(--font-mono);
+  color: var(--ink-2);
+}
+
+/* ---- Zona 2: Split Workspace (Grafik SVG + Kontrol 280px pada >= 800px) ---- */
+[data-win='vertex'] .vertex-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 12px;
+  align-items: stretch;
+}
+
+[data-win='vertex'] .vertex-chart-card,
+[data-win='vertex'] .vertex-compare-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--mist-1);
+  border: 1px solid var(--card-border);
+  min-width: 0;
+}
+
+[data-win='vertex'] .vertex-chart-head,
+[data-win='vertex'] .vertex-compare-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+[data-win='vertex'] .vertex-section-title {
+  margin: 0;
+  font: 700 15px/1.25 var(--font-display);
+  color: var(--ink);
+}
+
+[data-win='vertex'] .vertex-chart-meta,
+[data-win='vertex'] .vertex-compare-mode {
+  margin: 2px 0 0;
+  font: 600 12px/1.35 var(--font-mono);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-win='vertex'] .vertex-calculating {
+  color: var(--glyph-ink);
+  font-weight: 700;
+}
+
+[data-win='vertex'] .vertex-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  font: 600 11.5px/1.2 var(--font-mono);
+  color: var(--ink-2);
+}
+
+[data-win='vertex'] .vertex-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+[data-win='vertex'] .vertex-swatch {
+  display: inline-block;
+  width: 18px;
+  height: 10px;
+  flex: none;
+}
+
+[data-win='vertex'] .vertex-swatch.is-solid {
+  height: 3px;
+  border-radius: 999px;
+  background: var(--glyph-ink);
+}
+
+[data-win='vertex'] .vertex-swatch.is-dashed {
+  height: 0;
+  border-top: 2.5px dashed var(--glyph-accent);
+}
+
+[data-win='vertex'] .vertex-swatch.is-hatch {
+  height: 11px;
+  border-radius: 3px;
+  border: 1px solid var(--glyph-ink);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--mist-2) 0px,
+    var(--mist-2) 3px,
+    var(--glyph-ink) 3px,
+    var(--glyph-ink) 4.5px
+  );
+}
+
+[data-win='vertex'] .vertex-chart-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 10px 8px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--card-border);
+}
+
+[data-win='vertex'] .vertex-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+  border-radius: 10px;
+}
+
+[data-win='vertex'] .vertex-grid-line {
+  stroke: var(--edge);
+  stroke-width: 1;
+}
+
+[data-win='vertex'] .vertex-zero-line {
+  stroke: var(--ink-3);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+
+[data-win='vertex'] .vertex-zero-label,
+[data-win='vertex'] .vertex-axis-text {
+  fill: var(--ink-2);
+  font: 600 11px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-win='vertex'] .vertex-hatch-bg {
+  fill: var(--mist-2);
+  fill-opacity: 0.72;
+}
+
+[data-win='vertex'] .vertex-hatch-line {
+  stroke: var(--glyph-ink);
+  stroke-opacity: 0.65;
+}
+
+[data-win='vertex'] .vertex-risk-cap {
+  stroke: var(--glyph-ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2;
+}
+
+[data-win='vertex'] .vertex-line-profit {
+  stroke: var(--glyph-accent);
+  stroke-width: 2.2;
+  stroke-dasharray: 6 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+[data-win='vertex'] .vertex-line-score {
+  stroke: var(--glyph-ink);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+[data-win='vertex'] .vertex-active-line {
+  stroke: var(--ink);
+  stroke-width: 1.4;
+  stroke-dasharray: 3 3;
+  opacity: 0.75;
+}
+
+[data-win='vertex'] .vertex-dot-profit {
+  fill: var(--surface);
+  stroke: var(--glyph-accent);
+  stroke-width: 2.2;
+}
+
+[data-win='vertex'] .vertex-dot-score {
+  fill: var(--ink);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+[data-win='vertex'] .vertex-dot-best-ring {
+  fill: none;
+  stroke: var(--glyph-ink);
+  stroke-width: 1.8;
+}
+
+[data-win='vertex'] .vertex-dot-best {
+  fill: var(--glyph-ink);
+}
+
+[data-win='vertex'] .vertex-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  background: var(--mist-1);
+  border: 1px solid var(--edge);
+  font: 600 11.5px/1.35 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+[data-win='vertex'] .vertex-readout b {
+  color: var(--ink);
+}
+
+[data-win='vertex'] .vertex-readout.is-pinned {
+  background: var(--mist-2);
+  border-color: var(--glyph-ink);
+}
+
+[data-win='vertex'] .vertex-chart-foot {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+/* ---- Panel Kontrol ---- */
+[data-win='vertex'] .vertex-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--mist-2);
+  border: 1px solid var(--card-border);
+  box-shadow: inset 0 1px 0 var(--rim);
+}
+
+[data-win='vertex'] .vertex-fields-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+[data-win='vertex'] .vertex-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+[data-win='vertex'] .vertex-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+[data-win='vertex'] .vertex-label {
+  font: 700 13.5px/1.2 var(--font-body);
+  color: var(--ink);
+}
+
+[data-win='vertex'] .vertex-num {
+  width: 82px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  background: var(--surface);
+  color: var(--ink);
+  font: 700 14px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+[data-win='vertex'] .vertex-num[aria-invalid='true'] {
+  border-color: var(--ink);
+  background: var(--mist-1);
+}
+
+[data-win='vertex'] .vertex-range {
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+[data-win='vertex'] .vertex-range::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--glyph-ink) var(--fill), var(--surface) var(--fill));
+  border: 1px solid var(--card-border);
+}
+
+[data-win='vertex'] .vertex-range::-moz-range-track {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--glyph-ink) var(--fill), var(--surface) var(--fill));
+  border: 1px solid var(--card-border);
+}
+
+[data-win='vertex'] .vertex-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+}
+
+[data-win='vertex'] .vertex-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+}
+
+[data-win='vertex'] .vertex-field-hint,
+[data-win='vertex'] .vertex-field-err {
+  margin: 0;
+  min-height: 18px;
+  font-size: 12px;
+}
+
+[data-win='vertex'] .vertex-field-hint {
+  color: var(--ink-2);
+}
+
+[data-win='vertex'] .vertex-field-err {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+[data-win='vertex'] .vertex-switch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+  padding: 8px 11px;
+  border-radius: 14px;
+  background: var(--mist-1);
+  border: 1px solid var(--card-border);
+  cursor: pointer;
+}
+
+[data-win='vertex'] .vertex-switch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+[data-win='vertex'] .vertex-switch-track {
+  flex: none;
+  width: 40px;
+  height: 24px;
+  border-radius: 999px;
+  background: radial-gradient(circle 9px at 12px 50%, var(--surface) 98%, transparent) var(--mist-3);
+  border: 1px solid var(--card-border);
+  transition: background-color 160ms ease;
+}
+
+[data-win='vertex'] .vertex-switch input:checked + .vertex-switch-track {
+  background: radial-gradient(circle 9px at 28px 50%, var(--surface) 98%, transparent) var(--ink);
+  border-color: var(--ink);
+}
+
+[data-win='vertex'] .vertex-switch input:focus-visible + .vertex-switch-track {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+[data-win='vertex'] .vertex-switch-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+[data-win='vertex'] .vertex-switch-title {
+  font: 700 13px/1.25 var(--font-body);
+  color: var(--ink);
+}
+
+[data-win='vertex'] .vertex-switch-sub {
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+
+[data-win='vertex'] .vertex-neg-notice {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--mist-3);
+  color: var(--ink);
+  font: 700 12px/1.35 var(--font-body);
+}
+
+[data-win='vertex'] .vertex-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+}
+
+[data-win='vertex'] .vertex-actions-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+[data-win='vertex'] .vertex-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--card-border);
+  background: linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-raised-2) 100%);
+  color: var(--ink);
+  font: 700 13.5px var(--font-body);
+  box-shadow:
+    inset 0 1px 0 var(--rim),
+    0 1px 0 0 var(--bevel);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 150ms var(--ease-tile), opacity 150ms ease;
+}
+
+[data-win='vertex'] .vertex-btn.is-primary {
+  border-color: transparent;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ink) 86%, var(--glyph-ink)) 0%, var(--ink) 100%);
+  color: var(--surface);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 1.5px 0 0 color-mix(in srgb, var(--ink) 74%, #000),
+    0 10px 20px -10px var(--shadow-air);
+}
+
+[data-win='vertex'] .vertex-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+[data-win='vertex'] .vertex-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+
+[data-win='vertex'] .vertex-btn:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+
+/* ---- Zona 3: Decision Insight, Tabel Perbandingan, & Accordion ---- */
+[data-win='vertex'] .vertex-insight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--card-border);
+  font-size: 13px;
+  color: var(--ink);
+}
+
+[data-win='vertex'] .vertex-insight-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--mist-2);
+  font: 700 11px/1.3 var(--font-mono);
+  color: var(--ink);
+}
+
+[data-win='vertex'] .vertex-table-wrap {
+  overflow-x: auto;
+  border-radius: 14px;
+  border: 1px solid var(--card-border);
+  background: var(--surface);
+}
+
+[data-win='vertex'] .vertex-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-win='vertex'] .vertex-table th,
+[data-win='vertex'] .vertex-table td {
+  padding: 10px 11px;
+  text-align: left;
+  border-bottom: 1px solid var(--edge);
+  vertical-align: middle;
+}
+
+[data-win='vertex'] .vertex-table tbody tr:last-child th,
+[data-win='vertex'] .vertex-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+[data-win='vertex'] .vertex-table thead th {
+  background: var(--mist-2);
+  font: 700 11px/1.3 var(--font-mono);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+[data-win='vertex'] .vertex-policy-row.is-best {
+  background: color-mix(in srgb, var(--mist-1) 65%, var(--surface));
+}
+
+[data-win='vertex'] .vertex-policy-name {
+  font-weight: 700;
+  color: var(--ink);
+  margin-right: 6px;
+}
+
+[data-win='vertex'] .vertex-delta,
+[data-win='vertex'] .vertex-cell-muted,
+[data-win='vertex'] .vertex-policy-loading {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+[data-win='vertex'] .vertex-accordions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+[data-win='vertex'] .vertex-acc {
+  border-radius: 16px;
+  background: var(--mist-1);
+  border: 1px solid var(--card-border);
+  overflow: hidden;
+}
+
+[data-win='vertex'] .vertex-acc-btn {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 700 13.5px var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+[data-win='vertex'] .vertex-acc-summary {
+  margin-left: auto;
+  font: 600 11.5px var(--font-mono);
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-win='vertex'] .vertex-acc-chev {
+  flex: none;
+  color: var(--ink-2);
+  transition: transform 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+[data-win='vertex'] .vertex-acc-btn[aria-expanded='true'] .vertex-acc-chev {
+  transform: rotate(180deg);
+}
+
+[data-win='vertex'] .vertex-acc-panel {
+  padding: 0 14px 14px;
+}
+
+[data-win='vertex'] .vertex-acc-panel[hidden] {
+  display: none;
+}
+
+[data-win='vertex'] .vertex-dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+}
+
+[data-win='vertex'] .vertex-dl dt {
+  font: 700 11px/1.3 var(--font-mono);
+  color: var(--ink-2);
+}
+
+[data-win='vertex'] .vertex-dl dd {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+/* ---- Responsivitas Container Query (560–799px & < 560px) ---- */
+@container vertex (max-width: 799px) {
+  [data-win='vertex'] .vertex-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-win='vertex'] .vertex-fields-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+@container vertex (max-width: 559px) {
+  [data-win='vertex'] .vertex-kpis,
+  [data-win='vertex'] .vertex-fields-grid,
+  [data-win='vertex'] .vertex-dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-win='vertex'] .vertex-acc-summary {
+    display: none;
+  }
+  [data-win='vertex'] .vertex-range {
+    height: 44px;
+  }
+  /* Ubah tabel perbandingan menjadi kartu kebijakan bertumpuk (stacked policy cards) */
+  [data-win='vertex'] .vertex-table-wrap {
+    border: 0;
+    background: transparent;
+    overflow: visible;
+  }
+  [data-win='vertex'] .vertex-table,
+  [data-win='vertex'] .vertex-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  [data-win='vertex'] .vertex-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  [data-win='vertex'] .vertex-policy-row {
+    display: flex;
+    flex-direction: column;
+    padding: 10px 12px;
+    border-radius: 16px;
+    border: 1px solid var(--card-border);
+    background: var(--surface);
+  }
+  [data-win='vertex'] .vertex-policy-row th,
+  [data-win='vertex'] .vertex-policy-row td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 2px;
+    border-bottom: 1px solid var(--edge);
+  }
+  [data-win='vertex'] .vertex-policy-row td:last-child {
+    border-bottom: 0;
+  }
+  [data-win='vertex'] .vertex-policy-row th::before,
+  [data-win='vertex'] .vertex-policy-row td::before {
+    content: attr(data-label);
+    font: 700 11px/1.3 var(--font-mono);
+    color: var(--ink-2);
+  }
+}
+
+/* ---- Mode Aksesibilitas Vertex ---- */
+@media (prefers-reduced-motion: reduce) {
+  [data-win='vertex'] .vertex-btn,
+  [data-win='vertex'] .vertex-switch-track,
+  [data-win='vertex'] .vertex-acc-chev {
+    transition: none;
+  }
+  [data-win='vertex'] .vertex-btn:hover:not(:disabled),
+  [data-win='vertex'] .vertex-btn:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-win='vertex'] .vertex-kpi,
+  [data-win='vertex'] .vertex-chart-card,
+  [data-win='vertex'] .vertex-controls,
+  [data-win='vertex'] .vertex-compare-card,
+  [data-win='vertex'] .vertex-acc,
+  [data-win='vertex'] .vertex-btn {
+    background: var(--surface);
+  }
+  [data-win='vertex'] .vertex-btn.is-primary {
+    background: var(--ink);
+  }
+}
+
+@media (prefers-contrast: more) {
+  [data-win='vertex'] .vertex-kpi,
+  [data-win='vertex'] .vertex-chart-card,
+  [data-win='vertex'] .vertex-chart-stage,
+  [data-win='vertex'] .vertex-controls,
+  [data-win='vertex'] .vertex-compare-card,
+  [data-win='vertex'] .vertex-table-wrap,
+  [data-win='vertex'] .vertex-acc,
+  [data-win='vertex'] .vertex-switch,
+  [data-win='vertex'] .vertex-num,
+  [data-win='vertex'] .vertex-btn,
+  [data-win='vertex'] .vertex-badge {
+    border: 1px solid var(--ink-2);
+    box-shadow: none;
+  }
+}
+
+@media (forced-colors: active) {
+  [data-win='vertex'] .vertex-kpi,
+  [data-win='vertex'] .vertex-chart-card,
+  [data-win='vertex'] .vertex-chart-stage,
+  [data-win='vertex'] .vertex-controls,
+  [data-win='vertex'] .vertex-compare-card,
+  [data-win='vertex'] .vertex-table-wrap,
+  [data-win='vertex'] .vertex-acc,
+  [data-win='vertex'] .vertex-switch,
+  [data-win='vertex'] .vertex-num,
+  [data-win='vertex'] .vertex-btn,
+  [data-win='vertex'] .vertex-badge {
+    border: 1px solid CanvasText;
+  }
+  [data-win='vertex'] .vertex-btn.is-primary,
+  [data-win='vertex'] .vertex-badge.is-over,
+  [data-win='vertex'] .vertex-switch input:checked + .vertex-switch-track {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  [data-win='vertex'] .vertex-line-score,
+  [data-win='vertex'] .vertex-line-profit,
+  [data-win='vertex'] .vertex-active-line,
+  [data-win='vertex'] .vertex-hatch-line,
+  [data-win='vertex'] .vertex-risk-cap {
+    stroke: CanvasText;
   }
 }

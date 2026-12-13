@@ -11,7 +11,7 @@ import {
   searchProjects,
   zipUrl,
 } from './projects';
-import { isRunnable } from './tools';
+import { isRunnable, itemsForFolder, runnableById, runnables, workspaceFolders } from './tools';
 
 const names = (q: string) => searchProjects(projects, q).map((p) => p.name);
 
@@ -90,6 +90,26 @@ test('projects that are also Tools can run here', () => {
   expect(isRunnable('localkey')).toBe(true);
   expect(isRunnable('calculator')).toBe(true);
   expect(isRunnable('ideavault')).toBe(true);
+  expect(isRunnable('vertex')).toBe(true);
   expect(isRunnable('nope')).toBe(false);
   for (const p of projects) expect(isRunnable(p.id)).toBe(true);
+});
+
+test('workspaceFolders and itemsForFolder separate 3 Python tools from Model Tools Vertex', () => {
+  expect(workspaceFolders).toEqual({
+    projects: 'Projects',
+    tools: 'Python Tools',
+    models: 'Model Tools',
+  });
+  const ids = runnables.map((r) => r.id);
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(itemsForFolder('tools').map((r) => r.id)).toEqual(['localkey', 'calculator', 'ideavault']);
+  expect(itemsForFolder('models').map((r) => r.id)).toEqual(['vertex']);
+  expect(runnableById('vertex')).toEqual({
+    id: 'vertex',
+    name: 'Vertex',
+    tagline: 'Explore ticket prices and overbooking risk.',
+    folder: 'models',
+    size: { w: 960, h: 700 },
+  });
 });

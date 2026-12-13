@@ -17,7 +17,15 @@ import { FolderIcon } from './WorkspaceFolderFace';
 import { installPoke } from './poke';
 import { ProjectsContent } from './ProjectsContent';
 import { ToolWindow } from './ToolWindow';
-import { runnableById, runnables, type Runnable } from './tools';
+import {
+  itemsForFolder,
+  runnableById,
+  workspaceFolders,
+  type Runnable,
+  type RunnableFolder,
+  type WorkspaceFolder,
+} from './tools';
+import { VertexTool } from './VertexTool';
 import { Wallpaper } from './Wallpaper';
 import {
   clockShift,
@@ -36,11 +44,11 @@ import {
   type Rect,
 } from './windows';
 
-type Folder = 'projects' | 'tools';
+type Folder = WorkspaceFolder;
 type Win = { kind: 'projects' } | { kind: 'app'; id: Runnable['id'] };
 
 const PROJECTS_SIZE = { w: 620, h: 760 };
-const FOLDERS: Folder[] = ['projects', 'tools'];
+const FOLDERS: Folder[] = ['projects', 'tools', 'models'];
 const FADE_MS = 120;
 
 const rectOf = (el: Element | null): Rect | null => {
@@ -183,10 +191,11 @@ const ARRIVE_VARS = {
   '--arrive-clock': `${ARRIVAL.clockDelay}ms`,
   '--arrive-folder': `${ARRIVAL.folderDelay}ms`,
   '--arrive-folder-2': `${ARRIVAL.folderDelay + ARRIVAL.folderStagger}ms`,
+  '--arrive-folder-3': `${ARRIVAL.folderDelay + 2 * ARRIVAL.folderStagger}ms`,
   '--arrive-rise': `${ARRIVAL.riseMs}ms`,
 } as React.CSSProperties;
 
-/** Desktop Tools: jam, folder Projects (perkenalan) dan Tools (langsung berjalan), jendela, dock. */
+/** Desktop Tools: jam, folder Projects (perkenalan), Python Tools, dan Model Tools, jendela, dock. */
 export function ToolsDesktop() {
   const reduced = !!useReducedMotion();
   const lite = usePerfLite();
@@ -227,9 +236,16 @@ export function ToolsDesktop() {
   const front = live.reduce<(typeof live)[number] | null>((a, w) => (!a || w.z > a.z ? w : a), null);
   const win = front?.win ?? null;
   // modal folder tetap terpasang selama animasi tutupnya (closing) lalu dilepas lewat onExited
-  const [folder, setFolder] = useState<{ originEl: HTMLElement; closing: false | 'card' | 'fade'; below?: boolean } | null>(null);
+  const [folder, setFolder] = useState<{
+    kind: RunnableFolder;
+    originEl: HTMLElement;
+    closing: false | 'card' | 'fade';
+    below?: boolean;
+  } | null>(null);
   // folder/ikon dock yang membuka lapisan: fokus kembali ke sini saat semua ditutup
   const returnTo = useRef<Folder | null>(null);
+  // folder modal terakhir yang dibuka, untuk memulihkan fokus ke tombol dock asal saat dibatalkan
+  const lastModalKind = useRef<RunnableFolder>('tools');
   // tool yang dipilih dari modal (null = modal ditutup tanpa memilih)
   const picked = useRef<Runnable['id'] | null>(null);
 
@@ -329,7 +345,10 @@ export function ToolsDesktop() {
   const openFolder = (kind: Folder, el: HTMLElement) => {
     returnTo.current = kind;
     if (kind === 'projects') openWin({ kind: 'projects' }, rectOf(el.querySelector('.tools-folder-card') ?? el));
-    else setFolder({ originEl: el, closing: false });
+    else {
+      lastModalKind.current = kind;
+      setFolder({ kind, originEl: el, closing: false });
+    }
   };
 
   const pick = (id: Runnable['id'], from: Rect) => {
@@ -346,7 +365,7 @@ export function ToolsDesktop() {
   // Esc menutup lapisan teratas: modal folder dulu, baru jendela
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // Esc yang sudah dipakai isi jendela (mis. mengosongkan pencarian) tidak menutup apa-apa
+      // Esc yang sudah dipakai isi jendela (mis. mengosongkan pencarian atau menutup panel internal) tidak menutup apa-apa
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (folder) closeFolder(); // sedang menutup: Esc berikutnya tidak menembus ke jendela
       else if (front) closeWin(front.key);
@@ -365,16 +384,24 @@ export function ToolsDesktop() {
     wasOpen.current = anyOpen;
   }, [anyOpen]);
 
-  // modal ditutup sementara jendela masih terbuka: fokus ke ikon Tools di dock, atau ke jendela
+  // modal ditutup sementara jendela masih terbuka: fokus kembali ke tombol folder asal di dock, atau ke jendela
   // yang sama bila tool yang dipilih memang sudah terbuka (jendela baru memfokus dirinya sendiri)
   const winId = win?.kind === 'app' ? win.id : win ? 'projects' : null;
   const wasFolder = useRef(false);
   useEffect(() => {
     if (wasFolder.current && !folder && winId) {
-      if (picked.current === null) document.querySelector<HTMLElement>('.dock-item[data-folder="tools"]')?.focus({ preventScroll: true });
-      else if (picked.current === winId) {
-        // Calculator dan IdeaVault: kembali ke kolom masukannya; tool lain: tombol tutup
-        const target = winId === 'calculator' ? '.calc-input' : winId === 'ideavault' ? '.iv-input' : '.tw-close';
+      if (picked.current === null) {
+        document.querySelector<HTMLElement>(`.dock-item[data-folder="${lastModalKind.current}"]`)?.focus({ preventScroll: true });
+      } else if (picked.current === winId) {
+        // Calculator, IdeaVault, dan Vertex: kembali ke kolom masukannya; tool lain: tombol tutup
+        const target =
+          winId === 'calculator'
+            ? '.calc-input'
+            : winId === 'ideavault'
+              ? '.iv-input'
+              : winId === 'vertex'
+                ? '.vertex-price'
+                : '.tw-close';
         const el = document.querySelector<HTMLElement>(`.tool-window[data-win="${winId}"] ${target}`);
         el?.focus({ preventScroll: true });
         // draft IdeaVault yang dipulihkan: kursor di akhir teks
@@ -411,20 +438,40 @@ export function ToolsDesktop() {
     if (desktopRef.current && dockRef.current) flyFolders(desktopRef.current, dockRef.current, hasWin, reduced);
   }, [hasWin, reduced]);
 
+  const modalItems = folder ? itemsForFolder(folder.kind) : [];
+  const modalTitle = folder ? workspaceFolders[folder.kind] : workspaceFolders.tools;
   const folderW = Math.min(420, vp.w - 32);
-  const folderH = 72 + runnables.length * 80 + 16;
-  // modal folder tidak naik ke bawah pulau
+  // modal folder tidak naik ke bawah pulau dan menyisakan area dock bila jendela terbuka
   const folderTop = raw.insets.top + islandReserve(mobile);
-  const folderRect: Rect = { x: Math.round((vp.w - folderW) / 2), y: Math.max(folderTop, Math.round((vp.h - folderH) / 2)), w: folderW, h: folderH };
+  const nominalFolderH = 72 + modalItems.length * 80 + 16;
+  const safeMaxFolderH = Math.max(152, vp.h - folderTop - (win ? DOCK_SPACE : 16) - raw.insets.bottom);
+  const folderH = Math.min(nominalFolderH, safeMaxFolderH);
+  const folderRect: Rect = {
+    x: Math.round((vp.w - folderW) / 2),
+    y: Math.max(folderTop, Math.round((vp.h - folderH) / 2)),
+    w: folderW,
+    h: folderH,
+  };
 
-  const folderButton = (kind: Folder, label: string, cls: string) => (
-    <button type="button" className={cls} data-folder={kind} onClick={(e) => openFolder(kind, e.currentTarget)} aria-haspopup="dialog" aria-label={kind === 'tools' ? 'Folder Python Tools' : 'Folder Projects'}>
-      <span className="tools-folder-card" aria-hidden>
-        <FolderIcon kind={kind} />
-      </span>
-      <span className="tools-folder-label">{label}</span>
-    </button>
-  );
+  const folderButton = (kind: Folder, cls: string) => {
+    const label = workspaceFolders[kind];
+    return (
+      <button
+        key={kind}
+        type="button"
+        className={cls}
+        data-folder={kind}
+        onClick={(e) => openFolder(kind, e.currentTarget)}
+        aria-haspopup="dialog"
+        aria-label={`Folder ${label}`}
+      >
+        <span className="tools-folder-card" aria-hidden>
+          <FolderIcon kind={kind} />
+        </span>
+        <span className="tools-folder-label">{label}</span>
+      </button>
+    );
+  };
 
   return (
     <>
@@ -440,8 +487,7 @@ export function ToolsDesktop() {
       <main ref={desktopRef} className={win ? 'tools-desktop has-window' : 'tools-desktop'} style={ARRIVE_VARS} inert={anyOpen} aria-hidden={anyOpen || undefined}>
         <Clock />
         <div className="tools-folders" lang="en">
-          {folderButton('projects', 'Projects', 'tools-folder')}
-          {folderButton('tools', 'Python Tools', 'tools-folder')}
+          {FOLDERS.map((kind) => folderButton(kind, 'tools-folder'))}
         </div>
       </main>
 
@@ -495,14 +541,13 @@ export function ToolsDesktop() {
       {/* selalu terpasang (tersembunyi tanpa jendela) supaya kotak ikonnya bisa diukur untuk terbang folder ↔ dock */}
       <nav ref={dockRef} className={win ? 'tools-dock is-shown' : 'tools-dock'} aria-label="Dok aplikasi" lang="en" inert={!win || folderBlocking}>
         <span className="dock-bg" aria-hidden />
-        {folderButton('projects', 'Projects', 'dock-item')}
-        {folderButton('tools', 'Python Tools', 'dock-item')}
+        {FOLDERS.map((kind) => folderButton(kind, 'dock-item'))}
       </nav>
 
       {folder && (
         <FolderModal
-          title="Python Tools"
-          items={runnables}
+          title={modalTitle}
+          items={modalItems}
           originEl={folder.originEl}
           rect={folderRect}
           reduced={reduced}
@@ -560,10 +605,18 @@ function ToolWindowFor({
   }
   const tool = runnableById(win.id);
   return (
-    // Calculator dan IdeaVault memfokus kolom masukannya sendiri, bukan tombol tutup
+    // Calculator, IdeaVault, dan Vertex memfokus kolom masukannya sendiri, bukan tombol tutup
     <ToolWindow id={tool.id} title={tool.name} icon={<ProjectTile id={tool.id} size={56} />} {...common} focusClose={tool.id === 'localkey'}>
       {/* tool native seperti di desktop cutefish (bukan iframe web app) */}
-      {tool.id === 'calculator' ? <CalculatorTool /> : tool.id === 'ideavault' ? <IdeaVaultTool /> : <LocalKeyTool />}
+      {tool.id === 'calculator' ? (
+        <CalculatorTool />
+      ) : tool.id === 'ideavault' ? (
+        <IdeaVaultTool />
+      ) : tool.id === 'vertex' ? (
+        <VertexTool />
+      ) : (
+        <LocalKeyTool />
+      )}
     </ToolWindow>
   );
 }

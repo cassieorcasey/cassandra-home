@@ -19,7 +19,7 @@ export const ARRIVAL = {
   hillLift: 48,
 } as const;
 
-export type ArrivalTarget = 'veil' | 'hill3' | 'hill2' | 'hill1' | 'sun' | 'clock' | 'folder1' | 'folder2';
+export type ArrivalTarget = 'veil' | 'hill3' | 'hill2' | 'hill1' | 'sun' | 'clock' | 'folder1' | 'folder2' | 'folder3';
 export type ArrivalStep = { target: ArrivalTarget; delay: number; duration: number };
 
 /** Jadwal lengkap, urut menurut waktu mulai. */
@@ -34,5 +34,6 @@ export function arrivalSchedule(): ArrivalStep[] {
     { target: 'clock', delay: a.clockDelay, duration: a.riseMs },
     { target: 'folder1', delay: a.folderDelay, duration: a.riseMs },
     { target: 'folder2', delay: a.folderDelay + a.folderStagger, duration: a.riseMs },
+    { target: 'folder3', delay: a.folderDelay + 2 * a.folderStagger, duration: a.riseMs },
   ];
 }
