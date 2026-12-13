@@ -1,4 +1,4 @@
-# AGENTS.md: cassandra-home (cassandra.suite)
+# AGENTS.md: cassandra-suite (cassandra.suite)
 
 Acuan kebenaran adalah kode di `src/`. `docs/superpowers/` hanya riwayat desain; jangan menyalin klaim dari sana tanpa mengecek kodenya.
 
@@ -6,7 +6,7 @@ Acuan kebenaran adalah kode di `src/`. `docs/superpowers/` hanya riwayat desain;
 
 - Peluncur bergaya OS untuk lima web app (Lemma, Synthesis, Conway, Subset, Wishy) yang dibuka sebagai jendela iframe, plus desktop kedua di `/tools/` berisi project pribadi dan tiga tool Python native (LocalKey, Calculator, IdeaVault).
 - Stack (`package.json`): react / react-dom `^19.3.1`, typescript `~7.0.2`, vite `^8.4.0` + `@vitejs/plugin-react` `^6.3.0`, motion `^14.14.0`, marked `^18.3.0`, dompurify `^3.5.0`, vitest `^5.1.2`, oxlint `^1.94.0`. Python berjalan lewat Pyodide dari CDN, bukan dependensi npm.
-- Dua entry Vite (`vite.config.ts`, `build.rolldownOptions.input`): `index.html` → `src/main.tsx` (Home), `tools/index.html` → `src/tools/main.tsx` (desktop Tools). Base `/cassandra-home/`.
+- Dua entry Vite (`vite.config.ts`, `build.rolldownOptions.input`): `index.html` → `src/main.tsx` (Home), `tools/index.html` → `src/tools/main.tsx` (desktop Tools). Base `/cassandra-suite/`.
 - Deploy: `.github/workflows/deploy.yml` (push ke `main` atau dispatch manual, Node 22, `npm ci`, `npm run build`, unggah `dist` ke GitHub Pages).
 
 | Label yang tampil ke pengguna | Id / file / URL internal (dilarang diganti, supaya tautan lama tetap jalan) |
@@ -20,12 +20,12 @@ Acuan kebenaran adalah kode di `src/`. `docs/superpowers/` hanya riwayat desain;
 
 Wajib lolos sebelum menyatakan selesai:
 
-- `npm ci` (Node 22 seperti CI), `npm run dev`, `npm run preview`. Selalu buka di path `/cassandra-home/`.
+- `npm ci` (Node 22 seperti CI), `npm run dev`, `npm run preview`. Selalu buka di path `/cassandra-suite/`.
 - `npm test` = `vitest run`. Tes ada di `src/lib/*.test.ts`, `src/hooks/*.test.ts`, dan `src/tools/*.test.ts`. Fokus satu berkas: `npx vitest run src/tools/windows.test.ts`.
 - `npm run lint` = oxlint (`.oxlintrc.json`: plugin react/typescript/oxc; `react/rules-of-hooks` = error; `react/only-export-components` = warn dengan `allowConstantExport`). Target **0 error, 0 warning**. Aturan bawaan `react/exhaustive-deps` dan `react/set-state-in-effect` aktif dan juga harus nol.
 - `npm run build` = `tsc -b && vite build`. `npx vite build` saja tidak membuktikan apa-apa, karena CI gagal di `tsc`.
 - Regresi browser `scripts/tbstale.py` (Playwright Python, tidak dijalankan CI):
-  - Langkah: jalankan `npm run dev`, lalu `python scripts/tbstale.py [URL]` (bawaan `http://localhost:5173/cassandra-home/`). Butuh `pip install playwright && python -m playwright install chromium`.
+  - Langkah: jalankan `npm run dev`, lalu `python scripts/tbstale.py [URL]` (bawaan `http://localhost:5173/cassandra-suite/`). Butuh `pip install playwright && python -m playwright install chromium`.
   - Skenarionya: tutup jendela Synthesis lalu kembalikan fokus ke iframe-nya. Sesudah itu setiap ketukan tile harus menghasilkan tepat 1 jendela dan 1 tab. Diulang 3 siklus di 390×844, sekali dengan gerak normal dan sekali dengan reduced motion. Keluar dengan kode 1 bila gagal.
   - Jalankan bila menyentuh `launch`/`focus`/`close` di reducer, `useIframeFocus`, atau exit `StageWindow`.
 - Aturan `tsconfig.app.json` yang memengaruhi sintaks:
@@ -376,7 +376,7 @@ Variabel lingkungan `GIT_AUTHOR_*` dan `GIT_COMMITTER_*` mengalahkan `git config
 Jalankan untuk setiap commit yang baru di-push (ganti `HEAD` dengan SHA lain bila lebih dari satu):
 
 ```bash
-gh api "repos/cassieorcasey/cassandra-home/commits/$(git rev-parse HEAD)" --jq '[.author.login, .committer.login, .commit.author.email, .commit.committer.email]'
+gh api "repos/cassieorcasey/cassandra-suite/commits/$(git rev-parse HEAD)" --jq '[.author.login, .committer.login, .commit.author.email, .commit.committer.email]'
 ```
 
 Hasil yang benar:
@@ -385,6 +385,6 @@ Hasil yang benar:
 ["cassieorcasey","cassieorcasey","sheishirorakki@gmail.com","sheishirorakki@gmail.com"]
 ```
 
-`author.login` harus `cassieorcasey` (id akun 217584528). Tanpa `gh`, pakai `GET https://api.github.com/repos/cassieorcasey/cassandra-home/commits/<sha>` (repo privat perlu autentikasi) atau tool `get_commit` bila tersedia.
+`author.login` harus `cassieorcasey` (id akun 217584528). Tanpa `gh`, pakai `GET https://api.github.com/repos/cassieorcasey/cassandra-suite/commits/<sha>` (repo privat perlu autentikasi) atau tool `get_commit` bila tersedia.
 
 Laporkan hasilnya ke pengguna. Bila tidak cocok, atau API tidak bisa diakses, katakan apa adanya dan jangan menyebutnya terverifikasi. Jangan rewrite history atau force push tanpa izin.
