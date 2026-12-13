@@ -67,11 +67,6 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
 
       <section className="suite-wrap suite-hero" aria-labelledby="suite-title">
         <div className="suite-hero-copy">
-          <p className="suite-wordmark">
-            <span className={openCount > 0 ? 'suite-wordmark-dot is-live' : 'suite-wordmark-dot'} aria-hidden />
-            <span className="suite-wordmark-brand">cassandra</span>
-            <span className="suite-wordmark-ext">.suite</span>
-          </p>
           <h1 id="suite-title">
             Your space
             <br />
