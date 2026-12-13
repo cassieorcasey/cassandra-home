@@ -436,6 +436,10 @@ describe('ideavault parseMindmap', () => {
 
   it('keeps empty branches as nodes without children', () => {
     expect(parseMindmap('# A\n\n## Kosong\n')).toEqual([{ name: 'Kosong', nodes: [] }]);
+    expect(parseMindmap('# Ide\n\n## Kosong\n\n## Isi\n- a\n')).toEqual([
+      { name: 'Kosong', nodes: [] },
+      { name: 'Isi', nodes: [leaf('a')] },
+    ]);
     const md = `${front('Ide')}# Ide\n\n## Tujuan\n\n## Langkah\n\n- a\n\n## Pertanyaan terbuka\n`;
     expect(parseMindmap(md)).toEqual([
       { name: 'Tujuan', nodes: [] },
