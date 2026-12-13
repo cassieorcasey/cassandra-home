@@ -26,6 +26,6 @@ export const MIST = {
   mist2Dark: '#243450',
   mist3Dark: '#2f4566',
   /** --ink globals.css (terang / gelap), untuk tes kontras */
-  ink: '#2b252c',
-  inkDark: '#efe6ec',
+  ink: '#222c3e',
+  inkDark: '#e8eef7',
 } as const;

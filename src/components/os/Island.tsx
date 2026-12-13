@@ -14,7 +14,7 @@ interface Props {
 export const Island = memo(function Island({ space = 'home', onSelect, reduced = false, blocked = false }: Props) {
   return (
     <header className="island suite-island" lang="en" inert={blocked}>
-      <nav className="island-spaces" aria-label="Suite">
+      <nav className="island-spaces" aria-label="Suite" data-cursor="Switch">
         {space === 'projects' ? (
           <>
             <a

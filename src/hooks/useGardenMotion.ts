@@ -5,7 +5,7 @@ export function useGardenMotion(reduced: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const garden = ref.current;
-    const hero = garden?.closest<HTMLElement>('.suite-hero');
+    const hero = garden?.closest<HTMLElement>('.suite-home') ?? garden?.closest<HTMLElement>('.suite-hero');
     if (!garden || !hero || reduced) return;
     const media = matchMedia('(min-width: 768px) and (any-hover: hover) and (prefers-reduced-motion: no-preference)');
     let frame = 0;

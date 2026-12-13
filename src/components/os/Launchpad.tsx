@@ -272,7 +272,17 @@ function LaunchpadView({ dim, running, reduced, onLaunch, onLaunchGarden, regist
         transition: `opacity ${reduced ? WINDOW_MORPH.reducedFadeMs : WINDOW_MORPH.openMs}ms ${EASE}, transform ${WINDOW_MORPH.openMs}ms ${EASE}`,
       }}
     >
-      {view === 'home' ? <SuiteHome reduced={reduced} running={running} onOpenVault={onOpenVault} onLaunchGarden={onLaunchGarden} /> : <>
+      {view === 'home' ? (
+        <SuiteHome
+          reduced={reduced}
+          running={running}
+          recentId={recentId}
+          onOpenVault={onOpenVault}
+          onSearch={onSearch}
+          onLaunchGarden={onLaunchGarden}
+        />
+      ) : (
+        <>
       {lit && (
         <div className="desk-light-layer" aria-hidden>
           <div ref={lightRef} className="desk-light" />
@@ -337,7 +347,8 @@ function LaunchpadView({ dim, running, reduced, onLaunch, onLaunchGarden, regist
           />
         )}
       </section>
-      </>}
+        </>
+      )}
     </main>
   );
 }

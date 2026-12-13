@@ -1,29 +1,46 @@
-/* ============ Nebula Ore tokens ============ */
+/* ============ Mist Segar & Soft Ceramic tokens ============ */
 :root {
-  --quartz: #b7a7aa;
-  --lilac: #e4d4df;
-  --rose: #efddea;
+  --quartz: #9db0c7;
+  --lilac: #d6e4f2;
+  --rose: #e3edf7;
   --periwinkle: #c9d3e0;
   --mint: #d4fdeb;
 
+  /* palet Mist Segar (seragam dengan /tools/palette.ts) */
+  --mist-1: #eef4fa;
+  --mist-2: #d6e4f2;
+  --mist-3: #b9cde4;
+
   /* fungsional (Light) */
-  /* netral bertumpu pada Dusty Mauve #b7a7aa */
-  --ink: #2b252c; /* teks utama: gelap, menyatu dengan gradasi wordmark */
-  --ink-2: #6b575b; /* teks sekunder (Quartz Ink): 6.48:1 di #fcfbfd */
-  --ink-3: #948589; /* label mikro & ikon non-aktif: 3.4:1 di #fcfbfd */
+  --ink: #222c3e; /* teks utama: kontras > 8:1 di semua nada Mist */
+  --ink-2: #52627a; /* teks sekunder: > 6:1 di #fbfdff */
+  --ink-3: #7e8fa8; /* label mikro & ikon non-aktif */
   --signal: #238b5d; /* Mint Signal */
-  --surface: #fcfbfd;
-  --glass-bg: rgba(255, 255, 255, 0.62);
-  --glass-border: rgba(183, 167, 170, 0.32);
-  --card-border: rgba(183, 167, 170, 0.32);
-  --surface-card: rgba(252, 251, 253, 0.78); /* kartu aplikasi */
-  --shadow-mauve: 0 10px 28px -8px rgba(183, 167, 170, 0.24);
-  --shadow: 0 8px 24px rgba(43, 37, 44, 0.12);
-  --shadow-lg: 0 24px 60px rgba(43, 37, 44, 0.18);
-  /* Frosted Mineral Tile: kanvas */
-  --bg-top: #fcfbfd; /* = meta theme-color */
-  --bg-mid: #efddea;
-  --bg-bottom: #e4d4df;
+  --surface: #fbfdff;
+  --surface-2: #eef4fa;
+  --glass-bg: rgba(251, 253, 255, 0.78);
+  --glass-border: rgba(79, 99, 134, 0.16);
+  --card-border: rgba(79, 99, 134, 0.16);
+  --surface-card: rgba(255, 255, 255, 0.88); /* kartu aplikasi & panel */
+  --shadow-mauve: 0 12px 28px -10px rgba(54, 79, 117, 0.16);
+  --shadow: 0 10px 26px -6px rgba(54, 79, 117, 0.14);
+  --shadow-lg: 0 24px 56px -12px rgba(34, 44, 62, 0.18);
+
+  /* Soft Paper-Craft & Matte Ceramic elevation (bevel lembut 1.5–2px) */
+  --rim: rgba(255, 255, 255, 0.96);
+  --edge: rgba(79, 99, 134, 0.14);
+  --bevel: rgba(79, 99, 134, 0.22);
+  --recessed: rgba(79, 99, 134, 0.075);
+  --shadow-soft: rgba(54, 79, 117, 0.08);
+  --shadow-air: rgba(54, 79, 117, 0.15);
+  --spec-glow: rgba(255, 255, 255, 0.74);
+  --halo-ring: rgba(79, 99, 134, 0.34);
+  --halo-fill: rgba(214, 228, 242, 0.22);
+
+  /* Kanvas Mist Segar */
+  --bg-top: #f7fbff; /* = meta theme-color */
+  --bg-mid: #eef4fa;
+  --bg-bottom: #d6e4f2;
 
   /* Frosted Mineral Tile: 5 swatch Ore Color */
   --swatch-lemma: #b7a7aa;
@@ -32,78 +49,95 @@
   --swatch-subset: #d4fdeb;
   --swatch-wishy: #efddea;
 
-  /* "cassandra": Lavender Frost (terinspirasi lavender iPhone 17), kiri, tengah (55%), kanan:
-     lavender bingkai → lilac → mist blue; teks besar, semuanya ≥ 3:1 di #fcfbfd */
-  --brand-a: #7b6aa6; /* 4.6:1 */
-  --brand-m: #8f7bb5; /* 3.6:1 */
-  --brand-b: #6f78a8; /* 4.1:1 */
+  /* "cassandra": Mist Slate gradasi kiri → tengah → kanan, semuanya ≥ 4:1 di #f7fbff */
+  --brand-a: #4f6386;
+  --brand-m: #62789e;
+  --brand-b: #45587a;
 
   /* Frosted Mineral Tile: kaca */
-  --glass-surface: rgba(255, 255, 255, 0.56);
-  --tile-rim: rgba(255, 255, 255, 0.82);
-  --glass-shadow: rgba(74, 63, 66, 0.06);
+  --glass-surface: rgba(255, 255, 255, 0.66);
+  --tile-rim: rgba(255, 255, 255, 0.88);
+  --glass-shadow: rgba(54, 79, 117, 0.12);
   --ease-tile: cubic-bezier(0.22, 1, 0.36, 1);
-  --tile-sheen: rgba(255, 255, 255, 0.65); /* kilau ujung gradasi tile */
-  --tile-inset: rgba(255, 255, 255, 0.9); /* garis cahaya tepi atas tile */
+  --tile-sheen: rgba(255, 255, 255, 0.75); /* kilau ujung gradasi tile */
+  --tile-inset: rgba(255, 255, 255, 0.94); /* garis cahaya tepi atas tile */
   --tile-ink: var(--ink); /* warna garis ikon di dalam tile */
-  --control: 114, 100, 104; /* kanal RGB tombol bulat & pegangan */
+  --control: 79, 99, 134; /* kanal RGB tombol bulat & pegangan */
 
   /* Wallpaper */
-  --wp-glow-a: rgba(227, 219, 238, 0.55); /* lavender buram */
-  --wp-glow-b: rgba(223, 230, 238, 0.5); /* mist blue */
-  --glow-lavender: rgba(236, 230, 244, 0.9); /* sorot kursor & kilau app terakhir */
-  --wp-step: #f8f3f7;
-  /* tirai perpindahan Home ↔ Projects: bingkai gate + "Kabut terangkat" (lavender → mist) */
-  --veil-lavender: #ece6f4;
+  --wp-glow-a: rgba(255, 255, 255, 0.74);
+  --wp-glow-b: rgba(185, 205, 228, 0.52);
+  --glow-lavender: rgba(214, 228, 242, 0.92); /* sorot kursor & kilau app terakhir */
+  --wp-step: #f2f7fc;
+  /* tirai perpindahan Home ↔ Projects ("Kabut terangkat") */
+  --veil-lavender: #eef4fa;
   --veil-mist: #d6e4f2;
 
   --font-display: 'Unbounded', system-ui, sans-serif;
-  --font-body: 'Syne', system-ui, sans-serif;
-  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+  --font-heading: 'Syne', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   color-scheme: light dark;
 }
 
 /* Tema gelap: otomatis mengikuti perangkat, tanpa pilihan manual */
 @media (prefers-color-scheme: dark) {
   :root {
-    --quartz: #6f6064;
-    --lilac: #3b3039;
-    --rose: #3a2c36;
-    --periwinkle: #2e3540;
+    --quartz: #4f6386;
+    --lilac: #243450;
+    --rose: #223047;
+    --periwinkle: #2a3a54;
     --mint: #1f3a31;
 
-    --ink: #efe6ec;
-    --ink-2: #c4b5ba; /* 9.6:1 di #16131a */
-    --ink-3: #9b8b90; /* 5.6:1 di #16131a */
-    --signal: #8fd3bf;
-    --surface: #16131a;
-    --glass-bg: rgba(34, 29, 36, 0.66);
-    --glass-border: rgba(239, 230, 236, 0.12);
-    --card-border: rgba(239, 230, 236, 0.12);
-    --surface-card: rgba(30, 26, 33, 0.78);
-    --shadow-mauve: 0 10px 28px -8px rgba(0, 0, 0, 0.45);
-    --shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
-    --bg-top: #16131a; /* = meta theme-color gelap */
-    --bg-mid: #231c24;
-    --bg-bottom: #2a2130;
+    --mist-1: #1a2333;
+    --mist-2: #243450;
+    --mist-3: #2f4566;
 
-    --brand-a: #e3dbee;
-    --brand-m: #d8cfe6;
-    --brand-b: #c9d3e6;
+    --ink: #e8eef7;
+    --ink-2: #b5c4da;
+    --ink-3: #8395b2;
+    --signal: #8fd3bf;
+    --surface: #18202f;
+    --surface-2: #1f2b3f;
+    --glass-bg: rgba(24, 32, 47, 0.78);
+    --glass-border: rgba(214, 224, 238, 0.12);
+    --card-border: rgba(214, 224, 238, 0.12);
+    --surface-card: rgba(31, 43, 63, 0.86);
+    --shadow-mauve: 0 12px 28px -8px rgba(0, 0, 0, 0.45);
+    --shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+    --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.56);
+
+    --rim: rgba(214, 224, 238, 0.13);
+    --edge: rgba(214, 224, 238, 0.11);
+    --bevel: rgba(8, 12, 20, 0.52);
+    --recessed: rgba(8, 12, 20, 0.34);
+    --shadow-soft: rgba(0, 0, 0, 0.28);
+    --shadow-air: rgba(0, 0, 0, 0.48);
+    --spec-glow: rgba(214, 224, 238, 0.14);
+    --halo-ring: rgba(214, 224, 238, 0.36);
+    --halo-fill: rgba(127, 149, 186, 0.14);
+
+    --bg-top: #141b27; /* = meta theme-color gelap */
+    --bg-mid: #1a2333;
+    --bg-bottom: #1f2c40;
+
+    --brand-a: #d6e0ee;
+    --brand-m: #c3d1e6;
+    --brand-b: #a8bdd9;
 
     /* tile tetap terang agar ikon (dirancang untuk latar terang) tetap kontras */
-    --glass-surface: rgba(255, 255, 255, 0.86);
-    --tile-rim: rgba(255, 255, 255, 0.5);
-    --glass-shadow: rgba(0, 0, 0, 0.4);
-    --tile-ink: #2b252c;
-    --control: 239, 230, 236;
+    --glass-surface: rgba(255, 255, 255, 0.88);
+    --tile-rim: rgba(255, 255, 255, 0.55);
+    --glass-shadow: rgba(0, 0, 0, 0.42);
+    --tile-ink: #222c3e;
+    --control: 214, 224, 238;
 
-    --wp-glow-a: rgba(143, 123, 181, 0.18);
-    --wp-glow-b: rgba(111, 120, 168, 0.16);
-    --glow-lavender: rgba(143, 123, 181, 0.22);
-    --wp-step: #1c171f;
-    --veil-lavender: #221d2b;
+    --wp-glow-a: rgba(127, 149, 186, 0.16);
+    --wp-glow-b: rgba(47, 69, 102, 0.28);
+    --glow-lavender: rgba(127, 149, 186, 0.22);
+    --wp-step: #171f2e;
+    --veil-lavender: #1a2333;
     --veil-mist: #1f2c40;
   }
 }
@@ -565,10 +599,10 @@ body {
    tab aktif = kapsul terangkat. Variabel lokal hanya menunjuk token yang sudah ada. */
 .island {
   --island-sheen: var(--tile-sheen);
-  --island-inset: var(--tile-inset);
-  --island-rim: var(--card-border);
+  --island-inset: var(--rim);
+  --island-rim: var(--edge);
   --island-raised: var(--surface);
-  --island-well: color-mix(in srgb, var(--ink) 6%, transparent);
+  --island-well: var(--recessed);
   position: fixed;
   z-index: 36;
   top: 10px;
@@ -582,23 +616,23 @@ body {
   padding: 0 3px;
   border-radius: 20px;
   background-color: var(--glass-bg);
-  background-image: linear-gradient(180deg, var(--island-sheen), transparent 70%);
+  background-image: linear-gradient(180deg, var(--surface) 0%, color-mix(in srgb, var(--mist-1) 82%, transparent) 100%);
   backdrop-filter: blur(18px) saturate(135%);
   -webkit-backdrop-filter: blur(18px) saturate(135%);
   box-shadow:
     inset 0 1px 0 var(--island-inset),
     0 0 0 1px var(--island-rim),
-    0 10px 24px -8px var(--glass-shadow),
-    var(--shadow);
+    0 1.5px 0 0 var(--bevel),
+    0 12px 26px -10px var(--shadow-air);
   white-space: nowrap;
 }
-/* tema gelap: tile tetap terang, jadi kilau & kapsul diturunkan dari --ink di atas permukaan gelap */
+/* tema gelap: kilau & kapsul diturunkan dari palet Mist gelap */
 @media (prefers-color-scheme: dark) {
   .island {
-    --island-sheen: color-mix(in srgb, var(--ink) 9%, transparent);
-    --island-inset: color-mix(in srgb, var(--ink) 18%, transparent);
-    --island-raised: color-mix(in srgb, var(--ink) 14%, var(--surface));
-    --island-well: color-mix(in srgb, var(--surface) 55%, transparent);
+    --island-sheen: color-mix(in srgb, var(--ink) 8%, transparent);
+    --island-inset: var(--rim);
+    --island-raised: var(--surface-2);
+    --island-well: var(--recessed);
   }
 }
 .suite-island .home-tab { display: inline-flex; align-items: center; gap: 5px; }
@@ -610,12 +644,12 @@ body {
   padding: 2px;
   border-radius: 17px;
   background: var(--island-well);
-  box-shadow: inset 0 1px 2px var(--glass-shadow);
+  box-shadow: inset 0 1px 2px var(--shadow-soft);
 }
 /* tombol ruang (class .home-tab dipertahankan: pegangan internal, lihat AGENTS.md §1) */
 .home-tab {
   height: 30px;
-  padding: 0 12px;
+  padding: 0 13px;
   border: 0;
   border-radius: 15px;
   background: transparent;
@@ -634,18 +668,18 @@ body {
 }
 .home-tab:not(.is-active):hover {
   color: var(--ink);
-  background: var(--surface-card);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
 }
 .home-tab.is-active {
   background-color: var(--island-raised);
-  background-image: linear-gradient(180deg, var(--island-sheen), transparent);
+  background-image: linear-gradient(180deg, var(--surface) 0%, var(--mist-1) 100%);
   color: var(--ink);
   cursor: default;
   box-shadow:
     inset 0 1px 0 var(--island-inset),
     0 0 0 1px var(--island-rim),
-    0 1px 2px var(--glass-shadow),
-    0 3px 8px var(--glass-shadow);
+    0 1.5px 0 0 var(--bevel),
+    0 4px 10px -4px var(--shadow-air);
 }
 .home-tab:focus-visible {
   outline: 2px solid var(--ink);
@@ -1231,8 +1265,10 @@ html.is-leaving {
   /* visible: pegangan resize menjorok keluar tepi; kliping sudut ada di .window-inner */
   overflow: visible;
   background: var(--surface);
-  border: 1px solid var(--card-border);
-  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--edge);
+  box-shadow:
+    inset 0 1px 0 var(--rim),
+    var(--shadow-lg);
   /* semua gerak jendela = animasi transform + opacity (Web Animations API) dari kiri-atas */
   transform-origin: 0 0;
   will-change: transform;
@@ -1244,11 +1280,17 @@ html.is-leaving {
 /* ---- Split Screens: cincin penanda jendela yang difokus bila lebih dari satu tampil ---- */
 .stage-window.is-split.is-focused {
   box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--ink-2) 55%, transparent),
+    inset 0 1px 0 var(--rim),
+    0 0 0 2px color-mix(in srgb, var(--brand-a) 48%, transparent),
     var(--shadow-lg);
 }
+.stage-window.is-split:not(.is-focused) {
+  box-shadow:
+    inset 0 1px 0 var(--rim),
+    var(--shadow);
+}
 .stage-window.is-split:not(.is-focused) .window-header {
-  opacity: 0.78;
+  opacity: 0.72;
 }
 
 /* ponsel: header jendela yang tampil bisa di-swipe (bawah = perkecil ke tab, samping = pindah layar) */
@@ -1802,3 +1844,130 @@ html.is-leaving {
     transform: none;
   }
 }
+
+/* ============ Kursor interaktif Gabungan A + B (StudioCursor.tsx) ============ */
+.cursor-companion {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 110;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms ease;
+  will-change: transform;
+}
+.cursor-companion.is-visible {
+  opacity: 1;
+}
+.cursor-ring {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  border-radius: 50%;
+  border: 1.5px solid var(--halo-ring);
+  background: var(--halo-fill);
+  transition:
+    width 200ms var(--ease-tile),
+    height 200ms var(--ease-tile),
+    margin 200ms var(--ease-tile),
+    transform 120ms ease,
+    border-color 180ms ease;
+}
+.cursor-companion.is-hover .cursor-ring {
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  border-color: var(--brand-a);
+}
+.cursor-companion.is-pressed .cursor-ring {
+  transform: scale(0.8);
+}
+.cursor-pill {
+  position: absolute;
+  left: 16px;
+  top: 14px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: var(--ink);
+  background: linear-gradient(180deg, var(--surface) 0%, var(--mist-1) 100%);
+  box-shadow:
+    inset 0 1px 0 var(--rim),
+    0 0 0 1px var(--edge),
+    0 8px 18px -6px var(--shadow-air);
+  opacity: 0;
+  transform: translateY(4px) scale(0.94);
+  transition:
+    opacity 150ms ease,
+    transform 180ms var(--ease-tile);
+}
+.cursor-companion.has-label .cursor-pill {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* Kilau specular lembut di permukaan kartu keramik */
+.specular-card {
+  position: relative;
+  overflow: hidden;
+}
+.specular-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 50%), var(--spec-glow) 0%, transparent 62%);
+  transition: opacity 240ms ease;
+  z-index: 1;
+}
+.specular-card:hover::before {
+  opacity: 1;
+}
+.specular-card > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* Tarikan magnetik tipis (hanya untuk elemen non-morph) */
+.mag-item {
+  translate: var(--mag-x, 0px) var(--mag-y, 0px);
+  transition:
+    translate 180ms var(--ease-tile),
+    transform 180ms var(--ease-tile),
+    box-shadow 180ms ease;
+}
+
+@media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .cursor-companion,
+  .specular-card::before {
+    display: none;
+  }
+  .mag-item {
+    translate: none;
+  }
+}
+:root[data-perf='lite'] .cursor-companion,
+:root[data-perf='lite'] .specular-card::before {
+  display: none;
+}
+:root[data-perf='lite'] .mag-item {
+  translate: none;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .specular-card::before {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .cursor-companion {
+    display: none;
+  }
+}
+

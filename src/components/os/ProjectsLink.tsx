@@ -7,6 +7,7 @@ export function ProjectsLink({ children, className, reduced }: { children: React
     <a
       className={className}
       href={`${import.meta.env.BASE_URL}tools/`}
+      data-cursor="Projects"
       onClick={(event) => {
         if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();

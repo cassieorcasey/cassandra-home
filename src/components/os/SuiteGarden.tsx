@@ -20,34 +20,48 @@ export function SuiteGarden({ reduced, running, onLaunch }: Props) {
           const active = running.has(app.id);
           return (
             <li key={app.id} data-app={app.id}>
-              <GardenNode app={app} running={active} onLaunch={(node) => {
-                const origin = active ? null : gardenOrigin(node.getBoundingClientRect(), {
-                  w: window.innerWidth,
-                  h: window.innerHeight,
-                });
-                onLaunch(app.id, origin);
-              }} />
-              <div className="garden-preview">
+              <GardenNode
+                app={app}
+                running={active}
+                onLaunch={(node) => {
+                  const origin = active
+                    ? null
+                    : gardenOrigin(node.getBoundingClientRect(), {
+                        w: window.innerWidth,
+                        h: window.innerHeight,
+                      });
+                  onLaunch(app.id, origin);
+                }}
+              />
+              <div className="garden-preview specular-card">
                 <div className="garden-preview-heading">
                   <AppTile id={app.id} size={24} />
                   <strong>{app.name}</strong>
-                  <span>{app.category}</span>
+                  <span className={active ? 'is-live' : undefined}>{active ? 'Running' : app.category}</span>
                 </div>
                 <p>{app.tagline}</p>
-                <button type="button" onClick={(event) => {
-                  const node = event.currentTarget.closest('li')?.querySelector<HTMLButtonElement>('.garden-node');
-                  const origin = !active && node ? gardenOrigin(node.getBoundingClientRect(), {
-                    w: window.innerWidth,
-                    h: window.innerHeight,
-                  }) : null;
-                  onLaunch(app.id, origin);
-                }}>Launch in Vault</button>
+                <button
+                  type="button"
+                  data-cursor={active ? 'Focus' : 'Launch'}
+                  onClick={(event) => {
+                    const node = event.currentTarget.closest('li')?.querySelector<HTMLButtonElement>('.garden-node');
+                    const origin =
+                      !active && node
+                        ? gardenOrigin(node.getBoundingClientRect(), {
+                            w: window.innerWidth,
+                            h: window.innerHeight,
+                          })
+                        : null;
+                    onLaunch(app.id, origin);
+                  }}
+                >
+                  {active ? `Focus ${app.name}` : 'Launch in Vault'}
+                </button>
               </div>
             </li>
           );
         })}
       </ul>
-      <p id="garden-hint" className="garden-hint">Hover or focus any node</p>
     </div>
   );
 }
