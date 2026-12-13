@@ -1440,6 +1440,7 @@
   position: relative;
 }
 .fm-head {
+  z-index: 2;
   display: grid;
   grid-template-columns: 44px 1fr 44px;
   align-items: center;
@@ -1453,6 +1454,7 @@
   letter-spacing: -0.02em;
 }
 .fm-list {
+  z-index: 1;
   list-style: none;
   margin: 0;
   padding: 0 14px 14px;
@@ -1461,6 +1463,11 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+/* saat morph buka/tutup: ikon dan latar baris terbang keluar batas .fm-list menuju kartu folder */
+.folder-modal.is-animating .fm-list,
+.folder-modal.is-closing .fm-list {
+  overflow: visible;
 }
 .fm-item {
   position: relative;

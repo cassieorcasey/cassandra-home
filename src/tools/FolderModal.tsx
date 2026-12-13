@@ -160,6 +160,7 @@ export function FolderModal({ title, items, originEl, rect, reduced, closing, be
     }
     const cardBox = p.card.getBoundingClientRect();
     const labelBox = p.label?.getBoundingClientRect();
+    p.box.classList.add('is-animating');
     showOrigin(false);
     run(scrimRef.current!, [{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out', fill: 'both' });
     const m = surfaceMorph(cardBox, radiusOf(p.card, 28), p.bg.getBoundingClientRect(), radiusOf(p.bg, 28));
@@ -176,9 +177,13 @@ export function FolderModal({ title, items, originEl, rect, reduced, closing, be
     }
     run(p.closeBtn, [{ opacity: 0, transform: 'scale(0.65)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: 80, easing: SPRING, fill: 'both' });
     animateRows(p, true, OPEN_MS, SPRING);
-    // selesai: lepas semua animasi supaya hover/fokus kembali normal
-    bgAnim.onfinish = () => cancelAll();
+    // selesai: lepas semua animasi supaya hover/fokus dan gulir kembali normal
+    bgAnim.onfinish = () => {
+      p.box.classList.remove('is-animating');
+      cancelAll();
+    };
     return () => {
+      p.box.classList.remove('is-animating');
       cancelAll();
       showOrigin(true);
     };
