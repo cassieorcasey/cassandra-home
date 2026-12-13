@@ -33,7 +33,7 @@ export function HeroDossier({
         aria-expanded={isDossierOpen}
         aria-controls="dossier-drawer"
         aria-haspopup="dialog"
-        aria-label="Buka Dossier Applied Science Cassandra Su"
+        aria-label="Buka Dossier Applied Science Cassandra Su Karpathy"
         onClick={(event) => onOpenDossier(event.currentTarget)}
       >
         <span className="eyebrow-name">{DOSSIER_PROFILE.eyebrowName}</span>
