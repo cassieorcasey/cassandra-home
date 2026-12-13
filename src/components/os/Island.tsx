@@ -12,7 +12,7 @@ interface Props {
 
 export const Island = memo(function Island({ space = 'home', reduced = false, blocked = false }: Props) {
   return (
-    <header className="island suite-island" lang="en" inert={blocked}>
+    <header className="island suite-island" data-space={space} lang="en" inert={blocked}>
       <nav className="island-spaces" aria-label="cskarpathy">
         {space === 'projects' ? (
           <>

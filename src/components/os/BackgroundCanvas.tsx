@@ -1,36 +1,24 @@
-import type { CSSProperties } from 'react';
-import { flutedShiftFor } from '../../lib/dossier';
-import type { ProjectId } from '../../tools/projects';
-
-/** Layer latar global di luar document flow: gradasi dasar + overlay static SVG grain. */
+/**
+ * Latar belakang minimal untuk Bab Hero: satu kurva parabola SVG tipis (#CBD5E1, 1px)
+ * yang melintas halus di bawah teks Hero tanpa menutupi atau memotong tipografi.
+ */
 export function BackgroundCanvas() {
   return (
     <div className="bg-canvas" aria-hidden>
-      <div className="bg-grain" />
-    </div>
-  );
-}
-
-/**
- * Panel fluted glass di belakang Interactive Lab kanan.
- * Pergeseran cahaya halus (2px–4px) dikendalikan lewat transform berdasarkan activeTool.
- */
-export function FlutedBackdrop({ activeTool }: { activeTool: ProjectId }) {
-  const shift = flutedShiftFor(activeTool);
-  return (
-    <div
-      className="fluted-backdrop"
-      data-active-tool={activeTool}
-      style={
-        {
-          '--fluted-x': shift.x,
-          '--fluted-y': shift.y,
-        } as CSSProperties
-      }
-      aria-hidden
-    >
-      <div className="fluted-sheen" />
-      <div className="fluted-ribs" />
+      <svg
+        className="hero-parabola"
+        viewBox="0 0 1440 120"
+        preserveAspectRatio="none"
+        focusable="false"
+      >
+        <path
+          d="M -40 112 Q 720 12 1480 112"
+          stroke="#CBD5E1"
+          strokeWidth={1}
+          fill="none"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
     </div>
   );
 }

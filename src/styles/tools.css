@@ -460,7 +460,8 @@
   color: var(--brand-a);
 }
 .pp-featured-name {
-  font: 700 clamp(22px, 4vw, 28px) / 1.08 var(--font-display);
+  font: 700 clamp(22px, 4vw, 28px) / 1.12 var(--font-body);
+  letter-spacing: -0.025em;
 }
 .pp-featured-outcome {
   font-size: 13.5px;
@@ -1453,7 +1454,8 @@
   grid-column: 2;
   justify-self: center;
   margin: 0;
-  font: 700 18px var(--font-display);
+  font: 700 18px/1.2 var(--font-body);
+  letter-spacing: -0.02em;
 }
 .fm-list {
   list-style: none;
@@ -1646,7 +1648,8 @@
 .pd-name {
   overflow-wrap: anywhere;
   margin: 0;
-  font: 700 clamp(24px, 5vw, 30px) / 1.05 var(--font-display);
+  font: 700 clamp(24px, 5vw, 30px) / 1.1 var(--font-body);
+  letter-spacing: -0.025em;
 }
 .pd-tagline {
   margin: 6px 0 0;
@@ -1658,7 +1661,7 @@
   position: absolute;
   right: 14px;
   bottom: -14px;
-  font: 800 64px/1 var(--font-display);
+  font: 600 60px/1 var(--font-mono);
   color: var(--ink);
   opacity: 0.07;
   pointer-events: none;
@@ -1813,8 +1816,9 @@
 .readme h1,
 .readme h2,
 .readme h3 {
-  font-family: var(--font-display);
-  line-height: 1.2;
+  font-family: var(--font-body);
+  letter-spacing: -0.02em;
+  line-height: 1.25;
   margin: 1.4em 0 0.5em;
 }
 .readme h1 {
@@ -3137,7 +3141,7 @@
 }
 
 [data-win='vertex'] .vertex-kpi-value {
-  font: 700 clamp(20px, 2.5vw, 25px) / 1.15 var(--font-display);
+  font: 700 clamp(20px, 2.5vw, 25px) / 1.15 var(--font-body);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
   color: var(--ink);
@@ -3233,7 +3237,8 @@
 
 [data-win='vertex'] .vertex-section-title {
   margin: 0;
-  font: 700 15px/1.25 var(--font-display);
+  font: 700 15px/1.25 var(--font-body);
+  letter-spacing: -0.015em;
   color: var(--ink);
 }
 

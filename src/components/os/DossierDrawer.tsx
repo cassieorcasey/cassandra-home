@@ -51,10 +51,10 @@ export function DossierDrawer({ open, activeTool, reduced, onSelectTool, onClose
             role="dialog"
             aria-modal="true"
             aria-labelledby="dossier-drawer-title"
-            initial={{ opacity: 0, scale: 0.97, y: 12 }}
+            initial={{ opacity: 0, scale: 0.98, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.98, y: 8 }}
-            transition={{ duration: 0.24, ease: EASE_ARR }}
+            exit={{ opacity: 0, scale: 0.98, y: 10 }}
+            transition={{ duration: 0.22, ease: EASE_ARR }}
           >
             <header className="dossier-drawer-head">
               <div>
@@ -72,7 +72,7 @@ export function DossierDrawer({ open, activeTool, reduced, onSelectTool, onClose
                 type="button"
                 className="dossier-close"
                 onClick={onClose}
-                aria-label="Tutup panel About dan Dossier"
+                aria-label="Close About and Dossier panel"
               >
                 <Icon name="close" size={16} />
               </button>
@@ -102,7 +102,7 @@ export function DossierDrawer({ open, activeTool, reduced, onSelectTool, onClose
             </section>
 
             <section className="dossier-drawer-section" aria-labelledby="dossier-tools-title">
-              <h3 id="dossier-tools-title">Live Lab Tools</h3>
+              <h3 id="dossier-tools-title">Featured Tools</h3>
               <div className="dossier-tool-links">
                 {DOSSIER_SPECS.map((spec) => {
                   const p = projects.find((item) => item.id === spec.toolId);
@@ -130,10 +130,10 @@ export function DossierDrawer({ open, activeTool, reduced, onSelectTool, onClose
             </section>
 
             <div className="dossier-drawer-foot">
-              <ProjectsLink className="suite-action suite-action--primary suite-action--sm" reduced={reduced}>
-                Open Full Workspace
+              <ProjectsLink className="suite-btn suite-btn--primary suite-btn--sm" reduced={reduced} showArrow={false}>
+                Open Full Workspace <span aria-hidden>→</span>
               </ProjectsLink>
-              <button type="button" className="suite-action suite-action--sm suite-action--quiet" onClick={onClose}>
+              <button type="button" className="suite-btn suite-btn--secondary suite-btn--sm" onClick={onClose}>
                 Close
               </button>
             </div>
