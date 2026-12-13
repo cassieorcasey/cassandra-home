@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { apps } from '../../config/apps.config';
+import { usePerfLite } from '../../hooks/usePerfLite';
 import { gardenOrigin } from '../../lib/gardenOrigin';
+import { contourRingDelay, trayDirection, type SpaceTab } from '../../lib/homeMotion';
 import { runnables, workspaceFolders, type WorkspaceFolder } from '../../tools/tools';
 import { WorkspaceFolderFace } from '../../tools/WorkspaceFolderFace';
 import type { AppId, RectSnapshot } from '../../types/os';
@@ -13,12 +15,14 @@ interface Props {
   reduced: boolean;
   running: ReadonlySet<AppId>;
   recentId: AppId | null;
+  /** Sedang kembali dari Vault lewat Constellation FLIP: lewati bloom CSS pada node Garden agar tidak bentrok dengan FLIP. */
+  fromVaultFlip?: boolean;
   onOpenVault: () => void;
   onSearch: () => void;
   onLaunchGarden: (id: AppId, origin: RectSnapshot | null) => void;
 }
 
-type SpaceTab = 'vault' | 'projects';
+const CONTOUR_RINGS = [0, 1, 2, 3, 4] as const;
 
 const FOLDER_PREVIEW: Record<WorkspaceFolder, { title: string; tag: string; desc: string }> = {
   projects: {
@@ -33,10 +37,40 @@ const FOLDER_PREVIEW: Record<WorkspaceFolder, { title: string; tag: string; desc
   },
 };
 
-export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, onLaunchGarden }: Props) {
+export function SuiteHome({ reduced, running, recentId, fromVaultFlip = false, onOpenVault, onSearch, onLaunchGarden }: Props) {
+  const lite = usePerfLite();
   const [space, setSpace] = useState<SpaceTab>('vault');
+  const [trayDir, setTrayDir] = useState<-1 | 0 | 1>(0);
   const [pickedAppId, setPickedAppId] = useState<AppId>(apps[0].id);
   const [pickedFolder, setPickedFolder] = useState<WorkspaceFolder>('projects');
+  const exploreRef = useRef<HTMLElement>(null);
+  const creatorRef = useRef<HTMLElement>(null);
+
+  const staticReveal = reduced || lite || typeof IntersectionObserver === 'undefined';
+  useEffect(() => {
+    if (staticReveal) return;
+    const targets = [exploreRef.current, creatorRef.current].filter((el): el is HTMLElement => el !== null);
+    if (targets.length === 0) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const el = entry.target as HTMLElement;
+          el.dataset.reveal = 'shown';
+          io.unobserve(el);
+        }
+      },
+      { threshold: 0.14, rootMargin: '0px 0px -36px 0px' },
+    );
+    for (const el of targets) io.observe(el);
+    return () => io.disconnect();
+  }, [staticReveal]);
+
+  const switchSpace = (next: SpaceTab) => {
+    if (next === space) return;
+    setTrayDir(trayDirection(space, next));
+    setSpace(next);
+  };
 
   const pickedApp = apps.find((a) => a.id === pickedAppId) ?? apps[0];
   const pickedAppRunning = running.has(pickedApp.id);
@@ -55,22 +89,26 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
     onLaunchGarden(pickedApp.id, origin);
   };
 
+  const revealInit = staticReveal ? 'shown' : 'pending';
+
   return (
-    <div className="suite-home">
+    <div className="suite-home" data-arrival={fromVaultFlip ? 'flip' : 'fresh'}>
       {/* Kontur mengalir penuh dari Garden turun melewati Inside the suite hingga Creator (Kerangka A + C) */}
       <div className="suite-contours" aria-hidden>
-        <i />
-        <i />
-        <i />
-        <i />
-        <i />
+        {CONTOUR_RINGS.map((ring) => (
+          <i key={ring} style={{ '--ring-delay': `${contourRingDelay(ring, CONTOUR_RINGS.length)}ms` } as CSSProperties} />
+        ))}
       </div>
 
       <section className="suite-wrap suite-hero" aria-labelledby="suite-title">
         <div className="suite-hero-copy">
           <h1 id="suite-title">
-            <span className="suite-h1-line">Your space</span>
-            <span className="suite-h1-line suite-title-accent">to explore.</span>
+            <span className="suite-h1-mask">
+              <span className="suite-h1-line">Your space</span>
+            </span>
+            <span className="suite-h1-mask">
+              <span className="suite-h1-line suite-title-accent">to explore.</span>
+            </span>
           </h1>
           <p className="suite-lead">Apps, ideas, and projects, all within reach.</p>
           <div className="suite-actions">
@@ -87,7 +125,7 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
       </section>
 
       {/* Inside the suite — Unified Space Switcher + Live Tray */}
-      <section className="suite-wrap suite-explore" aria-labelledby="explore-title">
+      <section ref={exploreRef} className="suite-wrap suite-explore" data-reveal={revealInit} aria-labelledby="explore-title">
         <div className="suite-explore-intro">
           <div>
             <p className="suite-eyebrow">Two spaces</p>
@@ -103,7 +141,7 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
               role="tab"
               aria-selected={space === 'vault'}
               className={space === 'vault' ? 'space-door is-active' : 'space-door'}
-              onClick={() => setSpace('vault')}
+              onClick={() => switchSpace('vault')}
             >
               <span className="space-door-top">
                 <span className="space-door-title">Vault</span>
@@ -120,7 +158,7 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
               role="tab"
               aria-selected={space === 'projects'}
               className={space === 'projects' ? 'space-door is-active' : 'space-door'}
-              onClick={() => setSpace('projects')}
+              onClick={() => switchSpace('projects')}
             >
               <span className="space-door-top">
                 <span className="space-door-title">Projects</span>
@@ -132,7 +170,7 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
 
           <div className="live-tray">
             {space === 'vault' ? (
-              <div key="vault" className="tray-stage">
+              <div key="vault" className="tray-stage" data-dir={trayDir}>
                 <div className="tray-apps" role="listbox" aria-label="Aplikasi di Vault">
                   {apps.map((app) => {
                     const selected = app.id === pickedApp.id;
@@ -158,7 +196,7 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
                 </div>
 
                 <div className="tray-detail-card">
-                  <div className="tray-detail-copy">
+                  <div key={pickedApp.id} className="tray-detail-copy tray-detail-swap">
                     <div className="tray-detail-head">
                       <strong>{pickedApp.name}</strong>
                       <span className={pickedAppRunning ? 'tray-detail-badge is-live' : 'tray-detail-badge'}>
@@ -192,7 +230,7 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
                 </div>
               </div>
             ) : (
-              <div key="projects" className="tray-stage">
+              <div key="projects" className="tray-stage" data-dir={trayDir}>
                 <div className="tray-folders" role="listbox" aria-label="Folder di Projects">
                   {(['projects', 'tools'] as const).map((kind) => {
                     const selected = kind === pickedFolder;
@@ -213,7 +251,7 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
                 </div>
 
                 <div className="tray-detail-card">
-                  <div className="tray-detail-copy">
+                  <div key={pickedFolder} className="tray-detail-copy tray-detail-swap">
                     <div className="tray-detail-head">
                       <strong>{folderInfo.title}</strong>
                       <span className="tray-detail-badge">{folderInfo.tag}</span>
@@ -233,7 +271,7 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
       </section>
 
       {/* Creator — 7 : 5 Balanced Rhythm (Stacked Paper Card + Right Now Card) */}
-      <section className="suite-wrap suite-creator" aria-labelledby="creator-title">
+      <section ref={creatorRef} className="suite-wrap suite-creator" data-reveal={revealInit} aria-labelledby="creator-title">
         <div className="suite-creator-grid">
           <div className="paper-stack">
             <div className="paper-stack-face">

@@ -1,10 +1,12 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { apps } from '../../config/apps.config';
 import { EASE, WINDOW_MORPH } from '../../config/motion';
 import type { AppId, RectSnapshot } from '../../types/os';
 import { Split } from '../ui/SplitText';
 import { Squiggle } from '../ui/Squiggle';
 import { usePerfLite } from '../../hooks/usePerfLite';
+import { boxTransform, cancelAnimations, IDENTITY, sameBox, type Box } from '../../lib/flip';
+import { HOME_MOTION } from '../../lib/homeMotion';
 import { followStep, lightOffset, promptFor } from '../../lib/vault';
 import { clampPos, defaultLayout, DESK_KEY, parseLayout, serializeLayout, type DeskLayout, type DeskPos } from '../../lib/desk';
 import { DeskIcon, DESK_ICON_BOX } from './DeskIcon';
@@ -30,6 +32,8 @@ interface Props {
   onLaunch: (id: AppId) => void;
   registerTile: (id: AppId, el: HTMLElement | null) => void;
   view: SuiteView;
+  fromFlip?: boolean;
+  flipFromRef?: RefObject<Map<AppId, Box> | null>;
   barShown: boolean;
   spotlight: boolean;
   onOpenVault: () => void;
@@ -66,11 +70,55 @@ function saveLayout(l: DeskLayout) {
 
 export const Launchpad = memo(LaunchpadView);
 
-function LaunchpadView({ dim, running, reduced, onLaunch, onLaunchGarden, registerTile, view, barShown, spotlight, onOpenVault, onSearch, recentId }: Props) {
+function LaunchpadView({ dim, running, reduced, onLaunch, onLaunchGarden, registerTile, view, fromFlip = false, flipFromRef, barShown, spotlight, onOpenVault, onSearch, recentId }: Props) {
   const hidden = dim !== 'none' || spotlight;
   const padRef = useRef<HTMLElement>(null);
-  useLayoutEffect(() => { padRef.current?.scrollTo(0, 0); }, [view]);
   const lite = usePerfLite();
+  useLayoutEffect(() => {
+    const pad = padRef.current;
+    pad?.scrollTo(0, 0);
+    const from = flipFromRef?.current ?? null;
+    if (flipFromRef) flipFromRef.current = null;
+    if (!pad || !from || from.size === 0 || reduced || lite || dim !== 'none') return;
+
+    const itemSelector = view === 'vault' ? '.desk-icon[data-app]' : '.garden-nodes li[data-app]';
+    const tileSelector = view === 'vault' ? '.app-card-face' : '.garden-node-mark .app-tile';
+    const labelSelector = view === 'vault' ? '.app-card-name' : '.garden-node-label';
+    let index = 0;
+
+    for (const item of pad.querySelectorAll<HTMLElement>(itemSelector)) {
+      const id = item.getAttribute('data-app') as AppId | null;
+      const fromBox = id ? from.get(id) : undefined;
+      const tile = item.querySelector<HTMLElement>(tileSelector);
+      if (!fromBox || !tile) continue;
+      const r = tile.getBoundingClientRect();
+      const toBox: Box = { left: r.left, top: r.top, width: r.width, height: r.height };
+      if (toBox.width <= 0 || toBox.height <= 0 || sameBox(fromBox, toBox)) continue;
+
+      const delay = index * HOME_MOTION.flipStepMs;
+      index += 1;
+      cancelAnimations(tile);
+      tile.animate(
+        [
+          { transform: boxTransform(toBox, fromBox), transformOrigin: '0 0' },
+          { transform: IDENTITY, transformOrigin: '0 0' },
+        ],
+        { duration: HOME_MOTION.flipMs, delay, easing: EASE, fill: 'backwards' },
+      );
+
+      const label = item.querySelector<HTMLElement>(labelSelector);
+      if (label) {
+        cancelAnimations(label);
+        label.animate(
+          [
+            { opacity: 0, transform: 'translateY(6px)' },
+            { opacity: 1, transform: 'translateY(0px)' },
+          ],
+          { duration: 240, delay: delay + 140, easing: EASE, fill: 'backwards' },
+        );
+      }
+    }
+  }, [view, reduced, lite, dim, flipFromRef]);
   const recentName = recentId ? (apps.find((a) => a.id === recentId)?.name ?? null) : null;
   // jam lokal untuk sapaan; diperbarui saat tab kembali terlihat (pagi → siang → malam)
   const [hour, setHour] = useState(() => new Date().getHours());
@@ -277,6 +325,7 @@ function LaunchpadView({ dim, running, reduced, onLaunch, onLaunchGarden, regist
           reduced={reduced}
           running={running}
           recentId={recentId}
+          fromVaultFlip={fromFlip}
           onOpenVault={onOpenVault}
           onSearch={onSearch}
           onLaunchGarden={onLaunchGarden}

@@ -112,8 +112,18 @@
 .suite-hero h1 {
   font-size: clamp(2.15rem, 3.85vw, 3.65rem);
 }
+.suite-h1-mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
 .suite-h1-line {
   display: block;
+  animation: suite-line-rise 560ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+.suite-h1-mask:nth-child(2) .suite-h1-line {
+  animation-delay: 75ms;
 }
 @media (min-width: 360px) {
   .suite-h1-line {
@@ -146,6 +156,7 @@
   font-weight: 500;
   line-height: 1.55;
   color: var(--ink-2);
+  animation: suite-soft-rise 480ms cubic-bezier(0.16, 1, 0.3, 1) 140ms backwards;
 }
 
 /* ---- Tombol pil keramik lembut (bevel tipis 1.5px) ---- */
@@ -154,6 +165,7 @@
   flex-wrap: wrap;
   gap: 12px;
   margin-top: 28px;
+  animation: suite-soft-rise 480ms cubic-bezier(0.16, 1, 0.3, 1) 210ms backwards;
 }
 .suite-action {
   display: inline-flex;
@@ -534,12 +546,41 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  animation: tray-enter 220ms var(--ease-tile);
+  animation: tray-enter 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.tray-stage[data-dir='1'] {
+  animation-name: tray-slide-right;
+  animation-duration: 240ms;
+}
+.tray-stage[data-dir='-1'] {
+  animation-name: tray-slide-left;
+  animation-duration: 240ms;
 }
 @keyframes tray-enter {
   from {
     opacity: 0;
     transform: translateY(6px);
+  }
+}
+@keyframes tray-slide-right {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+@keyframes tray-slide-left {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+}
+.tray-detail-swap {
+  animation: tray-card-swap 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes tray-card-swap {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
   }
 }
 
@@ -1012,6 +1053,83 @@
   }
 }
 
+/* ---- Koreografi masuk ("Paper Unfold & Constellation Bloom") & Scroll Reveal ("Unstacking Paper") ---- */
+@keyframes suite-contour-bloom {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-14deg) scale(0.86);
+  }
+}
+@keyframes suite-line-rise {
+  from {
+    opacity: 0;
+    transform: translateY(104%);
+  }
+}
+@keyframes suite-soft-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes suite-garden-bloom {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.86);
+  }
+}
+
+.suite-contours i {
+  animation: suite-contour-bloom 620ms cubic-bezier(0.16, 1, 0.3, 1) var(--ring-delay, 0ms) backwards;
+}
+.suite-home[data-arrival='fresh'] .garden-node {
+  animation: suite-garden-bloom 480ms cubic-bezier(0.16, 1, 0.3, 1) var(--bloom-delay, 120ms) backwards;
+}
+
+.suite-explore[data-reveal='pending'] .suite-explore-intro,
+.suite-explore[data-reveal='pending'] .switcher-shell,
+.suite-creator[data-reveal='pending'] .paper-stack-face,
+.suite-creator[data-reveal='pending'] .right-now-card {
+  opacity: 0;
+  transform: translateY(20px) scale(0.985);
+}
+.suite-explore[data-reveal='shown'] .suite-explore-intro,
+.suite-explore[data-reveal='shown'] .switcher-shell,
+.suite-creator[data-reveal='shown'] .paper-stack-face,
+.suite-creator[data-reveal='shown'] .right-now-card {
+  transition:
+    opacity 520ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.suite-explore[data-reveal='shown'] .switcher-shell {
+  transition-delay: 70ms;
+}
+.suite-creator[data-reveal='shown'] .right-now-card {
+  transition-delay: 90ms;
+}
+/* Unstacking Paper: lapisan belakang kartu Creator tergelincir keluar saat masuk viewport */
+.suite-creator[data-reveal='pending'] .paper-stack::before,
+.suite-creator[data-reveal='pending'] .paper-stack::after {
+  opacity: 0;
+  transform: translate(0px, 0px) rotate(0deg);
+}
+.suite-creator[data-reveal='shown'] .paper-stack::before {
+  transition:
+    transform 560ms cubic-bezier(0.16, 1, 0.3, 1) 140ms,
+    opacity 420ms ease 140ms;
+}
+.suite-creator[data-reveal='shown'] .paper-stack::after {
+  transition:
+    transform 520ms cubic-bezier(0.16, 1, 0.3, 1) 90ms,
+    opacity 380ms ease 90ms;
+}
+@media (hover: hover) and (pointer: fine) {
+  .suite-creator[data-reveal='shown'] .paper-stack:hover::before,
+  .suite-creator[data-reveal='shown'] .paper-stack:hover::after {
+    transition-delay: 0ms;
+  }
+}
+
 /* ---- Reduced motion, lite, contrast, forced colors ---- */
 @media (prefers-reduced-motion: reduce) {
   .garden-preview,
@@ -1024,10 +1142,20 @@
   .tray-folder-btn,
   .kbd-keycap,
   .paper-stack::before,
-  .paper-stack::after {
+  .paper-stack::after,
+  .suite-explore-intro,
+  .switcher-shell,
+  .paper-stack-face,
+  .right-now-card {
     transition: none;
   }
-  .tray-stage {
+  .suite-contours i,
+  .suite-h1-line,
+  .suite-lead,
+  .suite-actions,
+  .suite-home[data-arrival='fresh'] .garden-node,
+  .tray-stage,
+  .tray-detail-swap {
     animation: none;
   }
   .garden-node:hover .garden-node-mark,
@@ -1045,6 +1173,15 @@
 }
 :root[data-perf='lite'] .suite-contours i:nth-child(-n + 2) {
   display: none;
+}
+:root[data-perf='lite'] .suite-contours i,
+:root[data-perf='lite'] .suite-h1-line,
+:root[data-perf='lite'] .suite-lead,
+:root[data-perf='lite'] .suite-actions,
+:root[data-perf='lite'] .suite-home[data-arrival='fresh'] .garden-node,
+:root[data-perf='lite'] .tray-stage,
+:root[data-perf='lite'] .tray-detail-swap {
+  animation: none;
 }
 :root[data-perf='lite'] .garden-node-mark {
   transition: none;

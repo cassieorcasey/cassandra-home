@@ -19,7 +19,8 @@ import { clampRatio, EVEN, screenFrame, screenLayout, screenShift, splitLines, t
 import { clampPage, nextPageFromSwipe, pageCount, pageOf, screenCapacity, tabSlotRect, TB_ICON } from './lib/taskbar';
 import { Icon } from './components/ui/Icon';
 import { EASE, EASE_ARR, SCREEN_MS } from './config/motion';
-import { cancelAnimations } from './lib/flip';
+import { cancelAnimations, type Box } from './lib/flip';
+import { inViewport } from './lib/homeMotion';
 import { probeBusy } from './lib/perfProbe';
 import { clearExitOnRestore } from './lib/leave';
 import { focusAfterPaint } from './lib/focusAfterPaint';
@@ -50,7 +51,39 @@ export default function App() {
   const lite = usePerfLite(); // perangkat lambat: jendela tetap beranimasi, ikon terbang dilewati
   const [spotlight, setSpotlight] = useState(false);
 
-  const [view, setView] = useState<SuiteView>('home');
+  const [viewState, setViewState] = useState<{ view: SuiteView; flipped: boolean }>({ view: 'home', flipped: false });
+  const { view } = viewState;
+  const flipFromRef = useRef<Map<AppId, Box> | null>(null);
+  const captureConstellation = (fromView: SuiteView): Map<AppId, Box> | null => {
+    if (reduced || lite) return null;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const collect = (selector: string, attr: string) => {
+      const map = new Map<AppId, Box>();
+      for (const el of document.querySelectorAll<HTMLElement>(selector)) {
+        const id = el.closest<HTMLElement>(`[${attr}]`)?.getAttribute(attr) as AppId | null;
+        if (!id) continue;
+        const r = el.getBoundingClientRect();
+        const box: Box = { left: r.left, top: r.top, width: r.width, height: r.height };
+        if (inViewport(box, vw, vh)) map.set(id, box);
+      }
+      return map;
+    };
+    const boxes =
+      fromView === 'home'
+        ? (() => {
+            const garden = collect('.garden-nodes li[data-app] .garden-node-mark .app-tile', 'data-app');
+            return garden.size > 0 ? garden : collect('.tray-apps [data-tray-app] .app-tile', 'data-tray-app');
+          })()
+        : collect('.desk-icon[data-app] .app-card-face', 'data-app');
+    return boxes.size > 0 ? boxes : null;
+  };
+  const switchView = useStable((next: SuiteView) => {
+    if (next === view) return;
+    const captured = captureConstellation(view);
+    flipFromRef.current = captured;
+    setViewState({ view: next, flipped: captured !== null });
+  });
   const spotlightOpener = useRef<HTMLElement | null>(null);
   const openSpotlight = useStable(() => {
     spotlightOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -480,7 +513,8 @@ export default function App() {
   // callback stabil untuk Launchpad & TaskBar (keduanya ber-memo)
   const launchFromCard = useStable((id: AppId) => launch(id, null));
   const launchFromGarden = useStable((id: AppId, origin: RectSnapshot | null) => {
-    setView('vault');
+    flipFromRef.current = null;
+    setViewState({ view: 'vault', flipped: false });
     launch(id, origin, 'garden');
     focusAfterPaint(`.stage-window[data-app="${id}"] .tl-min`);
   });
@@ -508,10 +542,10 @@ export default function App() {
       <div id="safe-probe" aria-hidden />
 
       {/* sebelum Launchpad: Tab pertama jatuh ke pengalih ruang; di luar .launchpad, jadi tidak ikut inert */}
-      <Island space={view} onSelect={setView} reduced={reduced} blocked={spotlight} />
-      <Launchpad dim={dim} view={view} barShown={tabs.length > 0 && dock.shown} running={running} reduced={reduced}
+      <Island space={view} onSelect={switchView} reduced={reduced} blocked={spotlight} />
+      <Launchpad dim={dim} view={view} fromFlip={viewState.flipped} flipFromRef={flipFromRef} barShown={tabs.length > 0 && dock.shown} running={running} reduced={reduced}
         onLaunch={launchFromCard} onLaunchGarden={launchFromGarden} registerTile={wm.registerTileElement} spotlight={spotlight}
-        onOpenVault={() => { setView('vault'); focusAfterPaint('.island [aria-pressed="true"]'); }}
+        onOpenVault={() => { switchView('vault'); focusAfterPaint('.island [aria-pressed="true"]'); }}
         onSearch={openSpotlight} recentId={recentId} />
 
       {/* lapisan geser layar: semua jendela ikut offset seret; posisi tetap (fixed) jendela tidak berubah */}

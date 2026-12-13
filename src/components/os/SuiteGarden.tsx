@@ -1,6 +1,8 @@
+import type { CSSProperties } from 'react';
 import { useGardenMotion } from '../../hooks/useGardenMotion';
 import { apps } from '../../config/apps.config';
 import { gardenOrigin } from '../../lib/gardenOrigin';
+import { gardenBloomDelay } from '../../lib/homeMotion';
 import type { AppId, RectSnapshot } from '../../types/os';
 import { GardenNode } from './GardenNode';
 import { AppTile } from '../ui/AppTile';
@@ -19,7 +21,11 @@ export function SuiteGarden({ reduced, running, onLaunch }: Props) {
         {apps.map((app) => {
           const active = running.has(app.id);
           return (
-            <li key={app.id} data-app={app.id}>
+            <li
+              key={app.id}
+              data-app={app.id}
+              style={{ '--bloom-delay': `${gardenBloomDelay(app.id)}ms` } as CSSProperties}
+            >
               <GardenNode
                 app={app}
                 running={active}
