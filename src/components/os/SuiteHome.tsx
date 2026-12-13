@@ -75,14 +75,14 @@ export function SuiteHome({ reduced }: Props) {
           <p className="suite-eyebrow">Cassandra Su Karpathy</p>
           <h1 id="suite-title">
             <span className="suite-h1-mask">
-              <span className="suite-h1-line">Browser-native tools,</span>
+              <span className="suite-h1-line">Browser tools,</span>
             </span>
             <span className="suite-h1-mask">
               <span className="suite-h1-line suite-title-accent">built to run locally.</span>
             </span>
           </h1>
           <p className="suite-lead">
-            Local-first Python &amp; TypeScript utilities running directly in your browser — fast, private, and calm to use.
+            Python &amp; TypeScript utilities running directly in your browser. Fast, private, and offline by default.
           </p>
           <div className="suite-actions">
             <button type="button" className="suite-action suite-action--primary" onClick={copyEmail}>
