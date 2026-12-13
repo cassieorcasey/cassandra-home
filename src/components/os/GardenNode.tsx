@@ -13,8 +13,7 @@ export function GardenNode({ app, running, onLaunch }: Props) {
   return (
     <button
       type="button"
-      className="garden-node mag-item"
-      data-cursor={running ? 'Focus' : 'Open'}
+      className="garden-node"
       aria-describedby={details}
       onClick={(event) => onLaunch(event.currentTarget)}
     >

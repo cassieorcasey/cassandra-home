@@ -74,10 +74,10 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
           </h1>
           <p className="suite-lead">Apps, ideas, and projects, all within reach.</p>
           <div className="suite-actions">
-            <button type="button" className="suite-action suite-action--primary mag-item" data-cursor="Open" onClick={onOpenVault}>
+            <button type="button" className="suite-action suite-action--primary" onClick={onOpenVault}>
               Open Vault <span aria-hidden>→</span>
             </button>
-            <ProjectsLink className="suite-action mag-item" reduced={reduced}>
+            <ProjectsLink className="suite-action" reduced={reduced}>
               Explore Projects
             </ProjectsLink>
           </div>
@@ -95,14 +95,13 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
           <span className="suite-explore-hint">Pick one to peek inside</span>
         </div>
 
-        <div className="switcher-shell specular-card">
+        <div className="switcher-shell">
           <div className="switcher-doors" role="tablist" aria-label="Pilih ruang suite">
             <button
               type="button"
               role="tab"
               aria-selected={space === 'vault'}
               className={space === 'vault' ? 'space-door is-active' : 'space-door'}
-              data-cursor="Switch"
               onClick={() => setSpace('vault')}
             >
               <span className="space-door-top">
@@ -120,7 +119,6 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
               role="tab"
               aria-selected={space === 'projects'}
               className={space === 'projects' ? 'space-door is-active' : 'space-door'}
-              data-cursor="Switch"
               onClick={() => setSpace('projects')}
             >
               <span className="space-door-top">
@@ -145,7 +143,6 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
                         role="option"
                         aria-selected={selected}
                         data-tray-app={app.id}
-                        data-cursor="Peek"
                         className={selected ? 'tray-chip-btn is-selected' : 'tray-chip-btn'}
                         onClick={() => setPickedAppId(app.id)}
                       >
@@ -172,8 +169,7 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
                   <div className="tray-detail-actions">
                     <button
                       type="button"
-                      className="suite-action suite-action--primary suite-action--sm mag-item"
-                      data-cursor={pickedAppRunning ? 'Focus' : 'Launch'}
+                      className="suite-action suite-action--primary suite-action--sm"
                       onClick={(event) => {
                         const tile = event.currentTarget
                           .closest('.live-tray')
@@ -185,8 +181,7 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
                     </button>
                     <button
                       type="button"
-                      className="suite-action suite-action--sm mag-item"
-                      data-cursor="Open"
+                      className="suite-action suite-action--sm"
                       onClick={onOpenVault}
                     >
                       Explore Vault <span aria-hidden>→</span>
@@ -205,7 +200,6 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
                         type="button"
                         role="option"
                         aria-selected={selected}
-                        data-cursor="Peek"
                         className={selected ? 'tray-folder-btn is-selected' : 'tray-folder-btn'}
                         onClick={() => setPickedFolder(kind)}
                       >
@@ -225,7 +219,7 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
                     <p>{folderInfo.desc}</p>
                   </div>
                   <div className="tray-detail-actions">
-                    <ProjectsLink className="suite-action suite-action--primary suite-action--sm mag-item" reduced={reduced}>
+                    <ProjectsLink className="suite-action suite-action--primary suite-action--sm" reduced={reduced}>
                       Explore Projects <span aria-hidden>→</span>
                     </ProjectsLink>
                   </div>
@@ -240,7 +234,7 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
       <section className="suite-wrap suite-creator" aria-labelledby="creator-title">
         <div className="suite-creator-grid">
           <div className="paper-stack">
-            <div className="paper-stack-face specular-card">
+            <div className="paper-stack-face">
               <div className="paper-stack-body">
                 <p className="suite-eyebrow">The person behind the suite</p>
                 <h2 id="creator-title">
@@ -254,7 +248,7 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
             </div>
           </div>
 
-          <aside className="right-now-card specular-card" aria-label="Status suite saat ini">
+          <aside className="right-now-card" aria-label="Status suite saat ini">
             <div className="right-now-top">
               <div className="right-now-head">
                 <span className="suite-eyebrow">Right now</span>
@@ -276,7 +270,7 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
                 <div className="right-now-row">
                   <dt>Jump to any app</dt>
                   <dd>
-                    <button type="button" className="kbd-keycap mag-item" data-cursor="Search" onClick={onSearch} aria-label="Buka pencarian Spotlight">
+                    <button type="button" className="kbd-keycap" onClick={onSearch} aria-label="Buka pencarian Spotlight">
                       ⌘ K
                     </button>
                   </dd>

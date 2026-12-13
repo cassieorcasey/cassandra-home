@@ -11,7 +11,6 @@ import { Island } from './components/os/Island';
 import { Launchpad, type LaunchpadDim } from './components/os/Launchpad';
 import { SpotlightModal } from './components/os/SpotlightModal';
 import { StageWindow, type Placement } from './components/os/StageWindow';
-import { StudioCursor } from './components/os/StudioCursor';
 import { TaskBar } from './components/os/TaskBar';
 import { IconFlight, type IconFlightSpec } from './components/stage/IconFlight';
 import { stageRect, useViewport } from './hooks/useViewport';
@@ -668,7 +667,6 @@ export default function App() {
           />
         )}
       </AnimatePresence>
-      <StudioCursor reduced={reduced} />
     </MotionConfig>
   );
 }

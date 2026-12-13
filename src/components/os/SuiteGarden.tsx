@@ -33,7 +33,7 @@ export function SuiteGarden({ reduced, running, onLaunch }: Props) {
                   onLaunch(app.id, origin);
                 }}
               />
-              <div className="garden-preview specular-card">
+              <div className="garden-preview">
                 <div className="garden-preview-heading">
                   <AppTile id={app.id} size={24} />
                   <strong>{app.name}</strong>
@@ -42,7 +42,6 @@ export function SuiteGarden({ reduced, running, onLaunch }: Props) {
                 <p>{app.tagline}</p>
                 <button
                   type="button"
-                  data-cursor={active ? 'Focus' : 'Launch'}
                   onClick={(event) => {
                     const node = event.currentTarget.closest('li')?.querySelector<HTMLButtonElement>('.garden-node');
                     const origin =

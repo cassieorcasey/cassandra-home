@@ -2,7 +2,6 @@ import { useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { islandReserve, MOBILE_MAX } from '../hooks/useViewport';
 import { Island } from '../components/os/Island';
-import { StudioCursor } from '../components/os/StudioCursor';
 import { boxTransform, cancelAnimations, IDENTITY, type Box } from '../lib/flip';
 import { clearExitOnRestore } from '../lib/leave';
 import { usePerfLite } from '../hooks/usePerfLite';
@@ -405,7 +404,7 @@ export function ToolsDesktop() {
   const folderRect: Rect = { x: Math.round((vp.w - folderW) / 2), y: Math.max(folderTop, Math.round((vp.h - folderH) / 2)), w: folderW, h: folderH };
 
   const folderButton = (kind: Folder, label: string, cls: string) => (
-    <button type="button" className={cls} data-folder={kind} data-cursor="Open" onClick={(e) => openFolder(kind, e.currentTarget)} aria-haspopup="dialog" aria-label={kind === 'tools' ? 'Folder Python Tools' : 'Folder Projects'}>
+    <button type="button" className={cls} data-folder={kind} onClick={(e) => openFolder(kind, e.currentTarget)} aria-haspopup="dialog" aria-label={kind === 'tools' ? 'Folder Python Tools' : 'Folder Projects'}>
       <span className="tools-folder-card" aria-hidden>
         <FolderIcon kind={kind} />
       </span>
@@ -500,7 +499,6 @@ export function ToolsDesktop() {
           onExited={folderExited}
         />
       )}
-      <StudioCursor reduced={reduced} />
     </>
   );
 }
