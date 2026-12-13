@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { EASE_ARR } from '../../config/motion';
 import type { ProjectId } from '../../tools/projects';
+import { ProjectTile } from '../../tools/ProjectTile';
 import { ProjectsLink } from './ProjectsLink';
 
 interface Props {
@@ -10,46 +11,45 @@ interface Props {
   onSelectTool: (id: ProjectId) => void;
 }
 
-interface ShowcaseMeta {
+interface StageMeta {
   id: ProjectId;
   label: string;
   kicker: string;
-  title: string;
-  description: string;
-  tags: readonly [string, string];
+  hook: string;
+  sessionTitle: string;
+  statusBadge: string;
 }
 
-const SHOWCASE_ORDER: readonly ProjectId[] = ['localkey', 'ideavault', 'calculator'];
+const STAGE_ORDER: readonly ProjectId[] = ['localkey', 'ideavault', 'calculator'];
 
-const SHOWCASE_ITEMS: Record<ProjectId, ShowcaseMeta> = {
+const STAGE_ITEMS: Record<ProjectId, StageMeta> = {
   localkey: {
     id: 'localkey',
     label: 'LocalKey',
     kicker: '01 · SECURITY',
-    title: 'LocalKey',
-    description:
-      'Generate strong passwords right on your device without sending anything online. Weak patterns are filtered out automatically before you copy.',
-    tags: ['Python Web Worker', 'Zero network calls'],
+    hook: 'Generate strong passwords locally and inspect their strength before copying.',
+    sessionTitle: 'localkey · offline session',
+    statusBadge: '0 network calls',
   },
   ideavault: {
     id: 'ideavault',
     label: 'IdeaVault',
     kicker: '02 · NOTES',
-    title: 'IdeaVault',
-    description:
-      'Capture scattered thoughts quickly with zero setup or logins. When you are ready, turn rough lines into clean notes and visual branches.',
-    tags: ['Local-first storage', 'Markdown + mind map'],
+    hook: 'Jot down quick thoughts and watch them branch into structured note cards.',
+    sessionTitle: 'ideavault · local workspace',
+    statusBadge: '0 network calls',
   },
   calculator: {
     id: 'calculator',
     label: 'Calculator',
     kicker: '03 · MATH',
-    title: 'Calculator',
-    description:
-      'Write everyday math or scientific formulas naturally and see answers immediately. Powered by a dedicated safe parser instead of risky eval shortcuts.',
-    tags: ['Zero-eval parser', 'Live Deg / Rad'],
+    hook: 'Evaluate scientific expressions safely with live results on a running tape.',
+    sessionTitle: 'calculator · ast engine',
+    statusBadge: '0 network calls',
   },
 };
+
+/* ============ LocalKey Two-Way Stage ============ */
 
 const CHAR_SETS = {
   upper: 'ABCDEFGHJKLMNPQRSTUVWXYZ',
@@ -72,7 +72,6 @@ function buildSamplePassword(length: number, rules: Record<CharRule, boolean>, s
   const pool = active.map((k) => CHAR_SETS[k]).join('') || CHAR_SETS.lower;
   const out: string[] = [];
 
-  // Pastikan setiap kelompok aktif muncul minimal sekali
   let state = (seed * 1664525 + 1013904223) >>> 0;
   const nextRand = () => {
     state = (state * 1664525 + 1013904223) >>> 0;
@@ -95,7 +94,14 @@ function buildSamplePassword(length: number, rules: Record<CharRule, boolean>, s
   return out.slice(0, length).join('');
 }
 
-function LocalKeyWidget() {
+function hasAdjacentRepeat(value: string): boolean {
+  for (let i = 1; i < value.length; i++) {
+    if (value[i] === value[i - 1]) return true;
+  }
+  return false;
+}
+
+function LocalKeyStage() {
   const [length, setLength] = useState<number>(16);
   const [seed, setSeed] = useState<number>(42);
   const [rules, setRules] = useState<Record<CharRule, boolean>>({
@@ -105,9 +111,30 @@ function LocalKeyWidget() {
     symbols: true,
   });
 
-  const activeCount = (Object.keys(rules) as CharRule[]).filter((k) => rules[k]).length;
+  const activeKeys = (Object.keys(rules) as CharRule[]).filter((k) => rules[k]);
+  const activeCount = activeKeys.length;
+  const poolSize = activeKeys.reduce((sum, key) => sum + CHAR_SETS[key].length, 0);
   const password = useMemo(() => buildSamplePassword(length, rules, seed), [length, rules, seed]);
-  const strength = length >= 16 && activeCount >= 3 ? 'Strong' : length >= 12 && activeCount >= 2 ? 'Good' : 'Fair';
+  const entropyBits = Math.round(length * Math.log2(Math.max(poolSize, 2)));
+  const noRepeats = !hasAdjacentRepeat(password);
+
+  const segments =
+    entropyBits >= 88 && length >= 16 && activeCount >= 3
+      ? 4
+      : entropyBits >= 64 && length >= 12 && activeCount >= 2
+        ? 3
+        : entropyBits >= 44 && length >= 10
+          ? 2
+          : 1;
+
+  const strengthLabel = segments === 4 ? 'Strong' : segments === 3 ? 'Good' : segments === 2 ? 'Fair' : 'Weak';
+
+  const auditChecks = [
+    { id: 'len', label: 'Length at least 16 characters', ok: length >= 16 },
+    { id: 'mix', label: '3+ character classes enabled', ok: activeCount >= 3 },
+    { id: 'seq', label: 'No adjacent duplicate characters', ok: noRepeats },
+    { id: 'loc', label: 'Validated strictly on this device', ok: true },
+  ];
 
   const toggleRule = (key: CharRule) => {
     setRules((prev) => {
@@ -117,231 +144,409 @@ function LocalKeyWidget() {
   };
 
   return (
-    <div className="pad-widget" aria-label="LocalKey interactive preview">
-      <div className="pad-widget-head">
-        <span className="pad-widget-title">LocalKey Preview</span>
-        <span className="pad-widget-badge" data-strength={strength.toLowerCase()}>
-          {strength}
-        </span>
-      </div>
+    <div className="stage-split">
+      <div className="stage-panel-controls" aria-label="LocalKey controls">
+        <div className="stage-panel-head">
+          <span className="stage-panel-label">Controls</span>
+          <span className="stage-panel-hint">Adjust length or character sets</span>
+        </div>
 
-      <div className="pad-lk-output">
-        <code className="pad-lk-pass">{password}</code>
-        <button
-          type="button"
-          className="pad-mini-btn"
-          onClick={() => setSeed((s) => s + 17)}
-          aria-label="Generate another sample password"
-        >
-          Refresh
-        </button>
-      </div>
+        <div className="stage-lk-output">
+          <code className="stage-lk-pass">{password}</code>
+          <button
+            type="button"
+            className="stage-mini-btn"
+            onClick={() => setSeed((s) => s + 19)}
+            aria-label="Generate a new sample password"
+          >
+            Refresh
+          </button>
+        </div>
 
-      <div className="pad-lk-lengths" role="group" aria-label="Password length">
-        <span className="pad-field-label">Length</span>
-        <div className="pad-pill-row">
-          {[12, 16, 24].map((len) => (
-            <button
-              key={len}
-              type="button"
-              className="pad-chip"
-              aria-pressed={length === len}
-              onClick={() => setLength(len)}
-            >
-              {len}
-            </button>
-          ))}
+        <div className="stage-slider-group">
+          <div className="stage-slider-row">
+            <label htmlFor="stage-lk-length" className="stage-field-label">
+              Length
+            </label>
+            <span className="stage-slider-val">{length} chars</span>
+          </div>
+          <input
+            id="stage-lk-length"
+            type="range"
+            className="stage-slider"
+            min={8}
+            max={32}
+            value={length}
+            onChange={(event) => setLength(Number(event.target.value))}
+          />
+        </div>
+
+        <div className="stage-rules-block">
+          <span className="stage-field-label">Character sets</span>
+          <div className="stage-lk-rules" role="group" aria-label="Character sets">
+            {RULE_LABELS.map((rule) => (
+              <button
+                key={rule.id}
+                type="button"
+                className="stage-chip"
+                aria-pressed={rules[rule.id]}
+                onClick={() => toggleRule(rule.id)}
+              >
+                {rule.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      <div className="pad-lk-rules" role="group" aria-label="Character sets">
-        {RULE_LABELS.map((rule) => (
-          <button
-            key={rule.id}
-            type="button"
-            className="pad-chip"
-            aria-pressed={rules[rule.id]}
-            onClick={() => toggleRule(rule.id)}
-          >
-            {rule.label}
-          </button>
-        ))}
-      </div>
+      <div className="stage-panel-proof" aria-label="Pattern and entropy audit">
+        <div className="proof-card">
+          <div className="proof-head">
+            <span className="proof-title">Pattern &amp; Entropy Audit</span>
+            <span className="proof-badge" data-level={strengthLabel.toLowerCase()}>
+              {strengthLabel} · ~{entropyBits} bits
+            </span>
+          </div>
 
-      <p className="pad-widget-foot">Validated offline · 0 network requests</p>
+          <div
+            className="audit-segments"
+            role="meter"
+            aria-label="Password strength"
+            aria-valuemin={1}
+            aria-valuemax={4}
+            aria-valuenow={segments}
+            aria-valuetext={strengthLabel}
+          >
+            {[1, 2, 3, 4].map((step) => (
+              <span key={step} className="audit-seg" data-filled={step <= segments} />
+            ))}
+          </div>
+
+          <ul className="audit-list">
+            {auditChecks.map((check) => (
+              <li key={check.id} className="audit-item" data-ok={check.ok}>
+                <span className="audit-mark" aria-hidden>
+                  {check.ok ? '✓' : '·'}
+                </span>
+                <span>{check.label}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
     </div>
   );
 }
 
-const IDEA_PRESETS = [
-  { title: 'Offline Reading Notes', branches: ['Local storage', 'Clean Markdown', 'Export anytime'] },
-  { title: 'Study Outline', branches: ['Core concepts', 'Practice problems', 'Summary sheet'] },
-  { title: 'Decision Checklist', branches: ['Assumptions', 'Trade-offs', 'Next steps'] },
-] as const;
+/* ============ IdeaVault Two-Way Stage ============ */
 
-function IdeaVaultWidget() {
-  const [selectedPreset, setSelectedPreset] = useState<number>(0);
+interface IdeaPreset {
+  id: string;
+  label: string;
+  root: string;
+  nodes: readonly string[];
+}
+
+const IDEA_PRESETS: readonly IdeaPreset[] = [
+  {
+    id: 'research',
+    label: 'Research Notes',
+    root: 'Applied Math Notes',
+    nodes: ['Define core assumptions', 'Run local check', 'Export clean Markdown'],
+  },
+  {
+    id: 'study',
+    label: 'Study Outline',
+    root: 'Linear Algebra Review',
+    nodes: ['Eigenvalues intuition', 'Matrix decomposition', 'Practice sheet'],
+  },
+  {
+    id: 'decision',
+    label: 'Decision Log',
+    root: 'Tooling Trade-offs',
+    nodes: ['Keep zero backend', 'Run Python in Worker', 'Store drafts offline'],
+  },
+];
+
+function IdeaVaultStage() {
+  const [presetIndex, setPresetIndex] = useState<number>(0);
+  const [nodes, setNodes] = useState<string[]>([...IDEA_PRESETS[0].nodes]);
   const [draft, setDraft] = useState<string>('');
-  const [customBranches, setCustomBranches] = useState<string[]>([]);
 
-  const preset = IDEA_PRESETS[selectedPreset];
-  const branches = [...preset.branches, ...customBranches].slice(-4);
+  const preset = IDEA_PRESETS[presetIndex];
+
+  const choosePreset = (idx: number) => {
+    setPresetIndex(idx);
+    setNodes([...IDEA_PRESETS[idx].nodes]);
+    setDraft('');
+  };
 
   const handleAdd = (event: FormEvent) => {
     event.preventDefault();
     const cleaned = draft.trim();
     if (!cleaned) return;
-    setCustomBranches((prev) => [...prev.slice(-1), cleaned]);
+    setNodes((prev) => [...prev.slice(-3), cleaned]);
     setDraft('');
   };
 
+  const removeNode = (idx: number) => {
+    setNodes((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== idx)));
+  };
+
   return (
-    <div className="pad-widget" aria-label="IdeaVault interactive preview">
-      <div className="pad-widget-head">
-        <span className="pad-widget-title">IdeaVault Preview</span>
-        <span className="pad-widget-meta">Local notes</span>
-      </div>
+    <div className="stage-split">
+      <div className="stage-panel-controls" aria-label="IdeaVault note editor">
+        <div className="stage-panel-head">
+          <span className="stage-panel-label">Quick Capture</span>
+          <span className="stage-panel-hint">Pick a preset or add a note</span>
+        </div>
 
-      <form className="pad-iv-form" onSubmit={handleAdd}>
-        <label htmlFor="iv-preview-input" className="sr-only">
-          Add a quick branch note
-        </label>
-        <input
-          id="iv-preview-input"
-          type="text"
-          className="pad-iv-input"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="Type a quick thought and press Enter…"
-          maxLength={42}
-        />
-        <button type="submit" className="pad-mini-btn">
-          Add
-        </button>
-      </form>
+        <div className="stage-pill-row" role="group" aria-label="Note presets">
+          {IDEA_PRESETS.map((item, idx) => (
+            <button
+              key={item.id}
+              type="button"
+              className="stage-chip"
+              aria-pressed={presetIndex === idx}
+              onClick={() => choosePreset(idx)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
 
-      <div className="pad-pill-row" role="group" aria-label="Sample note topics">
-        {IDEA_PRESETS.map((item, idx) => (
-          <button
-            key={item.title}
-            type="button"
-            className="pad-chip"
-            aria-pressed={selectedPreset === idx}
-            onClick={() => {
-              setSelectedPreset(idx);
-              setCustomBranches([]);
-            }}
-          >
-            {item.title.split(' ')[0]}
+        <form className="stage-iv-form" onSubmit={handleAdd}>
+          <label htmlFor="stage-iv-input" className="sr-only">
+            Add a note node
+          </label>
+          <input
+            id="stage-iv-input"
+            type="text"
+            className="stage-iv-input"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Write a quick note and press Enter…"
+            maxLength={44}
+          />
+          <button type="submit" className="stage-mini-btn stage-mini-btn--solid">
+            Add
           </button>
-        ))}
-      </div>
+        </form>
 
-      <div className="pad-iv-tree">
-        <span className="pad-iv-root">{preset.title}</span>
-        <ul className="pad-iv-branches">
-          {branches.map((branch) => (
-            <li key={branch}>{branch}</li>
+        <ul className="stage-iv-drafts" aria-label="Captured thoughts">
+          {nodes.map((text, idx) => (
+            <li key={`${preset.id}-${idx}-${text}`} className="stage-iv-draft-row">
+              <span className="stage-iv-draft-text">{text}</span>
+              <button
+                type="button"
+                className="stage-iv-remove"
+                onClick={() => removeNode(idx)}
+                disabled={nodes.length <= 1}
+                aria-label={`Remove ${text}`}
+              >
+                ×
+              </button>
+            </li>
           ))}
         </ul>
+      </div>
+
+      <div className="stage-panel-proof" aria-label="Connected idea nodes">
+        <div className="proof-card">
+          <div className="proof-head">
+            <span className="proof-title">Connected Idea Nodes</span>
+            <span className="proof-meta">{nodes.length} linked</span>
+          </div>
+
+          <div className="iv-graph">
+            <div className="iv-graph-root">
+              <span className="iv-root-dot" aria-hidden />
+              <span>{preset.root}</span>
+            </div>
+
+            <ul className="iv-node-list">
+              {nodes.map((node, idx) => (
+                <li key={`${preset.id}-node-${idx}-${node}`} className="iv-node-card">
+                  <span className="iv-node-index">0{idx + 1}</span>
+                  <span className="iv-node-label">{node}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
       </div>
     </div>
   );
 }
 
-interface CalcSample {
+/* ============ Calculator Two-Way Stage ============ */
+
+interface CalcFormula {
+  id: string;
   expr: string;
   deg: string;
   rad: string;
 }
 
-const CALC_SAMPLES: readonly CalcSample[] = [
-  { expr: '2sin(30) + √16', deg: '5', rad: '2.0239' },
-  { expr: 'cos(60) + 1/2', deg: '1', rad: '−0.4524' },
-  { expr: 'log(100) × 4', deg: '8', rad: '8' },
-  { expr: 'π × 3²', deg: '28.2743', rad: '28.2743' },
+interface TapeEntry {
+  id: number;
+  expr: string;
+  angle: 'DEG' | 'RAD';
+  result: string;
+}
+
+const CALC_FORMULAS: readonly CalcFormula[] = [
+  { id: 'f1', expr: '2sin(30) + √16', deg: '5', rad: '2.0239' },
+  { id: 'f2', expr: 'cos(60) + 1/2', deg: '1', rad: '−0.4524' },
+  { id: 'f3', expr: 'log(100) × 4', deg: '8', rad: '8' },
+  { id: 'f4', expr: 'π × 3²', deg: '28.2743', rad: '28.2743' },
+  { id: 'f5', expr: 'tan(45) + 2³', deg: '9', rad: '9.6198' },
+  { id: 'f6', expr: '√144 ÷ 3', deg: '4', rad: '4' },
 ];
 
-function CalculatorWidget() {
+function CalculatorStage() {
   const [angle, setAngle] = useState<'deg' | 'rad'>('deg');
-  const [sampleIndex, setSampleIndex] = useState<number>(0);
-  const current = CALC_SAMPLES[sampleIndex];
+  const [activeId, setActiveId] = useState<string>(CALC_FORMULAS[0].id);
+  const [nextId, setNextId] = useState<number>(2);
+  const [tape, setTape] = useState<TapeEntry[]>([
+    { id: 1, expr: CALC_FORMULAS[0].expr, angle: 'DEG', result: CALC_FORMULAS[0].deg },
+  ]);
+
+  const runFormula = (formula: CalcFormula, mode: 'deg' | 'rad' = angle) => {
+    const result = mode === 'deg' ? formula.deg : formula.rad;
+    const entry: TapeEntry = {
+      id: nextId,
+      expr: formula.expr,
+      angle: mode === 'deg' ? 'DEG' : 'RAD',
+      result,
+    };
+    setActiveId(formula.id);
+    setNextId((n) => n + 1);
+    setTape((prev) => [entry, ...prev].slice(0, 5));
+  };
+
+  const switchAngle = (nextAngle: 'deg' | 'rad') => {
+    if (nextAngle === angle) return;
+    setAngle(nextAngle);
+    const current = CALC_FORMULAS.find((f) => f.id === activeId) ?? CALC_FORMULAS[0];
+    runFormula(current, nextAngle);
+  };
 
   return (
-    <div className="pad-widget" aria-label="Calculator interactive preview">
-      <div className="pad-widget-head">
-        <span className="pad-widget-title">Calculator Preview</span>
-        <button
-          type="button"
-          className="pad-chip"
-          aria-pressed={angle === 'rad'}
-          onClick={() => setAngle((prev) => (prev === 'deg' ? 'rad' : 'deg'))}
-          aria-label={`Switch angle mode, currently ${angle.toUpperCase()}`}
-        >
-          {angle.toUpperCase()}
-        </button>
+    <div className="stage-split">
+      <div className="stage-panel-controls" aria-label="Calculator formula deck">
+        <div className="stage-panel-head">
+          <span className="stage-panel-label">Expressions</span>
+          <div className="stage-angle-toggle" role="group" aria-label="Angle mode">
+            <button
+              type="button"
+              className="stage-chip stage-chip--compact"
+              aria-pressed={angle === 'deg'}
+              onClick={() => switchAngle('deg')}
+            >
+              DEG
+            </button>
+            <button
+              type="button"
+              className="stage-chip stage-chip--compact"
+              aria-pressed={angle === 'rad'}
+              onClick={() => switchAngle('rad')}
+            >
+              RAD
+            </button>
+          </div>
+        </div>
+
+        <p className="stage-calc-hint">Press any formula to evaluate and log a new line on the tape.</p>
+
+        <div className="stage-calc-grid" role="group" aria-label="Scientific formulas">
+          {CALC_FORMULAS.map((formula) => (
+            <button
+              key={formula.id}
+              type="button"
+              className="stage-calc-key"
+              aria-pressed={activeId === formula.id}
+              onClick={() => runFormula(formula)}
+            >
+              {formula.expr}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="pad-calc-screen" aria-live="polite">
-        <span className="pad-calc-expr">{current.expr}</span>
-        <strong className="pad-calc-res">{angle === 'deg' ? current.deg : current.rad}</strong>
-      </div>
+      <div className="stage-panel-proof" aria-label="Evaluation tape">
+        <div className="proof-card">
+          <div className="proof-head">
+            <span className="proof-title">Evaluation Tape</span>
+            <button
+              type="button"
+              className="stage-tape-clear"
+              onClick={() => setTape([])}
+              disabled={tape.length === 0}
+            >
+              Clear
+            </button>
+          </div>
 
-      <div className="pad-calc-grid" role="group" aria-label="Sample expressions">
-        {CALC_SAMPLES.map((sample, idx) => (
-          <button
-            key={sample.expr}
-            type="button"
-            className="pad-calc-key"
-            aria-pressed={sampleIndex === idx}
-            onClick={() => setSampleIndex(idx)}
-          >
-            {sample.expr}
-          </button>
-        ))}
+          {tape.length === 0 ? (
+            <p className="tape-empty">Press any expression on the left to print a live result.</p>
+          ) : (
+            <ol className="tape-list" aria-live="polite">
+              {tape.map((item, idx) => (
+                <li key={item.id} className="tape-row" data-latest={idx === 0}>
+                  <span className="tape-expr">
+                    <span className="tape-mode">{item.angle}</span>
+                    <span>{item.expr}</span>
+                  </span>
+                  <strong className="tape-res">= {item.result}</strong>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
       </div>
-
-      <p className="pad-widget-foot">Custom AST parser · Instant updates</p>
     </div>
   );
 }
 
+/* ============ Stage-First Showcase Container ============ */
+
 export function InteractiveLab({ activeTool, reduced, onSelectTool }: Props) {
   const tabRefs = useRef<Partial<Record<ProjectId, HTMLButtonElement | null>>>({});
-  const activeMeta = SHOWCASE_ITEMS[activeTool];
+  const activeMeta = STAGE_ITEMS[activeTool];
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const currentIndex = SHOWCASE_ORDER.indexOf(activeTool);
+    const currentIndex = STAGE_ORDER.indexOf(activeTool);
     let nextIndex = -1;
 
     if (event.key === 'ArrowRight') {
-      nextIndex = (currentIndex + 1) % SHOWCASE_ORDER.length;
+      nextIndex = (currentIndex + 1) % STAGE_ORDER.length;
     } else if (event.key === 'ArrowLeft') {
-      nextIndex = (currentIndex - 1 + SHOWCASE_ORDER.length) % SHOWCASE_ORDER.length;
+      nextIndex = (currentIndex - 1 + STAGE_ORDER.length) % STAGE_ORDER.length;
     } else if (event.key === 'Home') {
       nextIndex = 0;
     } else if (event.key === 'End') {
-      nextIndex = SHOWCASE_ORDER.length - 1;
+      nextIndex = STAGE_ORDER.length - 1;
     }
 
     if (nextIndex === -1) return;
     event.preventDefault();
-    const nextId = SHOWCASE_ORDER[nextIndex];
+    const nextId = STAGE_ORDER[nextIndex];
     onSelectTool(nextId);
     tabRefs.current[nextId]?.focus();
   };
 
   return (
-    <div className="showcase" data-active-tool={activeTool}>
+    <div className="stage-shell" data-active-tool={activeTool}>
       <div className="showcase-tabs-wrap">
         <div
           className="showcase-tabs"
           role="tablist"
-          aria-label="Choose a tool to preview"
+          aria-label="Choose a tool to test"
           onKeyDown={handleTabKeyDown}
         >
-          {SHOWCASE_ORDER.map((id) => {
-            const item = SHOWCASE_ITEMS[id];
+          {STAGE_ORDER.map((id) => {
+            const item = STAGE_ITEMS[id];
             const selected = id === activeTool;
             return (
               <button
@@ -366,58 +571,77 @@ export function InteractiveLab({ activeTool, reduced, onSelectTool }: Props) {
                     transition={{ duration: 0.22, ease: EASE_ARR }}
                   />
                 )}
-                <span className="showcase-tab-label">{item.label}</span>
+                <span className="showcase-tab-content">
+                  <ProjectTile id={id} size={20} />
+                  <span>{item.label}</span>
+                </span>
               </button>
             );
           })}
         </div>
       </div>
 
-      <div className="showcase-frame">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={activeTool}
-            id={`panel-${activeTool}`}
-            role="tabpanel"
-            aria-labelledby={`tab-${activeTool}`}
-            className="showcase-split"
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 0 }}
-            transition={{ duration: 0.16, ease: EASE_ARR }}
-          >
-            <div className="showcase-copy">
-              <p className="showcase-kicker">{activeMeta.kicker}</p>
-              <h2 className="showcase-title">{activeMeta.title}</h2>
-              <p className="showcase-desc">{activeMeta.description}</p>
-              <ul className="showcase-tags" aria-label={`${activeMeta.title} technical highlights`}>
-                {activeMeta.tags.map((tag) => (
-                  <li key={tag}>{tag}</li>
-                ))}
-              </ul>
-              <div className="showcase-cta">
-                <ProjectsLink
-                  className="suite-btn suite-btn--primary"
-                  reduced={reduced}
-                  open={activeTool}
-                  showArrow={false}
-                >
-                  Run in Workspace <span aria-hidden>→</span>
-                </ProjectsLink>
-              </div>
-            </div>
+      <div className="stage-header">
+        <div className="stage-header-copy">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeTool}
+              className="stage-header-meta"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 0 }}
+              transition={{ duration: 0.16, ease: EASE_ARR }}
+            >
+              <span className="stage-kicker">{activeMeta.kicker}</span>
+              <p className="stage-hook">{activeMeta.hook}</p>
+            </motion.div>
+          </AnimatePresence>
+        </div>
 
-            <div className="showcase-pad">
+        <ProjectsLink
+          className="suite-btn suite-btn--primary stage-run-btn"
+          reduced={reduced}
+          open={activeTool}
+          showArrow={false}
+        >
+          Run in Workspace <span aria-hidden>→</span>
+        </ProjectsLink>
+      </div>
+
+      <div className="stage-frame">
+        <div className="stage-chrome" aria-hidden>
+          <span className="stage-dots">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span className="stage-session-title">{activeMeta.sessionTitle}</span>
+          <span className="stage-status-badge">{activeMeta.statusBadge}</span>
+        </div>
+
+        <div className="stage-body">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeTool}
+              id={`panel-${activeTool}`}
+              role="tabpanel"
+              aria-labelledby={`tab-${activeTool}`}
+              className="stage-panel-motion"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 0 }}
+              transition={{ duration: 0.16, ease: EASE_ARR }}
+            >
               {activeTool === 'localkey' ? (
-                <LocalKeyWidget />
+                <LocalKeyStage />
               ) : activeTool === 'ideavault' ? (
-                <IdeaVaultWidget />
+                <IdeaVaultStage />
               ) : (
-                <CalculatorWidget />
+                <CalculatorStage />
               )}
-            </div>
-          </motion.div>
-        </AnimatePresence>
+            </motion.div>
+          </AnimatePresence>
+        </div>
       </div>
     </div>
   );

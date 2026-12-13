@@ -14,7 +14,7 @@ interface Props {
 const CONTACT_EMAIL = 'sheishirorakki@gmail.com';
 const GITHUB_URL = 'https://github.com/cassieorcasey';
 
-const BOOK_INDEX = [
+const BOOK_INDEX: readonly { num: string; title: string; summary: string; badge?: string }[] = [
   {
     num: '01',
     title: 'Security & Privacy',
@@ -28,9 +28,10 @@ const BOOK_INDEX = [
   {
     num: '03',
     title: 'Modeling & Logic',
+    badge: 'Includes Vertex',
     summary: 'Calculators and applied science models for real decisions.',
   },
-] as const;
+];
 
 export function SuiteHome({ reduced }: Props) {
   const [activeTool, setActiveTool] = useState<ProjectId>('localkey');
@@ -125,7 +126,10 @@ export function SuiteHome({ reduced }: Props) {
                       {entry.num}
                     </span>
                     <span className="book-index-copy">
-                      <strong className="book-index-title">{entry.title}</strong>
+                      <span className="book-index-head">
+                        <strong className="book-index-title">{entry.title}</strong>
+                        {entry.badge && <span className="book-index-badge">{entry.badge}</span>}
+                      </span>
                       <span className="book-index-summary">{entry.summary}</span>
                     </span>
                     <span className="book-index-action">
