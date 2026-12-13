@@ -1,5 +1,16 @@
 import { expect, test } from 'vitest';
-import { featuredProjects, otherProjects, projects, readmeUrl, repoUrl, searchProjects, zipUrl } from './projects';
+import {
+  featuredProjects,
+  filterProjectsByPillar,
+  HERO_FEATURED_LIMIT,
+  heroProjects,
+  otherProjects,
+  projects,
+  readmeUrl,
+  repoUrl,
+  searchProjects,
+  zipUrl,
+} from './projects';
 import { isRunnable } from './tools';
 
 const names = (q: string) => searchProjects(projects, q).map((p) => p.name);
@@ -18,6 +29,19 @@ test('blank search lists every project', () => expect(names('  ')).toEqual(proje
 test('featuredProjects curates LocalKey and IdeaVault, leaving Calculator in otherProjects', () => {
   expect(featuredProjects.map((p) => p.id)).toEqual(['localkey', 'ideavault']);
   expect(otherProjects.map((p) => p.id)).toEqual(['calculator']);
+});
+
+test('heroProjects caps featured hero slots and maps each pillar to its tool', () => {
+  expect(heroProjects.length).toBeLessThanOrEqual(HERO_FEATURED_LIMIT);
+  expect(heroProjects.map((p) => [p.pillar, p.id])).toEqual([
+    ['focus', 'localkey'],
+    ['system', 'ideavault'],
+    ['math', 'calculator'],
+  ]);
+  expect(filterProjectsByPillar(projects, 'all')).toHaveLength(projects.length);
+  expect(filterProjectsByPillar(projects, 'focus').map((p) => p.id)).toEqual(['localkey']);
+  expect(filterProjectsByPillar(projects, 'system').map((p) => p.id)).toEqual(['ideavault']);
+  expect(filterProjectsByPillar(projects, 'math').map((p) => p.id)).toEqual(['calculator']);
 });
 
 test('every project provides complete editorial metadata and two highlights', () => {

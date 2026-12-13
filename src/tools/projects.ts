@@ -1,9 +1,21 @@
 /** Katalog project di Home & desktop Tools. Menambah project = menambah satu entri di `projects`. */
 export type ProjectId = 'localkey' | 'calculator' | 'ideavault';
+export type PillarId = 'focus' | 'system' | 'math';
+
+export const PILLARS: readonly { id: PillarId; label: string }[] = [
+  { id: 'focus', label: 'Focus' },
+  { id: 'system', label: 'System' },
+  { id: 'math', label: 'Math' },
+];
+
+export const HERO_FEATURED_LIMIT = 4;
 
 export interface Project {
   id: ProjectId;
   name: string;
+  pillar: PillarId;
+  /** Maksimal 1 per pillar (total 3–4) untuk ditampilkan pada Interactive Lab di Hero. */
+  featuredInHero: boolean;
   tagline: string;
   year: string;
   domain: string;
@@ -34,6 +46,8 @@ export const projects: readonly Project[] = [
   {
     id: 'localkey',
     name: 'LocalKey',
+    pillar: 'focus',
+    featuredInHero: true,
     tagline: 'Password generator that refuses weak passwords.',
     year: '2026',
     domain: 'Security Utility',
@@ -71,6 +85,8 @@ export const projects: readonly Project[] = [
   {
     id: 'ideavault',
     name: 'IdeaVault',
+    pillar: 'system',
+    featuredInHero: true,
     tagline: 'Capture ideas fast, turn them into markdown notes.',
     year: '2026',
     domain: 'Note & Thinking Tool',
@@ -97,6 +113,8 @@ export const projects: readonly Project[] = [
   {
     id: 'calculator',
     name: 'Calculator',
+    pillar: 'math',
+    featuredInHero: true,
     tagline: 'A scientific calculator with its own parser, no eval.',
     year: '2026',
     domain: 'Math & Parsing',
@@ -137,11 +155,17 @@ export const projects: readonly Project[] = [
 
 export const featuredProjects: readonly Project[] = projects.filter((p) => p.featured);
 export const otherProjects: readonly Project[] = projects.filter((p) => !p.featured);
+export const heroProjects: readonly Project[] = projects.filter((p) => p.featuredInHero).slice(0, HERO_FEATURED_LIMIT);
+
+export function filterProjectsByPillar(list: readonly Project[], pillar: PillarId | 'all'): Project[] {
+  if (pillar === 'all') return [...list];
+  return list.filter((p) => p.pillar === pillar);
+}
 
 export function searchProjects(list: readonly Project[], q: string): Project[] {
   const t = q.trim().toLowerCase();
   if (!t) return [...list];
-  return list.filter((p) => `${p.name} ${p.tagline} ${p.domain} ${p.highlights.join(' ')}`.toLowerCase().includes(t));
+  return list.filter((p) => `${p.name} ${p.tagline} ${p.domain} ${p.pillar} ${p.highlights.join(' ')}`.toLowerCase().includes(t));
 }
 
 export const repoUrl = (p: Project) => `https://github.com/${p.repo}`;

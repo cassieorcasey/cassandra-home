@@ -1,6 +1,5 @@
-import type { RefObject } from 'react';
 import { DOSSIER_PROFILE, DOSSIER_SPECS } from '../../lib/dossier';
-import { projects, type ProjectId } from '../../tools/projects';
+import { heroProjects, type ProjectId } from '../../tools/projects';
 import { Icon } from '../ui/Icon';
 
 interface Props {
@@ -9,13 +8,12 @@ interface Props {
   contactEmail: string;
   githubUrl: string;
   isDossierOpen: boolean;
-  dossierTriggerRef: RefObject<HTMLButtonElement | null>;
   onSelectTool: (id: ProjectId) => void;
   onCopyEmail: () => void;
-  onOpenDossier: () => void;
+  onOpenDossier: (trigger: HTMLButtonElement | null) => void;
 }
 
-const nameOf = (id: ProjectId) => projects.find((p) => p.id === id)?.name ?? id;
+const nameOf = (id: ProjectId) => heroProjects.find((p) => p.id === id)?.name ?? id;
 
 export function HeroDossier({
   activeTool,
@@ -23,17 +21,27 @@ export function HeroDossier({
   contactEmail,
   githubUrl,
   isDossierOpen,
-  dossierTriggerRef,
   onSelectTool,
   onCopyEmail,
   onOpenDossier,
 }: Props) {
   return (
     <div className="suite-hero-copy">
-      <p className="suite-eyebrow">
-        <span className="eyebrow-dot" aria-hidden />
-        <span>{DOSSIER_PROFILE.eyebrow}</span>
-      </p>
+      <button
+        type="button"
+        className="hero-eyebrow"
+        aria-expanded={isDossierOpen}
+        aria-controls="dossier-drawer"
+        aria-haspopup="dialog"
+        aria-label="Buka Dossier Applied Science Cassandra Su"
+        onClick={(event) => onOpenDossier(event.currentTarget)}
+      >
+        <span className="eyebrow-name">{DOSSIER_PROFILE.eyebrowName}</span>
+        <span className="eyebrow-slash" aria-hidden>
+          /
+        </span>
+        <span className="eyebrow-note">{DOSSIER_PROFILE.eyebrowNote} ↗</span>
+      </button>
 
       <h1 id="suite-title">
         <span className="suite-h1-mask">
@@ -44,9 +52,7 @@ export function HeroDossier({
         </span>
       </h1>
 
-      <p className="suite-lead">
-        Translating mathematical foundations, decision intelligence, and Python/TypeScript utilities into fast, offline browser tools.
-      </p>
+      <p className="suite-lead">{DOSSIER_PROFILE.lead}</p>
 
       <div className="dossier-strip" role="group" aria-label="Spesifikasi teknis dan fokus proyek">
         {DOSSIER_SPECS.map((spec) => {
@@ -82,13 +88,12 @@ export function HeroDossier({
           <Icon name="arrow-up-right" size={15} />
         </a>
         <button
-          ref={dossierTriggerRef}
           type="button"
           className="suite-action suite-action--quiet"
           aria-expanded={isDossierOpen}
           aria-controls="dossier-drawer"
           aria-haspopup="dialog"
-          onClick={onOpenDossier}
+          onClick={(event) => onOpenDossier(event.currentTarget)}
         >
           About / Dossier
         </button>

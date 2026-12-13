@@ -44,7 +44,13 @@ export function DossierDrawer({ open, activeTool, reduced, onSelectTool, onClose
       >
         <header className="dossier-drawer-head">
           <div>
-            <p className="suite-eyebrow">{DOSSIER_PROFILE.eyebrow}</p>
+            <p className="hero-eyebrow hero-eyebrow--static">
+              <span className="eyebrow-name">{DOSSIER_PROFILE.eyebrowName}</span>
+              <span className="eyebrow-slash" aria-hidden>
+                /
+              </span>
+              <span className="eyebrow-note">{DOSSIER_PROFILE.eyebrowNote}</span>
+            </p>
             <h2 id="dossier-drawer-title">{DOSSIER_PROFILE.name}</h2>
           </div>
           <button

@@ -4,18 +4,26 @@ import { ProjectPreview } from '../components/os/ProjectPreview';
 import { ProjectDetail } from './ProjectDetail';
 import { ProjectTile } from './ProjectTile';
 import { FADE } from './motion';
-import { projects, searchProjects, type Project } from './projects';
+import {
+  filterProjectsByPillar,
+  PILLARS,
+  projects,
+  searchProjects,
+  type PillarId,
+  type Project,
+} from './projects';
 import type { Runnable } from './tools';
 import type { Rect } from './windows';
 
 const SLIDE = { duration: 0.24, ease: [0.22, 1, 0.36, 1] } as const;
 
-/** Isi jendela Projects: katalog (cari, unggulan, daftar) ↔ detail, bergeser seperti halaman. */
+/** Isi jendela Projects: katalog (cari, filter pillar, unggulan, daftar) ↔ detail, bergeser seperti halaman. */
 export function ProjectsContent({ reduced, onRun }: { reduced: boolean; onRun: (id: Runnable['id'], from: Rect) => void }) {
   const [q, setQ] = useState('');
+  const [pillar, setPillar] = useState<PillarId | 'all'>('all');
   const [current, setCurrent] = useState<Project | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const found = searchProjects(projects, q);
+  const found = filterProjectsByPillar(searchProjects(projects, q), pillar);
   const featured = projects[0];
 
   // katalog tampil (buka pertama / kembali dari detail): fokus ke kolom cari
@@ -64,7 +72,29 @@ export function ProjectsContent({ reduced, onRun }: { reduced: boolean; onRun: (
               />
             </label>
 
-            {!q.trim() && (
+            <div className="pp-filters" role="group" aria-label="Saring project berdasarkan pillar">
+              <button
+                type="button"
+                className="pp-filter"
+                aria-pressed={pillar === 'all'}
+                onClick={() => setPillar('all')}
+              >
+                All ({projects.length})
+              </button>
+              {PILLARS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="pp-filter"
+                  aria-pressed={pillar === item.id}
+                  onClick={() => setPillar(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            {!q.trim() && pillar === 'all' && (
               <button type="button" className="pp-featured" onClick={() => setCurrent(featured)}>
                 <div className="pp-featured-copy">
                   <span className="pp-featured-meta">
@@ -86,7 +116,7 @@ export function ProjectsContent({ reduced, onRun }: { reduced: boolean; onRun: (
               </button>
             )}
 
-            <h2 className="pp-section">All Projects</h2>
+            <h2 className="pp-section">{pillar === 'all' ? 'All Projects' : `${PILLARS.find((p) => p.id === pillar)?.label} Pillar`}</h2>
             {found.length ? (
               <ul className="pp-list">
                 {found.map((p) => (
@@ -112,7 +142,9 @@ export function ProjectsContent({ reduced, onRun }: { reduced: boolean; onRun: (
                 ))}
               </ul>
             ) : (
-              <p className="pp-empty">No project matches “{q.trim()}”.</p>
+              <p className="pp-empty">
+                {q.trim() ? `No project matches “${q.trim()}”.` : 'No projects in this pillar yet.'}
+              </p>
             )}
           </motion.div>
         )}

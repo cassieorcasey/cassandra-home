@@ -1,6 +1,6 @@
 import { useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import { cyclePile, getSlotStyle } from '../../lib/windowPile';
-import { projects, repoUrl, type ProjectId } from '../../tools/projects';
+import { heroProjects, projects, repoUrl, type ProjectId } from '../../tools/projects';
 import { ProjectTile } from '../../tools/ProjectTile';
 import { Icon } from '../ui/Icon';
 import { FlutedBackdrop } from './BackgroundCanvas';
@@ -18,7 +18,7 @@ interface Props {
 export function InteractiveLab({ pileOrder, activeTool, reduced, onSelectTool, onReplaceOrder }: Props) {
   const windowRefs = useRef<Partial<Record<ProjectId, HTMLButtonElement | null>>>({});
   const tabRefs = useRef<Partial<Record<ProjectId, HTMLButtonElement | null>>>({});
-  const activeProject = projects.find((p) => p.id === activeTool) ?? projects[0];
+  const activeProject = heroProjects.find((p) => p.id === activeTool) ?? heroProjects[0];
 
   const handlePileKeyDown = (event: KeyboardEvent<HTMLElement>, source: 'deck' | 'tabs') => {
     let dir: 1 | -1 | 0 = 0;
@@ -44,7 +44,7 @@ export function InteractiveLab({ pileOrder, activeTool, reduced, onSelectTool, o
         aria-label="Featured projects"
         onKeyDown={(e) => handlePileKeyDown(e, 'tabs')}
       >
-        {projects.map((p) => (
+        {heroProjects.map((p) => (
           <button
             key={p.id}
             ref={(el) => {
@@ -63,7 +63,7 @@ export function InteractiveLab({ pileOrder, activeTool, reduced, onSelectTool, o
       </div>
 
       <div className="pile-deck" onKeyDown={(e) => handlePileKeyDown(e, 'deck')}>
-        {projects.map((project) => {
+        {heroProjects.map((project) => {
           const depth = pileOrder.indexOf(project.id);
           const slot = getSlotStyle(depth);
           const isActive = depth === 0;
@@ -136,6 +136,15 @@ export function InteractiveLab({ pileOrder, activeTool, reduced, onSelectTool, o
           </a>
         </div>
       </article>
+
+      <div className="pile-archive">
+        <ProjectsLink className="pile-archive-link" reduced={reduced} open="projects" showArrow={false}>
+          <span>Explore all projects ({projects.length})</span>
+          <span className="pile-archive-arrow" aria-hidden>
+            →
+          </span>
+        </ProjectsLink>
+      </div>
     </div>
   );
 }

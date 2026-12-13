@@ -18,7 +18,7 @@ export function SuiteHome({ reduced }: Props) {
   const [pileOrder, setPileOrder] = useState<ProjectId[]>([...DEFAULT_PILE_ORDER]);
   const [isDossierOpen, setIsDossierOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const dossierTriggerRef = useRef<HTMLButtonElement>(null);
+  const dossierTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!copied) return;
@@ -30,6 +30,11 @@ export function SuiteHome({ reduced }: Props) {
 
   const selectTool = useCallback((id: ProjectId) => {
     setPileOrder((prev) => bringToFront(prev, id));
+  }, []);
+
+  const openDossier = useCallback((trigger: HTMLButtonElement | null) => {
+    dossierTriggerRef.current = trigger;
+    setIsDossierOpen(true);
   }, []);
 
   const closeDossier = useCallback(() => {
@@ -62,10 +67,9 @@ export function SuiteHome({ reduced }: Props) {
           contactEmail={CONTACT_EMAIL}
           githubUrl={GITHUB_URL}
           isDossierOpen={isDossierOpen}
-          dossierTriggerRef={dossierTriggerRef}
           onSelectTool={selectTool}
           onCopyEmail={copyEmail}
-          onOpenDossier={() => setIsDossierOpen(true)}
+          onOpenDossier={openDossier}
         />
 
         <InteractiveLab

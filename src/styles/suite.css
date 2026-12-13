@@ -132,26 +132,55 @@
   z-index: 2;
   padding-right: 8px;
 }
-.suite-eyebrow {
+.hero-eyebrow {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  row-gap: 2px;
+  background: transparent;
+  border: 0;
+  padding: 2px 0;
   margin: 0 0 14px;
-  font-family: var(--font-mono);
-  font-size: var(--type-meta);
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  line-height: 1.35;
-  color: var(--brand-a);
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
 }
-.eyebrow-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex: none;
-  background: var(--signal);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal) 22%, transparent);
+.hero-eyebrow--static {
+  cursor: default;
+  margin-bottom: 6px;
+}
+.hero-eyebrow:focus-visible {
+  outline: 2px solid var(--brand-a);
+  outline-offset: 4px;
+}
+.eyebrow-name {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.eyebrow-slash {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.35;
+  color: color-mix(in srgb, var(--ink-3) 62%, transparent);
+}
+.eyebrow-note {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1.35;
+  color: var(--ink-3);
+  transition: color 180ms ease, transform 180ms ease;
+}
+.hero-eyebrow:not(.hero-eyebrow--static):hover .eyebrow-note,
+.hero-eyebrow:not(.hero-eyebrow--static):focus-visible .eyebrow-note {
+  color: var(--ink);
+  transform: translateX(2px);
 }
 .suite-hero-copy h1 {
   margin: 0;
@@ -540,6 +569,42 @@
   gap: 8px;
   margin-top: 2px;
 }
+.pile-archive {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  justify-content: flex-end;
+  padding-inline: 4px;
+}
+.pile-archive-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 2px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: var(--type-meta);
+  font-weight: 600;
+  color: var(--ink-3);
+  text-decoration: none;
+  transition: color 180ms ease;
+}
+.pile-archive-arrow {
+  display: inline-block;
+  transition: transform 180ms ease;
+}
+.pile-archive-link:hover,
+.pile-archive-link:focus-visible {
+  color: var(--ink);
+}
+.pile-archive-link:hover .pile-archive-arrow,
+.pile-archive-link:focus-visible .pile-archive-arrow {
+  transform: translateX(2px);
+}
+.pile-archive-link:focus-visible {
+  outline: 2px solid var(--brand-a);
+  outline-offset: 4px;
+}
 
 /* ---- DossierDrawer (Fixed Glass Overlay -> CLS = 0) ---- */
 .dossier-overlay {
@@ -592,9 +657,6 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-}
-.dossier-drawer-head .suite-eyebrow {
-  margin-bottom: 6px;
 }
 .dossier-drawer-head h2 {
   margin: 0;
@@ -914,13 +976,6 @@
 }
 
 @media (max-width: 520px) {
-  .suite-eyebrow {
-    align-items: flex-start;
-    letter-spacing: 0.04em;
-  }
-  .eyebrow-dot {
-    margin-top: 4px;
-  }
   .suite-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -941,6 +996,9 @@
   .pile-inspector-actions .suite-action {
     flex: 1 1 auto;
     min-height: 44px;
+  }
+  .pile-archive {
+    justify-content: flex-start;
   }
   .dossier-overlay {
     align-items: flex-end;
@@ -990,6 +1048,7 @@
   .fluted-backdrop,
   .fluted-sheen,
   .fluted-ribs,
+  .hero-eyebrow .eyebrow-note,
   .dossier-row,
   .dossier-target,
   .dossier-close,
@@ -998,13 +1057,19 @@
   .suite-action svg,
   .pile-window,
   .pile-tab,
-  .pile-inspector {
+  .pile-inspector,
+  .pile-archive-link,
+  .pile-archive-arrow {
     transition: none;
   }
   .fluted-sheen,
   .fluted-ribs {
     transform: none;
   }
+  .hero-eyebrow:hover .eyebrow-note,
+  .hero-eyebrow:focus-visible .eyebrow-note,
+  .pile-archive-link:hover .pile-archive-arrow,
+  .pile-archive-link:focus-visible .pile-archive-arrow,
   .suite-action:hover,
   .suite-action:hover svg,
   .suite-action:active,
@@ -1033,9 +1098,11 @@
 }
 :root[data-perf='lite'] .fluted-sheen,
 :root[data-perf='lite'] .fluted-ribs,
+:root[data-perf='lite'] .hero-eyebrow .eyebrow-note,
 :root[data-perf='lite'] .pile-window,
 :root[data-perf='lite'] .pile-tab,
-:root[data-perf='lite'] .pile-inspector {
+:root[data-perf='lite'] .pile-inspector,
+:root[data-perf='lite'] .pile-archive-arrow {
   transition: none;
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {

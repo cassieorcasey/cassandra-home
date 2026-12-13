@@ -353,6 +353,40 @@
   color: var(--ink);
   outline: none;
 }
+.pp-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.pp-filter {
+  min-height: 32px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--recessed);
+  box-shadow: 0 0 0 1px var(--edge);
+  font: 600 11.5px var(--font-mono);
+  color: var(--ink-2);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+.pp-filter:hover:not([aria-pressed='true']) {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--surface-raised) 65%, transparent);
+}
+.pp-filter[aria-pressed='true'] {
+  color: var(--surface);
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.pp-filter:focus-visible {
+  outline: 2px solid var(--brand-a);
+  outline-offset: 2px;
+}
 .pp-featured {
   width: 100%;
   margin-top: 16px;
@@ -2875,6 +2909,7 @@
   .tw-close,
   .fm-close,
   .fm-chev,
+  .pp-filter,
   .pp-featured,
   .pp-item,
   .pp-back,
@@ -2920,6 +2955,7 @@
 @media (prefers-reduced-transparency: reduce) {
   .tools-folder-card,
   .pp-search,
+  .pp-filter,
   .pp-featured,
   .pp-item,
   .pp-back,
@@ -2950,6 +2986,7 @@
   .fm-bg,
   .dock-bg,
   .fm-item-bg,
+  .pp-filter,
   .pp-featured,
   .pp-item,
   .pp-back,
@@ -2967,6 +3004,7 @@
 }
 @media (forced-colors: active) {
   .lk-lang button[aria-pressed='true'],
+  .pp-filter[aria-pressed='true'],
   .lk-chip input:checked + span,
   .calc-key[data-kind='enter'] {
     forced-color-adjust: none;
