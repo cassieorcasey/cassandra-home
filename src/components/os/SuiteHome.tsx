@@ -1,3 +1,4 @@
+import { MotionConfig } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { bringToFront, DEFAULT_PILE_ORDER } from '../../lib/windowPile';
 import type { ProjectId } from '../../tools/projects';
@@ -57,57 +58,59 @@ export function SuiteHome({ reduced }: Props) {
   };
 
   return (
-    <div className="suite-home" data-active-tool={activeTool} lang="en">
-      <BackgroundCanvas />
+    <MotionConfig reducedMotion={reduced ? 'always' : 'user'}>
+      <div className="suite-home" data-active-tool={activeTool} lang="en">
+        <BackgroundCanvas />
 
-      <section className="suite-wrap suite-stage" aria-labelledby="suite-title">
-        <HeroDossier
-          activeTool={activeTool}
-          copied={copied}
-          contactEmail={CONTACT_EMAIL}
-          githubUrl={GITHUB_URL}
-          isDossierOpen={isDossierOpen}
-          onSelectTool={selectTool}
-          onCopyEmail={copyEmail}
-          onOpenDossier={openDossier}
-        />
+        <section className="suite-wrap suite-stage" aria-labelledby="suite-title">
+          <HeroDossier
+            activeTool={activeTool}
+            copied={copied}
+            contactEmail={CONTACT_EMAIL}
+            githubUrl={GITHUB_URL}
+            isDossierOpen={isDossierOpen}
+            onSelectTool={selectTool}
+            onCopyEmail={copyEmail}
+            onOpenDossier={openDossier}
+          />
 
-        <InteractiveLab
-          pileOrder={pileOrder}
+          <InteractiveLab
+            pileOrder={pileOrder}
+            activeTool={activeTool}
+            reduced={reduced}
+            onSelectTool={selectTool}
+            onReplaceOrder={setPileOrder}
+          />
+        </section>
+
+        <div className="suite-wrap">
+          <footer className="suite-footer">
+            <div className="suite-footer-id">
+              <strong>Cassandra Su Karpathy</strong>
+              <span>Applied science &amp; local browser tools.</span>
+            </div>
+            <div className="suite-footer-links">
+              <button type="button" className="suite-footer-btn" onClick={copyEmail}>
+                {copied ? 'Copied email' : CONTACT_EMAIL}
+              </button>
+              <a href={GITHUB_URL} target="_blank" rel="noopener">
+                GitHub
+              </a>
+              <ProjectsLink className="suite-footer-link" reduced={reduced} showArrow={false}>
+                Projects Workspace
+              </ProjectsLink>
+            </div>
+          </footer>
+        </div>
+
+        <DossierDrawer
+          open={isDossierOpen}
           activeTool={activeTool}
           reduced={reduced}
           onSelectTool={selectTool}
-          onReplaceOrder={setPileOrder}
+          onClose={closeDossier}
         />
-      </section>
-
-      <div className="suite-wrap">
-        <footer className="suite-footer">
-          <div className="suite-footer-id">
-            <strong>Cassandra Su Karpathy</strong>
-            <span>Applied science &amp; local browser tools.</span>
-          </div>
-          <div className="suite-footer-links">
-            <button type="button" className="suite-footer-btn" onClick={copyEmail}>
-              {copied ? 'Copied email' : CONTACT_EMAIL}
-            </button>
-            <a href={GITHUB_URL} target="_blank" rel="noopener">
-              GitHub
-            </a>
-            <ProjectsLink className="suite-footer-link" reduced={reduced} showArrow={false}>
-              Projects Workspace
-            </ProjectsLink>
-          </div>
-        </footer>
       </div>
-
-      <DossierDrawer
-        open={isDossierOpen}
-        activeTool={activeTool}
-        reduced={reduced}
-        onSelectTool={selectTool}
-        onClose={closeDossier}
-      />
-    </div>
+    </MotionConfig>
   );
 }

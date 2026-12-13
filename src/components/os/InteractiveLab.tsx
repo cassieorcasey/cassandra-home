@@ -1,4 +1,6 @@
+import { AnimatePresence, motion } from 'motion/react';
 import { useRef, type CSSProperties, type KeyboardEvent } from 'react';
+import { EASE_ARR } from '../../config/motion';
 import { cyclePile, getSlotStyle } from '../../lib/windowPile';
 import { heroProjects, projects, repoUrl, type ProjectId } from '../../tools/projects';
 import { ProjectTile } from '../../tools/ProjectTile';
@@ -44,22 +46,34 @@ export function InteractiveLab({ pileOrder, activeTool, reduced, onSelectTool, o
         aria-label="Featured projects"
         onKeyDown={(e) => handlePileKeyDown(e, 'tabs')}
       >
-        {heroProjects.map((p) => (
-          <button
-            key={p.id}
-            ref={(el) => {
-              tabRefs.current[p.id] = el;
-            }}
-            type="button"
-            role="tab"
-            aria-selected={p.id === activeTool}
-            className="pile-tab"
-            onClick={() => onSelectTool(p.id)}
-          >
-            <ProjectTile id={p.id} size={18} />
-            <span>{p.name}</span>
-          </button>
-        ))}
+        {heroProjects.map((p) => {
+          const selected = p.id === activeTool;
+          return (
+            <button
+              key={p.id}
+              ref={(el) => {
+                tabRefs.current[p.id] = el;
+              }}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              className="pile-tab"
+              onClick={() => onSelectTool(p.id)}
+            >
+              {selected && (
+                <motion.span
+                  layoutId="lab-tab-pill"
+                  className="pile-tab-pill"
+                  aria-hidden
+                  style={{ borderRadius: 999 }}
+                  transition={{ duration: 0.22, ease: EASE_ARR }}
+                />
+              )}
+              <ProjectTile id={p.id} size={18} />
+              <span>{p.name}</span>
+            </button>
+          );
+        })}
       </div>
 
       <div className="pile-deck" onKeyDown={(e) => handlePileKeyDown(e, 'deck')}>
@@ -99,42 +113,58 @@ export function InteractiveLab({ pileOrder, activeTool, reduced, onSelectTool, o
       </div>
 
       <article className="pile-inspector" aria-live="polite" aria-labelledby={`inspector-${activeProject.id}`}>
-        <div className="pile-inspector-head">
-          <ProjectTile id={activeProject.id} size={32} />
-          <div className="pile-inspector-titles">
-            <p className="pile-inspector-meta">
-              {activeProject.year} · {activeProject.domain} · {activeProject.format}
-            </p>
-            <h2 id={`inspector-${activeProject.id}`}>{activeProject.name}</h2>
-          </div>
-        </div>
-        <p className="pile-inspector-summary">{activeProject.summary}</p>
-        <ul className="pile-inspector-chips" aria-label={`${activeProject.name} highlights`}>
-          {activeProject.highlights.map((h) => (
-            <li key={h}>{h}</li>
-          ))}
-        </ul>
-        <div className="pile-inspector-actions">
-          <ProjectsLink
-            className="suite-action suite-action--primary suite-action--sm"
-            reduced={reduced}
-            open={activeProject.id}
-            showArrow={false}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={activeProject.id}
+            className="pile-inspector-body"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16, ease: EASE_ARR }}
           >
-            <Icon name="play" size={14} />
-            Run {activeProject.name}
-          </ProjectsLink>
-          {activeProject.demoUrl && (
-            <a className="suite-action suite-action--sm" href={activeProject.demoUrl} target="_blank" rel="noopener">
-              Live demo
-              <Icon name="arrow-up-right" size={14} />
-            </a>
-          )}
-          <a className="suite-action suite-action--sm suite-action--quiet" href={repoUrl(activeProject)} target="_blank" rel="noopener">
-            GitHub
-            <Icon name="arrow-up-right" size={14} />
-          </a>
-        </div>
+            <div className="pile-inspector-head">
+              <ProjectTile id={activeProject.id} size={32} />
+              <div className="pile-inspector-titles">
+                <p className="pile-inspector-meta">
+                  {activeProject.year} · {activeProject.domain} · {activeProject.format}
+                </p>
+                <h2 id={`inspector-${activeProject.id}`}>{activeProject.name}</h2>
+              </div>
+            </div>
+            <p className="pile-inspector-summary">{activeProject.summary}</p>
+            <ul className="pile-inspector-chips" aria-label={`${activeProject.name} highlights`}>
+              {activeProject.highlights.map((h) => (
+                <li key={h}>{h}</li>
+              ))}
+            </ul>
+            <div className="pile-inspector-actions">
+              <ProjectsLink
+                className="suite-action suite-action--primary suite-action--sm"
+                reduced={reduced}
+                open={activeProject.id}
+                showArrow={false}
+              >
+                <Icon name="play" size={14} />
+                Run {activeProject.name}
+              </ProjectsLink>
+              {activeProject.demoUrl && (
+                <a className="suite-action suite-action--sm" href={activeProject.demoUrl} target="_blank" rel="noopener">
+                  Live demo
+                  <Icon name="arrow-up-right" size={14} />
+                </a>
+              )}
+              <a
+                className="suite-action suite-action--sm suite-action--quiet"
+                href={repoUrl(activeProject)}
+                target="_blank"
+                rel="noopener"
+              >
+                GitHub
+                <Icon name="arrow-up-right" size={14} />
+              </a>
+            </div>
+          </motion.div>
+        </AnimatePresence>
       </article>
 
       <div className="pile-archive">

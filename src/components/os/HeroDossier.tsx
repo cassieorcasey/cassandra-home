@@ -1,3 +1,5 @@
+import { motion } from 'motion/react';
+import { EASE_ARR } from '../../config/motion';
 import { DOSSIER_PROFILE, DOSSIER_SPECS } from '../../lib/dossier';
 import { heroProjects, type ProjectId } from '../../tools/projects';
 import { Icon } from '../ui/Icon';
@@ -67,6 +69,15 @@ export function HeroDossier({
               aria-pressed={active}
               onClick={() => onSelectTool(spec.toolId)}
             >
+              {active && (
+                <motion.span
+                  layoutId="dossier-pill"
+                  className="dossier-active-pill"
+                  aria-hidden
+                  style={{ borderRadius: 14 }}
+                  transition={{ duration: 0.22, ease: EASE_ARR }}
+                />
+              )}
               <span className="dossier-label">{spec.label}</span>
               <span className="dossier-sep" aria-hidden>
                 |
