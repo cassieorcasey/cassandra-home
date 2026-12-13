@@ -2,19 +2,25 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { EASE_ARR } from '../../config/motion';
-import { DOSSIER_PROFILE, DOSSIER_SPECS } from '../../lib/dossier';
-import { projects, type ProjectId } from '../../tools/projects';
+import { DOSSIER_PROFILE } from '../../lib/dossier';
 import { ProjectTile } from '../../tools/ProjectTile';
 import { Icon } from '../ui/Icon';
+import type { StageToolId } from './InteractiveLab';
 import { ProjectsLink } from './ProjectsLink';
 
 interface Props {
   open: boolean;
-  activeTool: ProjectId;
+  activeTool: StageToolId;
   reduced: boolean;
-  onSelectTool: (id: ProjectId) => void;
+  onSelectTool: (id: StageToolId) => void;
   onClose: () => void;
 }
+
+const FEATURED_TOOLS: readonly { id: StageToolId; name: string; subtitle: string }[] = [
+  { id: 'localkey', name: 'LocalKey', subtitle: 'Security & Offline Crypto' },
+  { id: 'ideavault', name: 'IdeaVault', subtitle: 'Local-First Knowledge & Notes' },
+  { id: 'vertex', name: 'Vertex', subtitle: 'Pricing & Overbooking Risk Model' },
+];
 
 export function DossierDrawer({ open, activeTool, reduced, onSelectTool, onClose }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -104,28 +110,24 @@ export function DossierDrawer({ open, activeTool, reduced, onSelectTool, onClose
             <section className="dossier-drawer-section" aria-labelledby="dossier-tools-title">
               <h3 id="dossier-tools-title">Featured Tools</h3>
               <div className="dossier-tool-links">
-                {DOSSIER_SPECS.map((spec) => {
-                  const p = projects.find((item) => item.id === spec.toolId);
-                  if (!p) return null;
-                  return (
-                    <button
-                      key={spec.id}
-                      type="button"
-                      className="dossier-tool-btn"
-                      aria-pressed={activeTool === spec.toolId}
-                      onClick={() => {
-                        onSelectTool(spec.toolId);
-                        onClose();
-                      }}
-                    >
-                      <ProjectTile id={p.id} size={28} />
-                      <span className="dossier-tool-copy">
-                        <strong>{p.name}</strong>
-                        <span>{spec.value}</span>
-                      </span>
-                    </button>
-                  );
-                })}
+                {FEATURED_TOOLS.map((tool) => (
+                  <button
+                    key={tool.id}
+                    type="button"
+                    className="dossier-tool-btn"
+                    aria-pressed={activeTool === tool.id}
+                    onClick={() => {
+                      onSelectTool(tool.id);
+                      onClose();
+                    }}
+                  >
+                    <ProjectTile id={tool.id} size={28} />
+                    <span className="dossier-tool-copy">
+                      <strong>{tool.name}</strong>
+                      <span>{tool.subtitle}</span>
+                    </span>
+                  </button>
+                ))}
               </div>
             </section>
 

@@ -1,10 +1,9 @@
 import { MotionConfig } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ProjectId } from '../../tools/projects';
 import { BackgroundCanvas } from './BackgroundCanvas';
 import { DossierDrawer } from './DossierDrawer';
 import { HeroDossier } from './HeroDossier';
-import { InteractiveLab } from './InteractiveLab';
+import { InteractiveLab, type StageToolId } from './InteractiveLab';
 import { ProjectsLink } from './ProjectsLink';
 
 interface Props {
@@ -34,7 +33,7 @@ const BOOK_INDEX: readonly { num: string; title: string; summary: string; badge?
 ];
 
 export function SuiteHome({ reduced }: Props) {
-  const [activeTool, setActiveTool] = useState<ProjectId>('localkey');
+  const [activeTool, setActiveTool] = useState<StageToolId>('localkey');
   const [isDossierOpen, setIsDossierOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const dossierTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -64,7 +63,7 @@ export function SuiteHome({ reduced }: Props) {
   }, [reduced]);
 
   const selectFromDossier = useCallback(
-    (id: ProjectId) => {
+    (id: StageToolId) => {
       setActiveTool(id);
       showcaseRef.current?.scrollIntoView({
         behavior: reduced ? 'auto' : 'smooth',

@@ -1,18 +1,19 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { EASE_ARR } from '../../config/motion';
-import type { ProjectId } from '../../tools/projects';
 import { ProjectTile } from '../../tools/ProjectTile';
 import { ProjectsLink } from './ProjectsLink';
 
+export type StageToolId = 'localkey' | 'ideavault' | 'vertex';
+
 interface Props {
-  activeTool: ProjectId;
+  activeTool: StageToolId;
   reduced: boolean;
-  onSelectTool: (id: ProjectId) => void;
+  onSelectTool: (id: StageToolId) => void;
 }
 
 interface StageMeta {
-  id: ProjectId;
+  id: StageToolId;
   label: string;
   kicker: string;
   hook: string;
@@ -20,9 +21,9 @@ interface StageMeta {
   statusBadge: string;
 }
 
-const STAGE_ORDER: readonly ProjectId[] = ['localkey', 'ideavault', 'calculator'];
+const STAGE_ORDER: readonly StageToolId[] = ['localkey', 'ideavault', 'vertex'];
 
-const STAGE_ITEMS: Record<ProjectId, StageMeta> = {
+const STAGE_ITEMS: Record<StageToolId, StageMeta> = {
   localkey: {
     id: 'localkey',
     label: 'LocalKey',
@@ -39,12 +40,12 @@ const STAGE_ITEMS: Record<ProjectId, StageMeta> = {
     sessionTitle: 'ideavault · local workspace',
     statusBadge: '0 network calls',
   },
-  calculator: {
-    id: 'calculator',
-    label: 'Calculator',
-    kicker: '03 · MATH',
-    hook: 'Evaluate scientific expressions safely with live results on a running tape.',
-    sessionTitle: 'calculator · ast engine',
+  vertex: {
+    id: 'vertex',
+    label: 'Vertex',
+    kicker: '03 · MODELING',
+    hook: 'Explore ticket pricing and overbooking risk along a live quadratic profit curve.',
+    sessionTitle: 'vertex · pricing model',
     statusBadge: '0 network calls',
   },
 };
@@ -379,130 +380,204 @@ function IdeaVaultStage() {
   );
 }
 
-/* ============ Calculator Two-Way Stage ============ */
+/* ============ Vertex Two-Way Stage ============ */
 
-interface CalcFormula {
-  id: string;
-  expr: string;
-  deg: string;
-  rad: string;
+const VERTEX_CAPACITY = 100;
+const VERTEX_MIN_PRICE = 40;
+const VERTEX_MAX_PRICE = 180;
+const VERTEX_RISK_LIMIT = 0.05;
+
+/** Aproksimasi cepat CDF normal standar (Abramowitz & Stegun) untuk pratinjau risiko overbooking. */
+function normalCdf(z: number): number {
+  const sign = z < 0 ? -1 : 1;
+  const x = Math.abs(z) / Math.SQRT2;
+  const t = 1 / (1 + 0.3275911 * x);
+  const poly =
+    (((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t);
+  const erf = 1 - poly * Math.exp(-x * x);
+  return 0.5 * (1 + sign * erf);
 }
 
-interface TapeEntry {
-  id: number;
-  expr: string;
-  angle: 'DEG' | 'RAD';
-  result: string;
+function evalVertexPreview(price: number, quota: number, showUpRate: number) {
+  const sold = Math.min(quota, Math.max(0, 200 - price));
+  const expectedShowUps = sold * showUpRate;
+  const std = Math.sqrt(Math.max(sold * showUpRate * (1 - showUpRate), 0.25));
+  const z = (VERTEX_CAPACITY + 0.5 - expectedShowUps) / std;
+  const overflowProb = Math.max(0, Math.min(1, 1 - normalCdf(z)));
+  const phi = Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+  const expectedOverflow = std * phi + (expectedShowUps - VERTEX_CAPACITY) * overflowProb;
+  const revenue = sold * (price - 20);
+  const penalty = expectedOverflow * 150 + expectedOverflow * expectedOverflow * 25;
+  const profit = revenue - 3000 - penalty;
+  return {
+    profit,
+    expectedFill: Math.min(VERTEX_CAPACITY, Math.round(expectedShowUps)),
+    overflowProb,
+    feasible: overflowProb <= VERTEX_RISK_LIMIT,
+  };
 }
 
-const CALC_FORMULAS: readonly CalcFormula[] = [
-  { id: 'f1', expr: '2sin(30) + √16', deg: '5', rad: '2.0239' },
-  { id: 'f2', expr: 'cos(60) + 1/2', deg: '1', rad: '−0.4524' },
-  { id: 'f3', expr: 'log(100) × 4', deg: '8', rad: '8' },
-  { id: 'f4', expr: 'π × 3²', deg: '28.2743', rad: '28.2743' },
-  { id: 'f5', expr: 'tan(45) + 2³', deg: '9', rad: '9.6198' },
-  { id: 'f6', expr: '√144 ÷ 3', deg: '4', rad: '4' },
-];
+function VertexStage() {
+  const [price, setPrice] = useState<number>(107);
+  const [quota, setQuota] = useState<number>(112);
+  const [mode, setMode] = useState<'base' | 'stress'>('base');
 
-function CalculatorStage() {
-  const [angle, setAngle] = useState<'deg' | 'rad'>('deg');
-  const [activeId, setActiveId] = useState<string>(CALC_FORMULAS[0].id);
-  const [nextId, setNextId] = useState<number>(2);
-  const [tape, setTape] = useState<TapeEntry[]>([
-    { id: 1, expr: CALC_FORMULAS[0].expr, angle: 'DEG', result: CALC_FORMULAS[0].deg },
-  ]);
+  const showUpRate = mode === 'base' ? 0.88 : 0.93;
+  const current = useMemo(() => evalVertexPreview(price, quota, showUpRate), [price, quota, showUpRate]);
 
-  const runFormula = (formula: CalcFormula, mode: 'deg' | 'rad' = angle) => {
-    const result = mode === 'deg' ? formula.deg : formula.rad;
-    const entry: TapeEntry = {
-      id: nextId,
-      expr: formula.expr,
-      angle: mode === 'deg' ? 'DEG' : 'RAD',
-      result,
+  const curve = useMemo(() => {
+    const pts: { price: number; profit: number }[] = [];
+    for (let p = VERTEX_MIN_PRICE; p <= VERTEX_MAX_PRICE; p += 4) {
+      pts.push({ price: p, profit: evalVertexPreview(p, quota, showUpRate).profit });
+    }
+    const profits = pts.map((pt) => pt.profit);
+    const minY = Math.min(...profits, 0);
+    const maxY = Math.max(...profits, 1000);
+    const spanY = Math.max(maxY - minY, 1);
+
+    const mapX = (p: number) => 12 + ((p - VERTEX_MIN_PRICE) / (VERTEX_MAX_PRICE - VERTEX_MIN_PRICE)) * 296;
+    const mapY = (v: number) => 96 - ((v - minY) / spanY) * 80;
+
+    const path = pts
+      .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${mapX(pt.price).toFixed(1)} ${mapY(pt.profit).toFixed(1)}`)
+      .join(' ');
+
+    return {
+      path,
+      zeroY: mapY(0),
+      curX: mapX(price),
+      curY: mapY(current.profit),
     };
-    setActiveId(formula.id);
-    setNextId((n) => n + 1);
-    setTape((prev) => [entry, ...prev].slice(0, 5));
-  };
+  }, [price, quota, showUpRate, current.profit]);
 
-  const switchAngle = (nextAngle: 'deg' | 'rad') => {
-    if (nextAngle === angle) return;
-    setAngle(nextAngle);
-    const current = CALC_FORMULAS.find((f) => f.id === activeId) ?? CALC_FORMULAS[0];
-    runFormula(current, nextAngle);
-  };
+  const profitText =
+    current.profit < 0
+      ? `−$${Math.abs(Math.round(current.profit)).toLocaleString('en-US')}`
+      : `$${Math.round(current.profit).toLocaleString('en-US')}`;
 
   return (
     <div className="stage-split">
-      <div className="stage-panel-controls" aria-label="Calculator formula deck">
+      <div className="stage-panel-controls" aria-label="Vertex pricing controls">
         <div className="stage-panel-head">
-          <span className="stage-panel-label">Expressions</span>
-          <div className="stage-angle-toggle" role="group" aria-label="Angle mode">
+          <span className="stage-panel-label">Pricing &amp; Quota</span>
+          <div className="stage-angle-toggle" role="group" aria-label="Show-up scenario">
             <button
               type="button"
               className="stage-chip stage-chip--compact"
-              aria-pressed={angle === 'deg'}
-              onClick={() => switchAngle('deg')}
+              aria-pressed={mode === 'base'}
+              onClick={() => setMode('base')}
             >
-              DEG
+              Base 88%
             </button>
             <button
               type="button"
               className="stage-chip stage-chip--compact"
-              aria-pressed={angle === 'rad'}
-              onClick={() => switchAngle('rad')}
+              aria-pressed={mode === 'stress'}
+              onClick={() => setMode('stress')}
             >
-              RAD
+              Stress 93%
             </button>
           </div>
         </div>
 
-        <p className="stage-calc-hint">Press any formula to evaluate and log a new line on the tape.</p>
-
-        <div className="stage-calc-grid" role="group" aria-label="Scientific formulas">
-          {CALC_FORMULAS.map((formula) => (
-            <button
-              key={formula.id}
-              type="button"
-              className="stage-calc-key"
-              aria-pressed={activeId === formula.id}
-              onClick={() => runFormula(formula)}
-            >
-              {formula.expr}
-            </button>
-          ))}
+        <div className="stage-slider-group">
+          <div className="stage-slider-row">
+            <label htmlFor="stage-vertex-price" className="stage-field-label">
+              Ticket Price
+            </label>
+            <span className="stage-slider-val">${price}</span>
+          </div>
+          <input
+            id="stage-vertex-price"
+            type="range"
+            className="stage-slider"
+            min={VERTEX_MIN_PRICE}
+            max={VERTEX_MAX_PRICE}
+            value={price}
+            onChange={(event) => setPrice(Number(event.target.value))}
+          />
         </div>
+
+        <div className="stage-slider-group">
+          <div className="stage-slider-row">
+            <label htmlFor="stage-vertex-quota" className="stage-field-label">
+              Booking Quota
+            </label>
+            <span className="stage-slider-val">
+              {quota} / {VERTEX_CAPACITY} seats
+            </span>
+          </div>
+          <input
+            id="stage-vertex-quota"
+            type="range"
+            className="stage-slider"
+            min={100}
+            max={120}
+            value={quota}
+            onChange={(event) => setQuota(Number(event.target.value))}
+          />
+        </div>
+
+        <p className="stage-calc-hint">
+          Slide price or booking quota to inspect expected profit and overbooking risk against a 5% threshold.
+        </p>
       </div>
 
-      <div className="stage-panel-proof" aria-label="Evaluation tape">
+      <div className="stage-panel-proof" aria-label="Vertex profit curve and risk metrics">
         <div className="proof-card">
           <div className="proof-head">
-            <span className="proof-title">Evaluation Tape</span>
-            <button
-              type="button"
-              className="stage-tape-clear"
-              onClick={() => setTape([])}
-              disabled={tape.length === 0}
-            >
-              Clear
-            </button>
+            <span className="proof-title">Profit &amp; Risk Curve</span>
+            <span className="proof-badge" data-level={current.feasible ? 'strong' : 'warn'}>
+              {current.feasible ? 'Feasible' : 'Risk > 5%'}
+            </span>
           </div>
 
-          {tape.length === 0 ? (
-            <p className="tape-empty">Press any expression on the left to print a live result.</p>
-          ) : (
-            <ol className="tape-list" aria-live="polite">
-              {tape.map((item, idx) => (
-                <li key={item.id} className="tape-row" data-latest={idx === 0}>
-                  <span className="tape-expr">
-                    <span className="tape-mode">{item.angle}</span>
-                    <span>{item.expr}</span>
-                  </span>
-                  <strong className="tape-res">= {item.result}</strong>
-                </li>
-              ))}
-            </ol>
-          )}
+          <div className="stage-vertex-chart">
+            <svg viewBox="0 0 320 112" className="stage-vertex-svg" aria-hidden focusable="false">
+              <line
+                x1={12}
+                y1={curve.zeroY}
+                x2={308}
+                y2={curve.zeroY}
+                stroke="var(--paper-border-strong)"
+                strokeWidth={1}
+                strokeDasharray="3 3"
+              />
+              <path d={curve.path} fill="none" stroke="var(--paper-accent)" strokeWidth={2} />
+              <line
+                x1={curve.curX}
+                y1={14}
+                x2={curve.curX}
+                y2={100}
+                stroke="var(--paper-border-strong)"
+                strokeWidth={1}
+                strokeDasharray="2 3"
+              />
+              <circle cx={curve.curX} cy={curve.curY} r={4.5} fill="var(--paper-accent)" />
+            </svg>
+            <div className="stage-vertex-axis">
+              <span>${VERTEX_MIN_PRICE}</span>
+              <span>Price: ${price}</span>
+              <span>${VERTEX_MAX_PRICE}</span>
+            </div>
+          </div>
+
+          <div className="vertex-kpi-strip" aria-live="polite">
+            <div className="vertex-kpi-box">
+              <span className="vertex-kpi-k">Profit</span>
+              <strong className="vertex-kpi-v">{profitText}</strong>
+            </div>
+            <div className="vertex-kpi-box">
+              <span className="vertex-kpi-k">Fill</span>
+              <strong className="vertex-kpi-v">
+                {current.expectedFill}/{VERTEX_CAPACITY}
+              </strong>
+            </div>
+            <div className="vertex-kpi-box">
+              <span className="vertex-kpi-k">Risk</span>
+              <strong className="vertex-kpi-v">{(current.overflowProb * 100).toFixed(1)}%</strong>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -512,7 +587,7 @@ function CalculatorStage() {
 /* ============ Stage-First Showcase Container ============ */
 
 export function InteractiveLab({ activeTool, reduced, onSelectTool }: Props) {
-  const tabRefs = useRef<Partial<Record<ProjectId, HTMLButtonElement | null>>>({});
+  const tabRefs = useRef<Partial<Record<StageToolId, HTMLButtonElement | null>>>({});
   const activeMeta = STAGE_ITEMS[activeTool];
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -637,7 +712,7 @@ export function InteractiveLab({ activeTool, reduced, onSelectTool }: Props) {
               ) : activeTool === 'ideavault' ? (
                 <IdeaVaultStage />
               ) : (
-                <CalculatorStage />
+                <VertexStage />
               )}
             </motion.div>
           </AnimatePresence>

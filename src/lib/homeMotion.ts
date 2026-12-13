@@ -1,8 +1,8 @@
 import type { ProjectId } from '../tools/projects';
 
-export type OpenTarget = ProjectId | 'projects';
+export type OpenTarget = ProjectId | 'vertex' | 'projects';
 
-const VALID_TARGETS: ReadonlySet<string> = new Set<OpenTarget>(['localkey', 'calculator', 'ideavault', 'projects']);
+const VALID_TARGETS: ReadonlySet<string> = new Set<OpenTarget>(['localkey', 'calculator', 'ideavault', 'vertex', 'projects']);
 
 /** Durasi & jeda transisi Home (ms); seluruhnya hanya memakai transform dan opacity. */
 export const HOME_MOTION = {

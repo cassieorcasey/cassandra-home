@@ -17,6 +17,7 @@ describe('homeMotion', () => {
     expect(toolsUrl('/cassandra-home/')).toBe('/cassandra-home/tools/');
     expect(toolsUrl('/cassandra-home/', 'localkey')).toBe('/cassandra-home/tools/?open=localkey');
     expect(toolsUrl('/cassandra-home/', 'ideavault')).toBe('/cassandra-home/tools/?open=ideavault');
+    expect(toolsUrl('/cassandra-home/', 'vertex')).toBe('/cassandra-home/tools/?open=vertex');
     expect(toolsUrl('/cassandra-home/', 'projects')).toBe('/cassandra-home/tools/?open=projects');
   });
 
@@ -24,6 +25,7 @@ describe('homeMotion', () => {
     expect(parseOpenTarget('?open=localkey')).toBe('localkey');
     expect(parseOpenTarget('?open=ideavault')).toBe('ideavault');
     expect(parseOpenTarget('?open=calculator')).toBe('calculator');
+    expect(parseOpenTarget('?open=vertex')).toBe('vertex');
     expect(parseOpenTarget('?open=projects')).toBe('projects');
     expect(parseOpenTarget('?open=unknown')).toBeNull();
     expect(parseOpenTarget('')).toBeNull();
