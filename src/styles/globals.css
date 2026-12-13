@@ -68,10 +68,12 @@
   --veil-mist: #d6e4f2;
 
   --font-display: 'Unbounded', system-ui, sans-serif;
-  --font-heading: 'Syne', 'Plus Jakarta Sans', system-ui, sans-serif;
   --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-  --font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  /* Compatibility aliases for /tools/ and legacy selectors */
+  --font-heading: var(--font-display);
+  --font-ui: var(--font-body);
   color-scheme: light dark;
 }
 

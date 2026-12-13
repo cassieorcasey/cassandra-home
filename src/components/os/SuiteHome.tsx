@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { usePerfLite } from '../../hooks/usePerfLite';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { contourRingDelay } from '../../lib/homeMotion';
-import { featuredProjects, otherProjects, projects, repoUrl } from '../../tools/projects';
+import { bringToFront, cyclePile, DEFAULT_PILE_ORDER, getSlotStyle } from '../../lib/windowPile';
+import { projects, repoUrl, type ProjectId } from '../../tools/projects';
 import { ProjectTile } from '../../tools/ProjectTile';
 import { Icon } from '../ui/Icon';
 import { ProjectPreview } from './ProjectPreview';
@@ -15,17 +15,11 @@ const CONTACT_EMAIL = 'sheishirorakki@gmail.com';
 const GITHUB_URL = 'https://github.com/cassieorcasey';
 const CONTOUR_RINGS = [0, 1, 2, 3, 4] as const;
 
-const FOCUS_PILLARS = [
-  { label: 'Core Focus', value: 'Local-first browser tools' },
-  { label: 'Runtime', value: 'Python · Pyodide Web Workers' },
-  { label: 'Interface', value: 'React · TypeScript · Accessible UI' },
-] as const;
-
 export function SuiteHome({ reduced }: Props) {
-  const lite = usePerfLite();
+  const [pileOrder, setPileOrder] = useState<ProjectId[]>([...DEFAULT_PILE_ORDER]);
   const [copied, setCopied] = useState(false);
-  const selectedRef = useRef<HTMLElement>(null);
-  const moreRef = useRef<HTMLElement>(null);
+  const windowRefs = useRef<Partial<Record<ProjectId, HTMLButtonElement | null>>>({});
+  const tabRefs = useRef<Partial<Record<ProjectId, HTMLButtonElement | null>>>({});
 
   useEffect(() => {
     if (!copied) return;
@@ -33,25 +27,26 @@ export function SuiteHome({ reduced }: Props) {
     return () => window.clearTimeout(t);
   }, [copied]);
 
-  const staticReveal = reduced || lite || typeof IntersectionObserver === 'undefined';
-  useEffect(() => {
-    if (staticReveal) return;
-    const targets = [selectedRef.current, moreRef.current].filter((el): el is HTMLElement => el !== null);
-    if (targets.length === 0) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          const el = entry.target as HTMLElement;
-          el.dataset.reveal = 'shown';
-          io.unobserve(el);
-        }
-      },
-      { threshold: 0.12, rootMargin: '0px 0px -28px 0px' },
-    );
-    for (const el of targets) io.observe(el);
-    return () => io.disconnect();
-  }, [staticReveal]);
+  const activeId = pileOrder[0];
+  const activeProject = projects.find((p) => p.id === activeId) ?? projects[0];
+
+  const promote = (id: ProjectId) => {
+    setPileOrder((prev) => bringToFront(prev, id));
+  };
+
+  const handlePileKeyDown = (event: KeyboardEvent<HTMLElement>, source: 'deck' | 'tabs') => {
+    let dir: 1 | -1 | 0 = 0;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') dir = 1;
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') dir = -1;
+    if (!dir) return;
+
+    event.preventDefault();
+    const next = cyclePile(pileOrder, dir);
+    setPileOrder(next);
+    const nextActive = next[0];
+    if (source === 'deck') windowRefs.current[nextActive]?.focus();
+    else tabRefs.current[nextActive]?.focus();
+  };
 
   const copyEmail = () => {
     const clip = navigator.clipboard;
@@ -67,8 +62,6 @@ export function SuiteHome({ reduced }: Props) {
     window.location.href = `mailto:${CONTACT_EMAIL}`;
   };
 
-  const revealInit = staticReveal ? 'shown' : 'pending';
-
   return (
     <div className="suite-home" lang="en">
       <div className="suite-contours" aria-hidden>
@@ -77,8 +70,7 @@ export function SuiteHome({ reduced }: Props) {
         ))}
       </div>
 
-      {/* 1. Hero: Shows Focus + immediate contact & workspace entry */}
-      <section className="suite-wrap suite-hero" aria-labelledby="suite-title">
+      <section className="suite-wrap suite-stage" aria-labelledby="suite-title">
         <div className="suite-hero-copy">
           <p className="suite-eyebrow">Cassandra Su Karpathy</p>
           <h1 id="suite-title">
@@ -90,7 +82,7 @@ export function SuiteHome({ reduced }: Props) {
             </span>
           </h1>
           <p className="suite-lead">
-            I design and build local-first Python &amp; TypeScript tools that run directly in the browser — fast, private, and calm to use.
+            Local-first Python &amp; TypeScript utilities running directly in your browser — fast, private, and calm to use.
           </p>
           <div className="suite-actions">
             <button type="button" className="suite-action suite-action--primary" onClick={copyEmail}>
@@ -110,146 +102,109 @@ export function SuiteHome({ reduced }: Props) {
           </span>
         </div>
 
-        {/* Visual accent card: Core Focus + direct tool launches */}
-        <aside className="hero-focus-card" aria-label="Core focus and live tools">
-          <div className="hero-focus-head">
-            <span className="suite-eyebrow">Workspace</span>
-            <span className="hero-focus-status">
-              <i aria-hidden />
-              3 live tools
-            </span>
-          </div>
-
-          <dl className="hero-focus-list">
-            {FOCUS_PILLARS.map((item) => (
-              <div key={item.label} className="hero-focus-row">
-                <dt>{item.label}</dt>
-                <dd>{item.value}</dd>
-              </div>
-            ))}
-          </dl>
-
-          <div className="hero-tool-strip" aria-label="Launch a tool in the Projects workspace">
+        <div className="pile-column">
+          <div
+            className="pile-tabs"
+            role="tablist"
+            aria-label="Featured projects"
+            onKeyDown={(e) => handlePileKeyDown(e, 'tabs')}
+          >
             {projects.map((p) => (
-              <ProjectsLink key={p.id} className="hero-tool-tile" reduced={reduced} open={p.id} showArrow={false}>
-                <ProjectTile id={p.id} size={42} />
-                <span className="hero-tool-meta">
-                  <strong>{p.name}</strong>
-                  <span>{p.domain}</span>
-                </span>
-                <span className="hero-tool-go" aria-hidden>
-                  <Icon name="arrow-up-right" size={14} />
-                </span>
-              </ProjectsLink>
+              <button
+                key={p.id}
+                ref={(el) => {
+                  tabRefs.current[p.id] = el;
+                }}
+                type="button"
+                role="tab"
+                aria-selected={p.id === activeId}
+                className="pile-tab"
+                onClick={() => promote(p.id)}
+              >
+                <ProjectTile id={p.id} size={18} />
+                <span>{p.name}</span>
+              </button>
             ))}
           </div>
-        </aside>
-      </section>
 
-      {/* 2. Selected Projects: Strategic editorial curation (LocalKey & IdeaVault) */}
-      <section ref={selectedRef} className="suite-wrap suite-selected" data-reveal={revealInit} aria-labelledby="selected-title">
-        <div className="suite-section-head">
-          <div>
-            <p className="suite-eyebrow">Selected work</p>
-            <h2 id="selected-title">Selected Projects</h2>
+          <div className="pile-deck" onKeyDown={(e) => handlePileKeyDown(e, 'deck')}>
+            {projects.map((project) => {
+              const depth = pileOrder.indexOf(project.id);
+              const slot = getSlotStyle(depth);
+              const isActive = depth === 0;
+              return (
+                <button
+                  key={project.id}
+                  ref={(el) => {
+                    windowRefs.current[project.id] = el;
+                  }}
+                  type="button"
+                  className="pile-window"
+                  data-project={project.id}
+                  data-active={isActive}
+                  data-depth={depth}
+                  aria-pressed={isActive}
+                  aria-label={`Inspect ${project.name}: ${project.tagline}`}
+                  style={
+                    {
+                      '--pile-x': slot.x,
+                      '--pile-y': slot.y,
+                      '--pile-rot': slot.rotate,
+                      '--pile-scale': slot.scale,
+                      zIndex: slot.zIndex,
+                    } as CSSProperties
+                  }
+                  onClick={() => promote(project.id)}
+                  onFocus={() => promote(project.id)}
+                >
+                  <ProjectPreview project={project} />
+                </button>
+              );
+            })}
           </div>
-          <p className="suite-section-note">Curated for problem clarity, local architecture, and real browser execution.</p>
-        </div>
 
-        <div className="case-list">
-          {featuredProjects.map((project) => (
-            <article key={project.id} className="case-card" aria-labelledby={`case-${project.id}`}>
-              <div className="case-copy">
-                <div className="case-top">
-                  <ProjectTile id={project.id} size={36} />
-                  <p className="case-meta">
-                    <span>{project.year}</span>
-                    <span aria-hidden>•</span>
-                    <span>{project.domain}</span>
-                    <span aria-hidden>•</span>
-                    <span>{project.format}</span>
-                  </p>
-                </div>
-
-                <h3 id={`case-${project.id}`}>{project.outcomeTitle}</h3>
-                <p className="case-summary">{project.summary}</p>
-
-                <ul className="case-highlights" aria-label={`${project.name} highlights`}>
-                  {project.highlights.map((h) => (
-                    <li key={h}>{h}</li>
-                  ))}
-                </ul>
-
-                <div className="case-actions">
-                  <ProjectsLink className="suite-action suite-action--primary suite-action--sm" reduced={reduced} open={project.id} showArrow={false}>
-                    <Icon name="play" size={14} />
-                    Run {project.name}
-                  </ProjectsLink>
-                  {project.demoUrl && (
-                    <a className="suite-action suite-action--sm" href={project.demoUrl} target="_blank" rel="noopener">
-                      Open live demo
-                      <Icon name="arrow-up-right" size={14} />
-                    </a>
-                  )}
-                  <a className="suite-action suite-action--sm suite-action--quiet" href={repoUrl(project)} target="_blank" rel="noopener">
-                    GitHub
-                    <Icon name="arrow-up-right" size={14} />
-                  </a>
-                </div>
+          <article className="pile-inspector" aria-live="polite" aria-labelledby={`inspector-${activeProject.id}`}>
+            <div className="pile-inspector-head">
+              <ProjectTile id={activeProject.id} size={32} />
+              <div className="pile-inspector-titles">
+                <p className="pile-inspector-meta">
+                  {activeProject.year} · {activeProject.domain} · {activeProject.format}
+                </p>
+                <h2 id={`inspector-${activeProject.id}`}>{activeProject.name}</h2>
               </div>
-
-              <div className="case-visual">
-                <ProjectPreview project={project} />
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      {/* 3. More in the suite (Calculator) + compact portfolio footer */}
-      <section ref={moreRef} className="suite-wrap suite-more" data-reveal={revealInit} aria-labelledby="more-title">
-        <div className="suite-section-head">
-          <div>
-            <p className="suite-eyebrow">More in the suite</p>
-            <h2 id="more-title">Also built to run here</h2>
-          </div>
-          <ProjectsLink className="suite-action suite-action--sm" reduced={reduced} open="projects">
-            Browse full catalog
-          </ProjectsLink>
-        </div>
-
-        <div className="more-grid">
-          {otherProjects.map((project) => (
-            <article key={project.id} className="more-card">
-              <div className="more-card-main">
-                <ProjectTile id={project.id} size={52} />
-                <div className="more-card-copy">
-                  <div className="more-card-head">
-                    <h3>{project.name}</h3>
-                    <span className="more-card-domain">{project.domain}</span>
-                  </div>
-                  <p>{project.summary}</p>
-                  <ul className="case-highlights">
-                    {project.highlights.map((h) => (
-                      <li key={h}>{h}</li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-              <div className="more-card-actions">
-                <ProjectsLink className="suite-action suite-action--primary suite-action--sm" reduced={reduced} open={project.id} showArrow={false}>
-                  <Icon name="play" size={14} />
-                  Run {project.name}
-                </ProjectsLink>
-                <a className="suite-action suite-action--sm" href={repoUrl(project)} target="_blank" rel="noopener">
-                  GitHub
+            </div>
+            <p className="pile-inspector-summary">{activeProject.summary}</p>
+            <ul className="pile-inspector-chips" aria-label={`${activeProject.name} highlights`}>
+              {activeProject.highlights.map((h) => (
+                <li key={h}>{h}</li>
+              ))}
+            </ul>
+            <div className="pile-inspector-actions">
+              <ProjectsLink
+                className="suite-action suite-action--primary suite-action--sm"
+                reduced={reduced}
+                open={activeProject.id}
+                showArrow={false}
+              >
+                <Icon name="play" size={14} />
+                Run {activeProject.name}
+              </ProjectsLink>
+              {activeProject.demoUrl && (
+                <a className="suite-action suite-action--sm" href={activeProject.demoUrl} target="_blank" rel="noopener">
+                  Live demo
                   <Icon name="arrow-up-right" size={14} />
                 </a>
-              </div>
-            </article>
-          ))}
+              )}
+              <a className="suite-action suite-action--sm suite-action--quiet" href={repoUrl(activeProject)} target="_blank" rel="noopener">
+                GitHub
+                <Icon name="arrow-up-right" size={14} />
+              </a>
+            </div>
+          </article>
         </div>
+      </section>
 
+      <div className="suite-wrap">
         <footer className="suite-footer">
           <div className="suite-footer-id">
             <strong>Cassandra Su Karpathy</strong>
@@ -267,7 +222,7 @@ export function SuiteHome({ reduced }: Props) {
             </ProjectsLink>
           </div>
         </footer>
-      </section>
+      </div>
     </div>
   );
 }
