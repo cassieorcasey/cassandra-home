@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from '../components/ui/Icon';
 import { ProjectTile } from './ProjectTile';
 import { Readme } from './Readme.tsx';
 import { repoUrl, zipUrl, type Project } from './projects';
@@ -66,7 +67,8 @@ export function ProjectDetail({
   return (
     <div className="pd">
       <button ref={backRef} type="button" className="pp-back" onClick={onBack} aria-label="Kembali ke daftar project">
-        ← Back
+        <Icon name="arrow-left" size={15} />
+        Back
       </button>
 
       <header className="pd-hero">
@@ -134,7 +136,8 @@ export function ProjectDetail({
               )}
               {project.demoUrl && (
                 <a className="pd-newtab" href={project.demoUrl} target="_blank" rel="noopener">
-                  Open in a new tab ↗
+                  Open in a new tab
+                  <Icon name="arrow-up-right" size={14} />
                 </a>
               )}
             </div>
@@ -151,7 +154,8 @@ export function ProjectDetail({
           Download ZIP
         </a>
         <a className="pd-btn" href={repoUrl(project)} target="_blank" rel="noopener">
-          View on GitHub ↗
+          View on GitHub
+          <Icon name="arrow-up-right" size={15} />
         </a>
       </div>
 

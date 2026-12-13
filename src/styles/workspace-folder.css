@@ -33,11 +33,7 @@
   width: clamp(112px, 16vw, 148px);
   aspect-ratio: 1;
   border-radius: 28px;
-  background: linear-gradient(
-    165deg,
-    color-mix(in srgb, var(--surface) 88%, var(--mist-1)) 0%,
-    color-mix(in srgb, var(--mist-1) 86%, var(--mist-2)) 100%
-  );
+  background: linear-gradient(165deg, var(--surface-raised) 0%, var(--surface-raised-2) 100%);
   border: 0;
   box-shadow:
     inset 0 1.5px 0 var(--rim),

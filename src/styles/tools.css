@@ -363,7 +363,7 @@
   padding: 22px 24px;
   border-radius: 24px;
   border: 0;
-  background: linear-gradient(150deg, var(--surface) 0%, var(--mist-1) 62%, var(--mist-2) 130%);
+  background: linear-gradient(150deg, var(--surface-raised) 0%, var(--surface-raised-2) 62%, var(--mist-2) 130%);
   box-shadow:
     inset 0 1px 0 var(--rim),
     0 0 0 1px var(--edge),
@@ -408,7 +408,7 @@
   padding: 12px 14px;
   border-radius: 16px;
   border: 0;
-  background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
+  background: linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-raised-2) 100%);
   box-shadow:
     inset 0 1px 0 var(--rim),
     0 0 0 1px var(--edge),
@@ -440,10 +440,14 @@
   font-size: 14px;
 }
 .pp-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
   padding: 7px 15px;
   border-radius: 999px;
   border: 0;
-  background: linear-gradient(180deg, var(--surface) 0%, var(--mist-1) 100%);
+  background: linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-raised-2) 100%);
   box-shadow:
     inset 0 1px 0 var(--rim),
     0 0 0 1px var(--edge),
@@ -452,6 +456,9 @@
   font: 700 14px var(--font-body);
   cursor: pointer;
   transition: transform 160ms var(--ease-tile);
+}
+.pp-back:hover {
+  transform: translateY(-1px);
 }
 .pp-back:active {
   transform: translateY(1px) scale(0.97);
@@ -486,9 +493,13 @@
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: var(--surface);
+  background: linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-raised-2) 100%);
   color: var(--ink);
-  box-shadow: var(--shadow);
+  box-shadow:
+    inset 0 1px 0 var(--rim),
+    0 0 0 1px var(--edge),
+    0 1.5px 0 0 var(--bevel),
+    var(--shadow);
   pointer-events: auto;
   cursor: pointer;
   user-select: none;
@@ -598,23 +609,41 @@
   justify-self: center;
   padding: 6px 14px;
   border-radius: 999px;
-  background: var(--surface-card);
-  border: 1px solid var(--card-border);
+  background: var(--recessed);
+  border: 0;
+  box-shadow:
+    inset 0 1px 2px var(--shadow-soft),
+    0 0 0 1px var(--edge);
   font-weight: 700;
   font-size: 14px;
 }
 .tw-close,
 .fm-close {
   grid-column: 3;
+  justify-self: end;
+  display: grid;
+  place-items: center;
   width: 36px;
   height: 36px;
+  padding: 0;
   border-radius: 50%;
   border: 0;
-  background: var(--surface-card);
+  background: linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-raised-2) 100%);
   color: var(--ink);
-  font-size: 22px;
-  line-height: 1;
+  box-shadow:
+    inset 0 1px 0 var(--rim),
+    0 0 0 1px var(--edge),
+    0 1.5px 0 0 var(--bevel);
   cursor: pointer;
+  transition: transform 160ms var(--ease-tile), color 140ms ease;
+}
+.tw-close:hover,
+.fm-close:hover {
+  transform: translateY(-1px);
+}
+.tw-close:active,
+.fm-close:active {
+  transform: translateY(1px) scale(0.94);
 }
 .tw-body {
   position: relative;
@@ -1141,7 +1170,7 @@
   transform: translateY(1.5px) scale(0.975);
 }
 .calc-key[data-kind='num'] {
-  background: linear-gradient(180deg, var(--surface) 0%, var(--mist-1) 100%);
+  background: linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-raised-2) 100%);
   box-shadow:
     inset 0 1px 0 var(--rim),
     0 0 0 1px var(--edge),
@@ -1158,7 +1187,7 @@
   font-size: 25px;
 }
 .calc-key[data-kind='aux'] {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--mist-2) 65%, var(--surface)) 0%, var(--mist-2) 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--mist-2) 65%, var(--surface-raised)) 0%, var(--mist-2) 100%);
   box-shadow:
     inset 0 1px 0 var(--rim),
     0 0 0 1px var(--edge),
@@ -1177,7 +1206,7 @@
   font-weight: 700;
 }
 .calc-key[data-kind='action'] {
-  background: linear-gradient(180deg, var(--surface) 0%, var(--mist-1) 100%);
+  background: linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-raised-2) 100%);
   box-shadow:
     inset 0 1px 0 var(--rim),
     0 0 0 1px var(--edge),
@@ -1278,7 +1307,7 @@
   position: absolute;
   inset: 0;
   border-radius: 28px;
-  background: linear-gradient(180deg, var(--surface) 0%, var(--mist-1) 100%);
+  background: linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-raised-2) 100%);
   border: 0;
   box-shadow:
     inset 0 1px 0 var(--rim),
@@ -1329,7 +1358,7 @@
   inset: 0;
   border-radius: 18px;
   border: 0;
-  background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
+  background: linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-raised-2) 100%);
   box-shadow:
     inset 0 1px 0 var(--rim),
     0 0 0 1px var(--edge);
@@ -1337,7 +1366,7 @@
   transition: background-color 160ms ease;
 }
 .fm-item:hover .fm-item-bg {
-  background: var(--surface);
+  background: var(--surface-raised);
 }
 .fm-item > :not(.fm-item-bg) {
   position: relative;
@@ -1357,9 +1386,15 @@
   color: var(--ink-2);
 }
 .fm-chev {
-  font-size: 22px;
+  display: grid;
+  place-items: center;
   color: var(--ink-3);
-  opacity: 0.65;
+  opacity: 0.72;
+  transition: transform 160ms var(--ease-tile), opacity 160ms ease;
+}
+.fm-item:hover .fm-chev {
+  transform: translateX(2px);
+  opacity: 1;
 }
 
 /* ---- dock (saat ada jendela) ---- */
@@ -1382,7 +1417,7 @@
   position: absolute;
   inset: 0;
   border-radius: 24px;
-  background: linear-gradient(180deg, var(--surface) 0%, var(--mist-1) 100%);
+  background: linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-raised-2) 100%);
   border: 0;
   box-shadow:
     inset 0 1px 0 var(--rim),
@@ -1439,9 +1474,18 @@
   gap: 14px;
 }
 .pd-newtab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   color: var(--ink-2);
   font-weight: 700;
   font-size: 14px;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: color 140ms ease;
+}
+.pd-newtab:hover {
+  color: var(--ink);
 }
 
 /* ---- detail ---- */
@@ -1453,8 +1497,11 @@
   margin-top: 16px;
   padding: 22px;
   border-radius: 24px;
-  border: 1px solid var(--card-border);
-  background: linear-gradient(135deg, var(--surface) 0%, var(--tw-sky-bottom) 140%);
+  border: 0;
+  background: linear-gradient(135deg, var(--surface-raised) 0%, var(--tw-sky-bottom) 140%);
+  box-shadow:
+    inset 0 1px 0 var(--rim),
+    0 0 0 1px var(--edge);
   overflow: hidden;
 }
 /* jendela sempit: nama panjang (Calculator) tidak muat di samping ikon, teks turun ke bawahnya */
@@ -1567,19 +1614,34 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
-  padding: 0 16px;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 18px;
   border-radius: 999px;
-  border: 1px solid var(--card-border);
-  background: var(--surface-card);
+  border: 0;
+  background: linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-raised-2) 100%);
+  box-shadow:
+    inset 0 1px 0 var(--rim),
+    0 0 0 1px var(--edge),
+    0 1.5px 0 0 var(--bevel);
   color: var(--ink);
   font: 700 14px var(--font-body);
   text-decoration: none;
+  transition: transform 160ms var(--ease-tile);
+}
+.pd-btn:hover {
+  transform: translateY(-1px);
+}
+.pd-btn:active {
+  transform: translateY(1px) scale(0.98);
 }
 .pd-btn.is-primary {
-  background: var(--ink);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ink) 86%, var(--glyph-ink)) 0%, var(--ink) 100%);
   color: var(--surface);
-  border-color: var(--ink);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 1.5px 0 0 color-mix(in srgb, var(--ink) 74%, #000),
+    0 10px 20px -10px var(--shadow-air);
 }
 
 /* ---- README ---- */
@@ -2718,9 +2780,14 @@
   .lk-go,
   .tools-zone-btn,
   .tools-clock-date,
+  .tw-close,
+  .fm-close,
+  .fm-chev,
   .pp-featured,
   .pp-item,
   .pp-back,
+  .pd-btn,
+  .pd-newtab,
   .calc-key,
   .calc-last button,
   .calc-angle,
@@ -2742,11 +2809,19 @@
   .tools-folder:hover .tools-folder-card,
   .tools-folder:active .tools-folder-card,
   .tools-clock-date:hover,
+  .tw-close:hover,
+  .tw-close:active,
+  .fm-close:hover,
+  .fm-close:active,
+  .fm-item:hover .fm-chev,
   .pp-featured:hover,
   .pp-featured:active,
   .pp-item:hover,
   .pp-item:active,
-  .pp-back:active {
+  .pp-back:hover,
+  .pp-back:active,
+  .pd-btn:hover,
+  .pd-btn:active {
     transform: none;
   }
 }
@@ -2756,6 +2831,7 @@
   .pp-featured,
   .pp-item,
   .pp-back,
+  .pd-hero,
   .pd-facts div,
   .pd-btn,
   .pd-tabs,
@@ -2776,6 +2852,9 @@
 @media (prefers-contrast: more) {
   .tools-folder-card,
   .tool-window,
+  .tw-title,
+  .tw-close,
+  .fm-close,
   .fm-bg,
   .dock-bg,
   .fm-item-bg,
@@ -2783,6 +2862,7 @@
   .pp-item,
   .pp-back,
   .pp-search,
+  .pd-hero,
   .pd-facts div,
   .pd-btn {
     border: 1px solid var(--ink-2);
@@ -2803,11 +2883,15 @@
   }
   .tools-folder-card,
   .tool-window,
+  .tw-title,
+  .tw-close,
+  .fm-close,
   .fm-bg,
   .dock-bg,
   .fm-item-bg,
   .pp-item,
   .pp-search,
+  .pd-hero,
   .pd-tabs,
   .pd-btn,
   .calc-key,

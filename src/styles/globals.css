@@ -18,6 +18,8 @@
   --signal: #238b5d; /* Mint Signal */
   --surface: #fbfdff;
   --surface-2: #eef4fa;
+  --surface-raised: #ffffff;
+  --surface-raised-2: #eef4fa;
   --glass-bg: rgba(251, 253, 255, 0.78);
   --glass-border: rgba(79, 99, 134, 0.16);
   --card-border: rgba(79, 99, 134, 0.16);
@@ -97,18 +99,20 @@
     --signal: #8fd3bf;
     --surface: #18202f;
     --surface-2: #1f2b3f;
-    --glass-bg: rgba(24, 32, 47, 0.78);
-    --glass-border: rgba(214, 224, 238, 0.12);
-    --card-border: rgba(214, 224, 238, 0.12);
-    --surface-card: rgba(31, 43, 63, 0.86);
+    --surface-raised: #27364f;
+    --surface-raised-2: #1e2a3f;
+    --glass-bg: rgba(24, 32, 47, 0.8);
+    --glass-border: rgba(214, 224, 238, 0.13);
+    --card-border: rgba(214, 224, 238, 0.13);
+    --surface-card: rgba(31, 43, 63, 0.88);
     --shadow-mauve: 0 12px 28px -8px rgba(0, 0, 0, 0.45);
     --shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
     --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.56);
 
-    --rim: rgba(214, 224, 238, 0.13);
-    --edge: rgba(214, 224, 238, 0.11);
-    --bevel: rgba(8, 12, 20, 0.52);
-    --recessed: rgba(8, 12, 20, 0.34);
+    --rim: rgba(214, 224, 238, 0.15);
+    --edge: rgba(214, 224, 238, 0.12);
+    --bevel: rgba(6, 10, 18, 0.56);
+    --recessed: rgba(8, 12, 20, 0.36);
     --shadow-soft: rgba(0, 0, 0, 0.28);
     --shadow-air: rgba(0, 0, 0, 0.48);
 
@@ -511,7 +515,7 @@ body {
   display: block;
   width: calc(var(--tile) * var(--mark, 0.56));
   height: calc(var(--tile) * var(--mark, 0.56));
-  filter: drop-shadow(0 1px 1.5px rgba(74, 63, 66, 0.12));
+  filter: drop-shadow(0 1px 1.5px rgba(34, 44, 62, 0.14));
 }
 /* opasitas ujung gradasi dibedakan untuk menyamakan bobot: swatch gelap lebih tipis, swatch terang lebih tebal */
 .app-tile[data-app='lemma'] {
@@ -595,7 +599,7 @@ body {
   --island-sheen: var(--tile-sheen);
   --island-inset: var(--rim);
   --island-rim: var(--edge);
-  --island-raised: var(--surface);
+  --island-raised: var(--surface-raised);
   --island-well: var(--recessed);
   position: fixed;
   z-index: 36;
@@ -610,7 +614,7 @@ body {
   padding: 0 3px;
   border-radius: 20px;
   background-color: var(--glass-bg);
-  background-image: linear-gradient(180deg, var(--surface) 0%, color-mix(in srgb, var(--mist-1) 82%, transparent) 100%);
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--surface-raised) 88%, transparent) 0%, color-mix(in srgb, var(--surface-raised-2) 78%, transparent) 100%);
   backdrop-filter: blur(18px) saturate(135%);
   -webkit-backdrop-filter: blur(18px) saturate(135%);
   box-shadow:
@@ -619,15 +623,6 @@ body {
     0 1.5px 0 0 var(--bevel),
     0 12px 26px -10px var(--shadow-air);
   white-space: nowrap;
-}
-/* tema gelap: kilau & kapsul diturunkan dari palet Mist gelap */
-@media (prefers-color-scheme: dark) {
-  .island {
-    --island-sheen: color-mix(in srgb, var(--ink) 8%, transparent);
-    --island-inset: var(--rim);
-    --island-raised: var(--surface-2);
-    --island-well: var(--recessed);
-  }
 }
 .suite-island .home-tab { display: inline-flex; align-items: center; gap: 5px; }
 .suite-island .home-tab svg { flex: none; }
@@ -662,11 +657,11 @@ body {
 }
 .home-tab:not(.is-active):hover {
   color: var(--ink);
-  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  background: color-mix(in srgb, var(--surface-raised) 60%, transparent);
 }
 .home-tab.is-active {
   background-color: var(--island-raised);
-  background-image: linear-gradient(180deg, var(--surface) 0%, var(--mist-1) 100%);
+  background-image: linear-gradient(180deg, var(--surface-raised) 0%, var(--surface-raised-2) 100%);
   color: var(--ink);
   cursor: default;
   box-shadow:
@@ -1002,7 +997,7 @@ html.is-leaving {
   border-radius: inherit;
   box-shadow:
     0 14px 28px -10px var(--glass-shadow),
-    0 10px 22px -12px rgba(74, 63, 66, 0.22);
+    0 10px 22px -12px rgba(34, 44, 62, 0.22);
   opacity: 0;
   pointer-events: none;
   transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -1486,7 +1481,7 @@ html.is-leaving {
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: rgba(43, 37, 44, 0.18);
+  background: rgba(20, 27, 39, 0.26);
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -1495,11 +1490,14 @@ html.is-leaving {
 }
 .spotlight {
   width: min(560px, 100%);
-  border-radius: 20px;
-  box-shadow: var(--shadow-lg);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1px 0 var(--rim),
+    0 0 0 1px var(--edge),
+    var(--shadow-lg);
   overflow: hidden;
   background:
-    linear-gradient(135deg, color-mix(in srgb, var(--rose) 35%, transparent), color-mix(in srgb, var(--periwinkle) 35%, transparent)),
+    linear-gradient(155deg, color-mix(in srgb, var(--surface-raised) 92%, transparent), color-mix(in srgb, var(--surface-raised-2) 86%, transparent)),
     var(--glass-bg);
 }
 .spotlight-field {
@@ -1686,7 +1684,7 @@ html.is-leaving {
 
 /* ---- atur posisi (desktop) ---- */
 .stage-window.is-dragging {
-  box-shadow: 0 30px 70px rgba(43, 37, 44, 0.28);
+  box-shadow: 0 30px 70px rgba(14, 20, 32, 0.34);
 }
 .stage-window.is-dragging .window-header {
   cursor: grabbing;

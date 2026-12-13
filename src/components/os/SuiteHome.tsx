@@ -5,6 +5,7 @@ import { runnables, workspaceFolders, type WorkspaceFolder } from '../../tools/t
 import { WorkspaceFolderFace } from '../../tools/WorkspaceFolderFace';
 import type { AppId, RectSnapshot } from '../../types/os';
 import { AppTile } from '../ui/AppTile';
+import { Icon } from '../ui/Icon';
 import { ProjectsLink } from './ProjectsLink';
 import { SuiteGarden } from './SuiteGarden';
 
@@ -68,14 +69,14 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
       <section className="suite-wrap suite-hero" aria-labelledby="suite-title">
         <div className="suite-hero-copy">
           <h1 id="suite-title">
-            Your space
-            <br />
-            <span className="suite-title-accent">to explore.</span>
+            <span className="suite-h1-line">Your space</span>
+            <span className="suite-h1-line suite-title-accent">to explore.</span>
           </h1>
           <p className="suite-lead">Apps, ideas, and projects, all within reach.</p>
           <div className="suite-actions">
             <button type="button" className="suite-action suite-action--primary" onClick={onOpenVault}>
-              Open Vault <span aria-hidden>→</span>
+              Open Vault
+              <Icon name="arrow-right" size={16} />
             </button>
             <ProjectsLink className="suite-action" reduced={reduced}>
               Explore Projects
@@ -184,7 +185,8 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
                       className="suite-action suite-action--sm"
                       onClick={onOpenVault}
                     >
-                      Explore Vault <span aria-hidden>→</span>
+                      Explore Vault
+                      <Icon name="arrow-right" size={15} />
                     </button>
                   </div>
                 </div>
@@ -220,7 +222,7 @@ export function SuiteHome({ reduced, running, recentId, onOpenVault, onSearch, o
                   </div>
                   <div className="tray-detail-actions">
                     <ProjectsLink className="suite-action suite-action--primary suite-action--sm" reduced={reduced}>
-                      Explore Projects <span aria-hidden>→</span>
+                      Explore Projects
                     </ProjectsLink>
                   </div>
                 </div>

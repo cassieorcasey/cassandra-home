@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { Icon } from '../components/ui/Icon';
 import { ISLAND_RESERVED_DESKTOP } from '../hooks/useViewport';
 import { clampDrag, resizeBounds, type Rect, type ResizeEdge } from './windows';
 
@@ -185,7 +186,7 @@ export function ToolWindow({ id, title, icon, rect, origin, stageX, reduced, ine
           {title}
         </span>
         <button ref={closeRef} type="button" className="tw-close" onClick={onClose} aria-label={`Tutup ${title}`} title="Tutup">
-          ×
+          <Icon name="close" size={16} />
         </button>
       </header>
       <div className="tw-body">

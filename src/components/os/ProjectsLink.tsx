@@ -14,7 +14,7 @@ export function ProjectsLink({ children, className, reduced }: { children: React
       }}
     >
       {children}
-      <Icon name="external" size={15} />
+      <Icon name="arrow-up-right" size={15} />
       <span className="sr-only"> (opens the Projects workspace)</span>
     </a>
   );

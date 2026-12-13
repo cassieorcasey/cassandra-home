@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { Icon } from '../components/ui/Icon';
 import { ProjectTile } from './ProjectTile';
 import type { Runnable } from './tools';
 import type { Rect } from './windows';
@@ -254,7 +255,7 @@ export function FolderModal({ title, items, originEl, rect, reduced, closing, be
             {title}
           </h2>
           <button type="button" className="fm-close" onClick={onRequestClose} aria-label={`Tutup folder ${title}`} title="Tutup">
-            ×
+            <Icon name="close" size={16} />
           </button>
         </header>
         <ul className="fm-list">
@@ -279,7 +280,7 @@ export function FolderModal({ title, items, originEl, rect, reduced, closing, be
                   <span className="fm-item-tagline">{t.tagline}</span>
                 </span>
                 <span className="fm-chev" aria-hidden>
-                  ›
+                  <Icon name="chevron-right" size={18} />
                 </span>
               </button>
             </li>
