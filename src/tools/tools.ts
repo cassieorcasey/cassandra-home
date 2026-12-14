@@ -28,6 +28,8 @@ export const subfolders: readonly Subfolder[] = [
 export interface Runnable {
   id: 'localkey' | 'calculator' | 'ideavault' | 'vertex' | 'chop';
   name: string;
+  /** nama versi resmi tool (tanpa awalan `v` kaku) */
+  version: string;
   tagline: string;
   folder: RunnableFolder;
   /** subfolder di dalam folder desktop (mis. Chop di dalam Media Tools) */
@@ -42,6 +44,7 @@ export const runnables: readonly Runnable[] = [
   {
     id: 'localkey',
     name: 'LocalKey',
+    version: 'Chiper 0.1.0',
     tagline: 'Generate a strong password right here.',
     folder: 'tools',
     size: { w: 480, h: 680 },
@@ -49,6 +52,7 @@ export const runnables: readonly Runnable[] = [
   {
     id: 'calculator',
     name: 'Calculator',
+    version: 'Sigma 0.1.0',
     tagline: 'A scientific calculator, worked out in Python.',
     folder: 'tools',
     size: { w: 420, h: 680 },
@@ -56,6 +60,7 @@ export const runnables: readonly Runnable[] = [
   {
     id: 'ideavault',
     name: 'IdeaVault',
+    version: 'Neuron 0.1.0',
     tagline: 'Catch an idea, keep it as markdown.',
     folder: 'tools',
     size: { w: 460, h: 680 },
@@ -63,6 +68,7 @@ export const runnables: readonly Runnable[] = [
   {
     id: 'chop',
     name: 'Chop',
+    version: 'Slice 0.2.1',
     tagline: 'Shrink images, add a mark, save as WebP.',
     folder: 'tools',
     subfolder: 'media',
@@ -71,6 +77,7 @@ export const runnables: readonly Runnable[] = [
   {
     id: 'vertex',
     name: 'Vertex',
+    version: 'Vector 0.1.0',
     tagline: 'Explore ticket prices and overbooking risk.',
     folder: 'models',
     size: { w: 960, h: 700 },

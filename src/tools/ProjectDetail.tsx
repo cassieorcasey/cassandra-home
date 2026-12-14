@@ -82,7 +82,7 @@ export function ProjectDetail({
           <p className="pd-tagline">{project.outcomeTitle}</p>
         </div>
         <span className="pd-version" aria-hidden>
-          v{project.version}
+          {project.version}
         </span>
       </header>
 

@@ -96,11 +96,14 @@ const OUT_DIR = '/tmp/chop_out';
 
 const BRIDGE_PY = `from pathlib import Path
 from types import SimpleNamespace
+from PIL import features
 from processor import ProcessingOptions, process_image
 
 
 def run_one(src, dst, max_width, quality, wm_mode, wm_text, wm_png_path, opacity):
     try:
+        if not features.check("webp"):
+            raise OSError("This Pillow build lacks WebP support")
         if wm_mode == "text":
             watermark = wm_text
         elif wm_mode == "png" and wm_png_path:

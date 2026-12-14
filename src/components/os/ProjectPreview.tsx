@@ -24,7 +24,7 @@ export function ProjectPreview({ project, compact = false }: Props) {
             <i />
           </span>
           <span className="proj-preview-title">{project.name}</span>
-          <span className="proj-preview-tag">v{project.version}</span>
+          <span className="proj-preview-tag">{project.version}</span>
         </div>
         <div className="proj-preview-media">
           <img src={`${import.meta.env.BASE_URL}${project.previewImage}`} alt={`${project.name} UI preview`} loading="lazy" />

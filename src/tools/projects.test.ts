@@ -135,6 +135,7 @@ test('workspaceFolders and itemsForFolder separate 3 Python tools from Model Too
   expect(runnableById('vertex')).toEqual({
     id: 'vertex',
     name: 'Vertex',
+    version: 'Vector 0.1.0',
     tagline: 'Explore ticket prices and overbooking risk.',
     folder: 'models',
     size: { w: 960, h: 700 },
@@ -161,9 +162,26 @@ test('Media Tools subfolder nests inside Python Tools and holds Chop', () => {
   expect(runnableById('chop')).toEqual({
     id: 'chop',
     name: 'Chop',
+    version: 'Slice 0.2.1',
     tagline: 'Shrink images, add a mark, save as WebP.',
     folder: 'tools',
     subfolder: 'media',
     size: { w: 540, h: 720 },
   });
+});
+
+test('each tool and catalog project carries its official named version', () => {
+  expect(runnables.map((r) => [r.id, r.version])).toEqual([
+    ['localkey', 'Chiper 0.1.0'],
+    ['calculator', 'Sigma 0.1.0'],
+    ['ideavault', 'Neuron 0.1.0'],
+    ['chop', 'Slice 0.2.1'],
+    ['vertex', 'Vector 0.1.0'],
+  ]);
+  expect(projects.map((p) => [p.id, p.version])).toEqual([
+    ['localkey', 'Chiper 0.1.0'],
+    ['ideavault', 'Neuron 0.1.0'],
+    ['calculator', 'Sigma 0.1.0'],
+    ['chop', 'Slice 0.2.1'],
+  ]);
 });

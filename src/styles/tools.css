@@ -4339,8 +4339,14 @@
   font-size: 12.5px;
   font-weight: 600;
 }
+[data-win='chop'] .chop-actions {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
 [data-win='chop'] .chop-go {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   height: 44px;
   border: 0;
   border-radius: 14px;
@@ -4357,6 +4363,28 @@
   transform: scale(0.99);
 }
 [data-win='chop'] .chop-go:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+[data-win='chop'] .chop-dry {
+  flex: none;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 1px solid var(--card-border);
+  background: var(--surface);
+  color: var(--ink);
+  font: 700 13.5px var(--font-body);
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 140ms ease;
+}
+[data-win='chop'] .chop-dry:hover:not(:disabled) {
+  background: var(--mist-2);
+}
+[data-win='chop'] .chop-dry:active:not(:disabled) {
+  transform: scale(0.98);
+}
+[data-win='chop'] .chop-dry:disabled {
   opacity: 0.45;
   cursor: default;
 }
@@ -4531,6 +4559,7 @@
 [data-win='chop'] .chop-pill:focus-visible,
 [data-win='chop'] .chop-seg button:focus-visible,
 [data-win='chop'] .chop-go:focus-visible,
+[data-win='chop'] .chop-dry:focus-visible,
 [data-win='chop'] .chop-save:focus-visible,
 [data-win='chop'] .chop-icon-btn:focus-visible,
 [data-win='chop'] .chop-retry:focus-visible,
@@ -4565,12 +4594,14 @@
   [data-win='chop'] .chop-pill,
   [data-win='chop'] .chop-seg button,
   [data-win='chop'] .chop-go,
+  [data-win='chop'] .chop-dry,
   [data-win='chop'] .chop-progress span,
   [data-win='chop'] .chop-save {
     transition: none;
   }
   [data-win='chop'] .chop-btn:active:not(:disabled),
   [data-win='chop'] .chop-go:active:not(:disabled),
+  [data-win='chop'] .chop-dry:active:not(:disabled),
   [data-win='chop'] .chop-save:active {
     transform: none;
   }
@@ -4582,7 +4613,8 @@
   [data-win='chop'] .chop-panel,
   [data-win='chop'] .chop-summary,
   [data-win='chop'] .chop-item,
-  [data-win='chop'] .chop-btn {
+  [data-win='chop'] .chop-btn,
+  [data-win='chop'] .chop-dry {
     background: var(--surface);
   }
   [data-win='chop'] .chop-go {
@@ -4597,6 +4629,7 @@
   [data-win='chop'] .chop-summary,
   [data-win='chop'] .chop-item,
   [data-win='chop'] .chop-btn,
+  [data-win='chop'] .chop-dry,
   [data-win='chop'] .chop-pill,
   [data-win='chop'] .chop-seg,
   [data-win='chop'] .chop-num,
@@ -4617,6 +4650,7 @@
   [data-win='chop'] .chop-summary,
   [data-win='chop'] .chop-item,
   [data-win='chop'] .chop-btn,
+  [data-win='chop'] .chop-dry,
   [data-win='chop'] .chop-pill,
   [data-win='chop'] .chop-seg,
   [data-win='chop'] .chop-num,

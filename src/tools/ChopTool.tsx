@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import {
   ACCEPT_ATTR,
   buildStoredZip,
+  CHOP_VERSION,
   clampOpacity,
   clampQuality,
   clampWidth,
@@ -12,6 +13,7 @@ import {
   OPACITY_MIN,
   OPTION_ERROR_MESSAGES,
   outputWebpName,
+  planChopBatch,
   QUALITY_MAX,
   QUALITY_MIN,
   savingsPercent,
@@ -21,6 +23,9 @@ import {
   WIDTH_MIN,
   WIDTH_PRESETS,
   type ChopOptions,
+  type ChopPlan,
+  type ExistingPolicy,
+  type PlanStatus,
   type WatermarkMode,
 } from './chop';
 import { chopEngineStatus, ensureChopEngine, processChopBatch, retryChopEngine, subscribeChopEngine } from './chopEngine';
@@ -28,7 +33,7 @@ import { chopEngineStatus, ensureChopEngine, processChopBatch, retryChopEngine, 
 interface QueueItem {
   id: string;
   file: File;
-  status: 'queued' | 'processing' | 'done' | 'error';
+  status: 'queued' | 'processing' | 'done' | 'skipped' | 'error';
   outputName: string;
   inputBytes: number;
   outputBytes?: number;
@@ -37,12 +42,20 @@ interface QueueItem {
   bytes?: Uint8Array;
   previewUrl?: string;
   error?: string;
+  planStatus?: PlanStatus;
+  planReason?: string;
 }
 
 const WATERMARK_MODES: readonly { id: WatermarkMode; label: string }[] = [
   { id: 'none', label: 'Off' },
   { id: 'text', label: 'Text' },
   { id: 'png', label: 'PNG' },
+];
+
+const EXISTING_POLICIES: readonly { id: ExistingPolicy; label: string }[] = [
+  { id: 'replace', label: 'Replace' },
+  { id: 'skip', label: 'Skip' },
+  { id: 'error', label: 'Error' },
 ];
 
 function triggerDownload(blob: Blob, filename: string) {
@@ -57,8 +70,9 @@ function triggerDownload(blob: Blob, filename: string) {
 }
 
 /**
- * Chop sebagai tool native di jendela /tools/: menjalankan processor.py asli lewat Pyodide + Pillow
- * di Web Worker terpisah. Pengaturan selalu kembali ke bawaan saat jendela dibuka (tanpa localStorage).
+ * Chop Slice 0.2.1 sebagai tool native di jendela /tools/: menjalankan processor.py asli lewat
+ * Pyodide + Pillow di Web Worker terpisah, dengan perencana batch (dry run, deteksi benturan nama,
+ * dan kebijakan file yang sudah ada). Tanpa localStorage: pengaturan kembali ke bawaan saat dibuka.
  */
 export function ChopTool() {
   const status = useSyncExternalStore(subscribeChopEngine, chopEngineStatus);
@@ -73,7 +87,9 @@ export function ChopTool() {
   const [dragOver, setDragOver] = useState(false);
   const [running, setRunning] = useState(false);
   const [doneCount, setDoneCount] = useState(0);
+  const [plannedTotal, setPlannedTotal] = useState(0);
   const [elapsedMs, setElapsedMs] = useState<number | null>(null);
+  const [dryPlan, setDryPlan] = useState<ChopPlan | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const wmInputRef = useRef<HTMLInputElement>(null);
@@ -103,6 +119,11 @@ export function ChopTool() {
     };
   }, []);
 
+  const clearPlanOverlay = () => {
+    setDryPlan(null);
+    setItems((prev) => prev.map((it) => (it.planStatus ? { ...it, planStatus: undefined, planReason: undefined } : it)));
+  };
+
   const addFiles = (fileList: FileList | File[]) => {
     if (running) return;
     const incoming = Array.from(fileList);
@@ -124,7 +145,8 @@ export function ChopTool() {
     }
     setSkippedCount(skipped);
     if (accepted.length) {
-      setItems((prev) => [...prev, ...accepted]);
+      setDryPlan(null);
+      setItems((prev) => [...prev.map((it) => ({ ...it, planStatus: undefined, planReason: undefined })), ...accepted]);
       setElapsedMs(null);
     }
   };
@@ -135,15 +157,20 @@ export function ChopTool() {
     setItems([]);
     setSkippedCount(0);
     setDoneCount(0);
+    setPlannedTotal(0);
     setElapsedMs(null);
+    setDryPlan(null);
   };
 
   const removeItem = (id: string) => {
     if (running) return;
+    setDryPlan(null);
     setItems((prev) => {
       const target = prev.find((it) => it.id === id);
       if (target?.previewUrl) revokeUrl(target.previewUrl);
-      return prev.filter((it) => it.id !== id);
+      return prev
+        .filter((it) => it.id !== id)
+        .map((it) => ({ ...it, planStatus: undefined, planReason: undefined }));
     });
     setElapsedMs(null);
   };
@@ -159,6 +186,10 @@ export function ChopTool() {
   const setWatermarkMode = (mode: WatermarkMode) => {
     setWmReadError(null);
     setOpts((o) => ({ ...o, watermarkMode: mode }));
+  };
+  const setExistingPolicy = (existingPolicy: ExistingPolicy) => {
+    clearPlanOverlay();
+    setOpts((o) => ({ ...o, existingPolicy }));
   };
 
   const pickWatermarkPng = async (file: File | undefined) => {
@@ -187,29 +218,70 @@ export function ChopTool() {
   };
 
   const optionError = validateChopOptions(opts);
-  const canRun = !running && status === 'ready' && items.length > 0 && !optionError;
+  const canPlan = !running && items.length > 0 && !optionError;
+  const canRun = canPlan && status === 'ready';
+
+  const runDryRun = () => {
+    if (!canPlan) return;
+    const plan = planChopBatch(
+      items.map((it) => ({ fileId: it.id, name: it.file.name, hasOutput: !!it.bytes })),
+      opts.existingPolicy,
+    );
+    const byId = new Map(plan.items.map((p) => [p.fileId, p] as const));
+    setDryPlan(plan);
+    setItems((prev) =>
+      prev.map((it) => {
+        const entry = byId.get(it.id);
+        return entry ? { ...it, planStatus: entry.status, planReason: entry.reason } : it;
+      }),
+    );
+  };
 
   const runBatch = async () => {
     if (!canRun) return;
     const myRun = ++runIdRef.current;
     const snapshot = items;
+    const plan = planChopBatch(
+      snapshot.map((it) => ({ fileId: it.id, name: it.file.name, hasOutput: !!it.bytes })),
+      opts.existingPolicy,
+    );
+    const planById = new Map(plan.items.map((p) => [p.fileId, p] as const));
 
-    // lepas pratinjau lama sebelum memulai antrean baru
-    revokeAllUrls();
+    // hanya lepas pratinjau milik item yang benar-benar akan diproses ulang
+    for (const item of snapshot) {
+      if (planById.get(item.id)?.status === 'planned' && item.previewUrl) {
+        revokeUrl(item.previewUrl);
+      }
+    }
+
+    setDryPlan(null);
     setRunning(true);
     setDoneCount(0);
+    setPlannedTotal(plan.planned);
     setElapsedMs(null);
     setItems((prev) =>
-      prev.map((it) => ({
-        ...it,
-        status: 'processing',
-        outputBytes: undefined,
-        width: undefined,
-        height: undefined,
-        bytes: undefined,
-        previewUrl: undefined,
-        error: undefined,
-      })),
+      prev.map((it) => {
+        const entry = planById.get(it.id);
+        if (!entry) return it;
+        if (entry.status === 'skipped') {
+          return { ...it, status: 'skipped', error: undefined, planStatus: undefined, planReason: entry.reason };
+        }
+        if (entry.status === 'conflict') {
+          return { ...it, status: 'error', error: entry.reason ?? 'Target conflict', planStatus: undefined, planReason: undefined };
+        }
+        return {
+          ...it,
+          status: 'processing',
+          outputBytes: undefined,
+          width: undefined,
+          height: undefined,
+          bytes: undefined,
+          previewUrl: undefined,
+          error: undefined,
+          planStatus: undefined,
+          planReason: undefined,
+        };
+      }),
     );
 
     const startedAt = performance.now();
@@ -217,6 +289,7 @@ export function ChopTool() {
     const readFailures = new Map<string, string>();
 
     for (const item of snapshot) {
+      if (planById.get(item.id)?.status !== 'planned') continue;
       try {
         const bytes = await item.file.arrayBuffer();
         workerFiles.push({ fileId: item.id, name: item.file.name, bytes });
@@ -309,13 +382,14 @@ export function ChopTool() {
     triggerDownload(new Blob([copy], { type: 'image/webp' }), item.outputName);
   };
 
-  const succeededItems = items.filter((it) => it.status === 'done' && it.bytes);
-  const finishedItems = items.filter((it) => it.status === 'done' || it.status === 'error');
+  const readyOutputs = items.filter((it) => (it.status === 'done' || it.status === 'skipped') && it.bytes);
+  const finishedItems = items.filter((it) => it.status === 'done' || it.status === 'skipped' || it.status === 'error');
   const summary =
     elapsedMs !== null && finishedItems.length > 0
       ? summarizeResults(
           finishedItems.map((it) => ({
             ok: it.status === 'done',
+            skipped: it.status === 'skipped',
             inputBytes: it.inputBytes,
             outputBytes: it.outputBytes ?? 0,
           })),
@@ -324,8 +398,8 @@ export function ChopTool() {
       : null;
 
   const downloadZip = () => {
-    if (succeededItems.length < 2) return;
-    const archive = buildStoredZip(succeededItems.map((it) => ({ name: it.outputName, data: it.bytes! })));
+    if (readyOutputs.length < 2) return;
+    const archive = buildStoredZip(readyOutputs.map((it) => ({ name: it.outputName, data: it.bytes! })));
     const copy = new Uint8Array(archive.byteLength);
     copy.set(archive);
     triggerDownload(new Blob([copy], { type: 'application/zip' }), 'chop-webp.zip');
@@ -336,7 +410,9 @@ export function ChopTool() {
   const opacityFill = `${((opts.opacity - OPACITY_MIN) / (OPACITY_MAX - OPACITY_MIN)) * 100}%`;
 
   const actionLabel = running
-    ? `Processing ${Math.min(doneCount + 1, items.length)}/${items.length}…`
+    ? plannedTotal > 0
+      ? `Processing ${Math.min(doneCount + 1, plannedTotal)}/${plannedTotal}…`
+      : 'Checking plan…'
     : items.length === 0
       ? 'Chop images'
       : items.length === 1
@@ -347,7 +423,7 @@ export function ChopTool() {
     <div className="chop-scroll" lang="en">
       <div className="chop">
         <header className="chop-head">
-          <span className="chop-badge">LOCAL WEBP</span>
+          <span className="chop-badge">{CHOP_VERSION}</span>
           <div className={`chop-runtime is-${status}`} aria-live="polite">
             <span className="chop-dot" aria-hidden />
             {status === 'loading' ? (
@@ -568,6 +644,27 @@ export function ChopTool() {
               </div>
             )}
           </div>
+
+          <div className="chop-field">
+            <div className="chop-row">
+              <span className="chop-label" id={`${uid}-existing-label`}>
+                Existing output
+              </span>
+              <div className="chop-seg" role="group" aria-labelledby={`${uid}-existing-label`}>
+                {EXISTING_POLICIES.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    disabled={running}
+                    aria-pressed={opts.existingPolicy === p.id}
+                    onClick={() => setExistingPolicy(p.id)}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
         </section>
 
         {optionError && (
@@ -576,21 +673,43 @@ export function ChopTool() {
           </p>
         )}
 
-        <button type="button" className="chop-go" disabled={!canRun} onClick={() => void runBatch()}>
-          {actionLabel}
-        </button>
+        <div className="chop-actions">
+          <button type="button" className="chop-go" disabled={!canRun} onClick={() => void runBatch()}>
+            {actionLabel}
+          </button>
+          <button
+            type="button"
+            className="chop-dry"
+            disabled={!canPlan}
+            onClick={runDryRun}
+            aria-label="Pratinjau rencana batch tanpa menjalankan konversi"
+          >
+            Dry run
+          </button>
+        </div>
 
-        {running && items.length > 0 && (
-          <div className="chop-progress" role="progressbar" aria-label="Progres konversi gambar" aria-valuenow={doneCount} aria-valuemin={0} aria-valuemax={items.length}>
-            <span style={{ width: `${Math.round((doneCount / items.length) * 100)}%` }} />
+        {running && plannedTotal > 0 && (
+          <div className="chop-progress" role="progressbar" aria-label="Progres konversi gambar" aria-valuenow={doneCount} aria-valuemin={0} aria-valuemax={plannedTotal}>
+            <span style={{ width: `${Math.round((doneCount / plannedTotal) * 100)}%` }} />
           </div>
         )}
 
-        {summary && (
+        {dryPlan && (
+          <section className="chop-summary" aria-label="Ringkasan rencana dry run" role="status">
+            <div className="chop-summary-meta">
+              <strong>Dry run</strong>
+              <span>{dryPlan.planned} planned</span>
+              {dryPlan.skipped > 0 && <span>· {dryPlan.skipped} skipped</span>}
+              {dryPlan.conflicts > 0 && <span className="chop-savings is-saved">{dryPlan.conflicts} conflict</span>}
+            </div>
+          </section>
+        )}
+
+        {summary && !dryPlan && (
           <section className="chop-summary" aria-label="Ringkasan hasil batch">
             <div className="chop-summary-meta">
               <strong>
-                {summary.succeeded} done{summary.failed > 0 ? ` · ${summary.failed} failed` : ''}
+                {summary.succeeded} done{summary.skipped > 0 ? ` · ${summary.skipped} skipped` : ''}{summary.failed > 0 ? ` · ${summary.failed} failed` : ''}
               </strong>
               <span>{(summary.elapsedMs / 1000).toFixed(2)}s</span>
               {summary.succeeded > 0 && (
@@ -601,9 +720,9 @@ export function ChopTool() {
                 </span>
               )}
             </div>
-            {succeededItems.length > 1 && (
+            {readyOutputs.length > 1 && (
               <button type="button" className="chop-btn is-accent" onClick={downloadZip} aria-label="Unduh semua hasil sebagai arsip ZIP">
-                Download ZIP ({succeededItems.length})
+                Download ZIP ({readyOutputs.length})
               </button>
             )}
           </section>
@@ -612,9 +731,12 @@ export function ChopTool() {
         {items.length > 0 && (
           <ul className="chop-list" aria-label="Daftar berkas gambar">
             {items.map((item) => {
-              const delta = item.status === 'done' && item.outputBytes !== undefined ? savingsPercent(item.inputBytes, item.outputBytes) : null;
+              const delta =
+                (item.status === 'done' || item.status === 'skipped') && item.outputBytes !== undefined
+                  ? savingsPercent(item.inputBytes, item.outputBytes)
+                  : null;
               return (
-                <li key={item.id} className={`chop-item is-${item.status}`}>
+                <li key={item.id} className={`chop-item is-${item.status}${item.planStatus === 'conflict' ? ' is-error' : ''}`}>
                   <div className="chop-thumb" aria-hidden={!item.previewUrl}>
                     {item.previewUrl ? (
                       <img src={item.previewUrl} alt={`Pratinjau ${item.outputName}`} />
@@ -623,11 +745,20 @@ export function ChopTool() {
                     )}
                   </div>
                   <div className="chop-item-body">
-                    <span className="chop-item-name" title={item.status === 'done' ? item.outputName : item.file.name}>
-                      {item.status === 'done' ? item.outputName : item.file.name}
+                    <span className="chop-item-name" title={item.bytes ? item.outputName : item.file.name}>
+                      {item.bytes ? item.outputName : item.file.name}
                     </span>
-                    {item.status === 'done' && item.outputBytes !== undefined ? (
+                    {item.planStatus ? (
+                      <span className={item.planStatus === 'conflict' ? 'chop-item-err' : 'chop-item-meta'}>
+                        {item.planStatus === 'planned'
+                          ? `Planned → ${item.outputName}`
+                          : item.planStatus === 'skipped'
+                            ? `Skipped · ${item.planReason ?? 'Output already exists'}`
+                            : `Conflict · ${item.planReason ?? 'Target conflict'}`}
+                      </span>
+                    ) : (item.status === 'done' || item.status === 'skipped') && item.outputBytes !== undefined ? (
                       <span className="chop-item-meta">
+                        {item.status === 'skipped' ? 'Skipped · ' : ''}
                         {item.width}×{item.height} · {formatBytes(item.inputBytes)} → {formatBytes(item.outputBytes)}
                         {delta !== null && (
                           <em className={`chop-delta${delta >= 0 ? ' is-saved' : ''}`}>
@@ -644,7 +775,7 @@ export function ChopTool() {
                     )}
                   </div>
                   <div className="chop-item-actions">
-                    {item.status === 'done' ? (
+                    {item.bytes ? (
                       <button
                         type="button"
                         className="chop-save"

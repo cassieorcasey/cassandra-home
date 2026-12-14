@@ -5,7 +5,10 @@
  */
 
 export type WatermarkMode = 'none' | 'text' | 'png';
+export type ExistingPolicy = 'replace' | 'skip' | 'error';
+export type PlanStatus = 'planned' | 'skipped' | 'conflict';
 
+export const CHOP_VERSION = 'Slice 0.2.1';
 export const ACCEPTED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.bmp'] as const;
 export const ACCEPT_ATTR = '.jpg,.jpeg,.png,.bmp,image/jpeg,image/png,image/bmp';
 export const WIDTH_PRESETS = [1280, 1920, 2560] as const;
@@ -24,6 +27,7 @@ export interface ChopOptions {
   watermarkText: string;
   watermarkPngName: string | null;
   opacity: number;
+  existingPolicy: ExistingPolicy;
 }
 
 export const DEFAULTS: ChopOptions = {
@@ -33,6 +37,7 @@ export const DEFAULTS: ChopOptions = {
   watermarkText: '',
   watermarkPngName: null,
   opacity: 0.35,
+  existingPolicy: 'replace',
 };
 
 export type ChopOptionError =
@@ -52,6 +57,7 @@ export const OPTION_ERROR_MESSAGES: Record<ChopOptionError, string> = {
 
 export interface ChopOutcome {
   ok: boolean;
+  skipped?: boolean;
   inputBytes: number;
   outputBytes: number;
 }
@@ -59,11 +65,33 @@ export interface ChopOutcome {
 export interface ChopSummary {
   succeeded: number;
   failed: number;
+  skipped: number;
   inputBytes: number;
   outputBytes: number;
   savedBytes: number;
   savingsPercent: number;
   elapsedMs: number;
+}
+
+export interface PlanInput {
+  fileId: string;
+  name: string;
+  hasOutput: boolean;
+}
+
+export interface PlannedFile {
+  fileId: string;
+  sourceName: string;
+  outputName: string;
+  status: PlanStatus;
+  reason?: string;
+}
+
+export interface ChopPlan {
+  items: readonly PlannedFile[];
+  planned: number;
+  skipped: number;
+  conflicts: number;
 }
 
 export interface ZipEntry {
@@ -111,6 +139,69 @@ export function outputWebpName(inputName: string): string {
   return `${stem || 'image'}.webp`;
 }
 
+/**
+ * Rencana batch Slice 0.2.1 (meniru `plan_batch` di `batch.py`):
+ * 1. Benturan nama target `.webp` (tidak peka kapitalisasi) selalu menjadi `conflict` pada semua kebijakan.
+ * 2. Jika target sudah punya hasil sebelumnya (`hasOutput`): `replace` memproses ulang, `skip` melewati, `error` menandai konflik.
+ */
+export function planChopBatch(files: readonly PlanInput[], existing: ExistingPolicy = 'replace'): ChopPlan {
+  const counts = new Map<string, number>();
+  const outputs = files.map((f) => outputWebpName(f.name));
+  for (const out of outputs) {
+    const key = out.toLowerCase();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+
+  let planned = 0;
+  let skipped = 0;
+  let conflicts = 0;
+
+  const items: PlannedFile[] = files.map((file, i) => {
+    const outputName = outputs[i];
+    if ((counts.get(outputName.toLowerCase()) ?? 0) > 1) {
+      conflicts += 1;
+      return {
+        fileId: file.fileId,
+        sourceName: file.name,
+        outputName,
+        status: 'conflict',
+        reason: `Name collision on ${outputName}`,
+      };
+    }
+    if (file.hasOutput) {
+      if (existing === 'skip') {
+        skipped += 1;
+        return {
+          fileId: file.fileId,
+          sourceName: file.name,
+          outputName,
+          status: 'skipped',
+          reason: 'Output already exists',
+        };
+      }
+      if (existing === 'error') {
+        conflicts += 1;
+        return {
+          fileId: file.fileId,
+          sourceName: file.name,
+          outputName,
+          status: 'conflict',
+          reason: 'Output already exists',
+        };
+      }
+    }
+    planned += 1;
+    return {
+      fileId: file.fileId,
+      sourceName: file.name,
+      outputName,
+      status: 'planned',
+    };
+  });
+
+  return { items, planned, skipped, conflicts };
+}
+
 /** Format ukuran byte memakai satuan SI (1 MB = 1.000.000 byte, mengikuti README Chop). */
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes)) return '0 B';
@@ -129,14 +220,17 @@ export function savingsPercent(inBytes: number, outBytes: number): number {
   return ((inBytes - outBytes) / inBytes) * 100;
 }
 
-/** Ringkasan batch: penghematan hanya dihitung dari pasangan input/output yang berhasil. */
+/** Ringkasan batch: penghematan hanya dihitung dari pasangan input/output yang berhasil (item skipped dikecualikan). */
 export function summarizeResults(results: readonly ChopOutcome[], elapsedMs: number): ChopSummary {
   let succeeded = 0;
   let failed = 0;
+  let skipped = 0;
   let inputBytes = 0;
   let outputBytes = 0;
   for (const r of results) {
-    if (r.ok) {
+    if (r.skipped) {
+      skipped += 1;
+    } else if (r.ok) {
       succeeded += 1;
       inputBytes += Math.max(0, r.inputBytes);
       outputBytes += Math.max(0, r.outputBytes);
@@ -148,6 +242,7 @@ export function summarizeResults(results: readonly ChopOutcome[], elapsedMs: num
   return {
     succeeded,
     failed,
+    skipped,
     inputBytes,
     outputBytes,
     savedBytes,

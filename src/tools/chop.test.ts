@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   buildStoredZip,
+  CHOP_VERSION,
   clampOpacity,
   clampQuality,
   clampWidth,
@@ -9,6 +10,7 @@ import {
   formatBytes,
   isSupportedImage,
   outputWebpName,
+  planChopBatch,
   savingsPercent,
   summarizeResults,
   validateChopOptions,
@@ -52,6 +54,7 @@ describe('clamping and option validation', () => {
   });
 
   test('validates defaults and reports specific option errors', () => {
+    expect(CHOP_VERSION).toBe('Slice 0.2.1');
     expect(validateChopOptions(DEFAULTS)).toBeNull();
     expect(validateChopOptions({ ...DEFAULTS, maxWidth: 0 })).toBe('widthInvalid');
     expect(validateChopOptions({ ...DEFAULTS, maxWidth: 1920.5 })).toBe('widthInvalid');
@@ -63,6 +66,40 @@ describe('clamping and option validation', () => {
     expect(validateChopOptions({ ...DEFAULTS, watermarkMode: 'text', watermarkText: 'Cassandra' })).toBeNull();
     expect(validateChopOptions({ ...DEFAULTS, watermarkMode: 'png', watermarkPngName: null })).toBe('watermarkPngMissing');
     expect(validateChopOptions({ ...DEFAULTS, watermarkMode: 'png', watermarkPngName: 'logo.png' })).toBeNull();
+  });
+});
+
+describe('planChopBatch', () => {
+  test('flags case-insensitive target collisions as conflict under every policy', () => {
+    const files = [
+      { fileId: '1', name: 'photo.jpg', hasOutput: false },
+      { fileId: '2', name: 'PHOTO.png', hasOutput: true },
+      { fileId: '3', name: 'banner.png', hasOutput: false },
+    ];
+    for (const policy of ['replace', 'skip', 'error'] as const) {
+      const plan = planChopBatch(files, policy);
+      expect(plan.conflicts).toBe(2);
+      expect(plan.planned).toBe(1);
+      expect(plan.skipped).toBe(0);
+      expect(plan.items.map((it) => it.status)).toEqual(['conflict', 'conflict', 'planned']);
+    }
+  });
+
+  test('applies replace, skip, and error policies to files that already have output', () => {
+    const files = [
+      { fileId: '1', name: 'done.png', hasOutput: true },
+      { fileId: '2', name: 'fresh.jpg', hasOutput: false },
+    ];
+    expect(planChopBatch(files, 'replace').items.map((it) => it.status)).toEqual(['planned', 'planned']);
+    const skipped = planChopBatch(files, 'skip');
+    expect(skipped.skipped).toBe(1);
+    expect(skipped.planned).toBe(1);
+    expect(skipped.items.map((it) => it.status)).toEqual(['skipped', 'planned']);
+
+    const errored = planChopBatch(files, 'error');
+    expect(errored.conflicts).toBe(1);
+    expect(errored.planned).toBe(1);
+    expect(errored.items.map((it) => it.status)).toEqual(['conflict', 'planned']);
   });
 });
 
@@ -88,17 +125,19 @@ describe('naming, sizing, and batch summary', () => {
     expect(savingsPercent(0, 100)).toBe(0);
   });
 
-  test('summarizes only successful pairs for savings totals', () => {
+  test('summarizes only successful pairs and excludes skipped and failed items from savings', () => {
     const summary = summarizeResults(
       [
         { ok: true, inputBytes: 500_000, outputBytes: 150_000 },
         { ok: false, inputBytes: 900_000, outputBytes: 0 },
+        { ok: true, skipped: true, inputBytes: 700_000, outputBytes: 100_000 },
         { ok: true, inputBytes: 500_000, outputBytes: 250_000 },
       ],
       420,
     );
     expect(summary.succeeded).toBe(2);
     expect(summary.failed).toBe(1);
+    expect(summary.skipped).toBe(1);
     expect(summary.inputBytes).toBe(1_000_000);
     expect(summary.outputBytes).toBe(400_000);
     expect(summary.savedBytes).toBe(600_000);
