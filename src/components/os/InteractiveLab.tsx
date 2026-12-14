@@ -483,7 +483,7 @@ function VertexStage() {
         <div className="stage-slider-group">
           <div className="stage-slider-row">
             <label htmlFor="stage-vertex-price" className="stage-field-label">
-              Ticket Price
+              Ticket Price ($)
             </label>
             <span className="stage-slider-val">${price}</span>
           </div>
@@ -501,7 +501,7 @@ function VertexStage() {
         <div className="stage-slider-group">
           <div className="stage-slider-row">
             <label htmlFor="stage-vertex-quota" className="stage-field-label">
-              Booking Quota
+              Sales Quota
             </label>
             <span className="stage-slider-val">
               {quota} / {VERTEX_CAPACITY} seats
@@ -519,16 +519,16 @@ function VertexStage() {
         </div>
 
         <p className="stage-calc-hint">
-          Slide price or booking quota to inspect expected profit and overbooking risk against a 5% threshold.
+          Slide price or sales quota to balance expected profit against a 5% bump risk limit.
         </p>
       </div>
 
       <div className="stage-panel-proof" aria-label="Vertex profit curve and risk metrics">
         <div className="proof-card">
           <div className="proof-head">
-            <span className="proof-title">Profit &amp; Risk Curve</span>
+            <span className="proof-title">Profit &amp; Bump Risk</span>
             <span className="proof-badge" data-level={current.feasible ? 'strong' : 'warn'}>
-              {current.feasible ? 'Feasible' : 'Risk > 5%'}
+              {current.feasible ? 'Safe' : 'Too risky'}
             </span>
           </div>
 
@@ -568,13 +568,13 @@ function VertexStage() {
               <strong className="vertex-kpi-v">{profitText}</strong>
             </div>
             <div className="vertex-kpi-box">
-              <span className="vertex-kpi-k">Fill</span>
+              <span className="vertex-kpi-k">Seats</span>
               <strong className="vertex-kpi-v">
                 {current.expectedFill}/{VERTEX_CAPACITY}
               </strong>
             </div>
             <div className="vertex-kpi-box">
-              <span className="vertex-kpi-k">Risk</span>
+              <span className="vertex-kpi-k">Bump Risk</span>
               <strong className="vertex-kpi-v">{(current.overflowProb * 100).toFixed(1)}%</strong>
             </div>
           </div>

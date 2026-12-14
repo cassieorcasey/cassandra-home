@@ -3096,6 +3096,13 @@
   font: 500 13.5px/1.45 var(--font-body);
 }
 
+[data-win='vertex'] .vertex-intro {
+  margin: 0;
+  padding: 2px 2px 0;
+  font: 500 13.5px/1.55 var(--font-body);
+  color: var(--ink-2);
+}
+
 [data-win='vertex'] .vertex-stale-banner {
   display: flex;
   flex-wrap: wrap;
@@ -3792,6 +3799,34 @@
 
 [data-win='vertex'] .vertex-acc-panel[hidden] {
   display: none;
+}
+
+[data-win='vertex'] .vertex-model-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 4px;
+}
+
+[data-win='vertex'] .vertex-model-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+
+[data-win='vertex'] .vertex-model-group:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+[data-win='vertex'] .vertex-model-heading {
+  margin: 0;
+  font: 700 11.5px/1.2 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
 }
 
 [data-win='vertex'] .vertex-dl {
