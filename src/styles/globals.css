@@ -239,16 +239,11 @@ button {
 .app-tile[data-app='calculator'],
 .app-tile[data-app='ideavault'],
 .app-tile[data-app='vertex'],
-.app-tile[data-app='media'] {
+.app-tile[data-app='media'],
+.app-tile[data-app='chop'] {
   --mark: 0.72;
   --tile-tint: rgba(214, 228, 242, 0.7);
   --tile-glow: rgba(214, 228, 242, 0.45);
-}
-.app-tile[data-app='chop'] {
-  --mark: 0.72;
-  --tile-tint: rgba(235, 220, 217, 0.76);
-  --tile-glow: rgba(184, 83, 70, 0.28);
-  --glyph-accent: #b85346;
 }
 .app-tile svg {
   display: block;
