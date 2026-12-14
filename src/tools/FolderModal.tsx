@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Icon } from '../components/ui/Icon';
 import { ProjectTile } from './ProjectTile';
-import type { Runnable } from './tools';
+import type { FolderEntry, Runnable, SubfolderId } from './tools';
 import type { Rect } from './windows';
 
 /*
@@ -44,7 +44,7 @@ const radiusOf = (el: Element, fallback: number) => parseFloat(getComputedStyle(
 
 interface Props {
   title: string;
-  items: readonly Runnable[];
+  entries: readonly FolderEntry[];
   /** tombol folder (desktop atau dock) yang membuka modal ini */
   originEl: HTMLElement | null;
   rect: Rect;
@@ -58,17 +58,39 @@ interface Props {
   /** tool dipilih: folder turun ke bawah lapisan jendela (seperti cutefish melepas is-above-windows),
    *  jadi jendela yang tumbuh tidak tertutup lapisan folder yang sedang memudar */
   belowWindows?: boolean;
+  /** tampilkan tombol kembali di header saat berada di dalam subfolder */
+  canBack?: boolean;
+  /** id subfolder yang sedang dibuka agar animasi tutup mengarah ke ikon mini subfolder di kartu */
+  activeSubfolder?: SubfolderId | null;
+  onBack?: () => void;
+  onEnterSubfolder?: (id: SubfolderId) => void;
   onPick: (id: Runnable['id'], from: Rect) => void;
   onRequestClose: () => void;
   onExited: () => void;
 }
 
-export function FolderModal({ title, items, originEl, rect, reduced, closing, belowWindows = false, onPick, onRequestClose, onExited }: Props) {
+export function FolderModal({
+  title,
+  entries,
+  originEl,
+  rect,
+  reduced,
+  closing,
+  belowWindows = false,
+  canBack = false,
+  activeSubfolder = null,
+  onBack,
+  onEnterSubfolder,
+  onPick,
+  onRequestClose,
+  onExited,
+}: Props) {
   const scrimRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const firstRef = useRef<HTMLButtonElement>(null);
   const anims = useRef<Animation[]>([]);
   const openedAt = useRef(0);
+  const prevSub = useRef<SubfolderId | null>(activeSubfolder);
   const exitedRef = useRef(onExited);
   useEffect(() => {
     exitedRef.current = onExited;
@@ -83,8 +105,10 @@ export function FolderModal({ title, items, originEl, rect, reduced, closing, be
       card,
       label: visible(label) ? label : null,
       minis: card ? [...card.querySelectorAll<HTMLElement>('.folder-grid .app-tile')] : [],
+      subMini: activeSubfolder && card ? card.querySelector<HTMLElement>(`.folder-grid .app-tile[data-app="${activeSubfolder}"]`) : null,
       bg: box.querySelector<HTMLElement>('.fm-bg')!,
       titleEl: box.querySelector<HTMLElement>('.fm-title')!,
+      backBtn: box.querySelector<HTMLElement>('.fm-back'),
       closeBtn: box.querySelector<HTMLElement>('.fm-close')!,
       rows: [...box.querySelectorAll<HTMLElement>('.fm-item')],
     };
@@ -110,7 +134,8 @@ export function FolderModal({ title, items, originEl, rect, reduced, closing, be
     const cardBox = p.card?.getBoundingClientRect();
     const fill: FillMode = isOpen ? 'both' : 'forwards';
     p.rows.forEach((row, i) => {
-      const miniEl = p.minis[i];
+      // saat menutup dari subfolder, arahkan baris ke ikon mini subfolder (bukan indeks 0 kartu induk)
+      const miniEl = !isOpen && activeSubfolder ? p.subMini : p.minis[i];
       const dest: Box = miniEl
         ? miniEl.getBoundingClientRect()
         : cardBox
@@ -147,6 +172,13 @@ export function FolderModal({ title, items, originEl, rect, reduced, closing, be
       }
     });
   };
+
+  // pindah masuk/keluar subfolder: arahkan fokus ke baris pertama daftar baru
+  useEffect(() => {
+    if (prevSub.current === activeSubfolder) return;
+    prevSub.current = activeSubfolder;
+    if (!closing) firstRef.current?.focus({ preventScroll: true });
+  }, [activeSubfolder, closing]);
 
   // ---- buka (sebelum paint: frame pertama sudah tepat di kartu folder) ----
   useLayoutEffect(() => {
@@ -218,12 +250,15 @@ export function FolderModal({ title, items, originEl, rect, reduced, closing, be
     }
     const cardBox = p.card.getBoundingClientRect();
     animateRows(p, false, CLOSE_MS, CLOSE_EASE);
-    if (p.label) {
+    if (p.label && !activeSubfolder) {
       const lb = p.label.getBoundingClientRect();
       const t = p.titleEl.getBoundingClientRect();
       run(p.titleEl, [{ transform: 'none' }, { transform: centerShift(lb, t, lb.height / t.height) }], { duration: CLOSE_MS, easing: CLOSE_EASE, fill: 'forwards' });
     } else {
       run(p.titleEl, [{ opacity: 1 }, { opacity: 0, transform: 'translateY(10px) scale(0.95)' }], { duration: 150, easing: 'ease-out', fill: 'forwards' });
+    }
+    if (p.backBtn) {
+      run(p.backBtn, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.65)' }], { duration: 130, easing: 'ease-out', fill: 'forwards' });
     }
     run(p.closeBtn, [{ opacity: 1 }, { opacity: 0, transform: 'scale(0.65)' }], { duration: 130, easing: 'ease-out', fill: 'forwards' });
     run(scrimRef.current!, [{ opacity: 1 }, { opacity: 0 }], { duration: CLOSE_MS, easing: 'ease-out', fill: 'forwards' });
@@ -256,6 +291,11 @@ export function FolderModal({ title, items, originEl, rect, reduced, closing, be
       >
         <div className="fm-bg" aria-hidden />
         <header className="fm-head">
+          {canBack && (
+            <button type="button" className="fm-back" onClick={onBack} aria-label="Kembali ke folder sebelumnya" title="Kembali">
+              <Icon name="chevron-left" size={16} />
+            </button>
+          )}
           <h2 id="fm-title" className="fm-title">
             {title}
           </h2>
@@ -264,32 +304,42 @@ export function FolderModal({ title, items, originEl, rect, reduced, closing, be
           </button>
         </header>
         <ul className="fm-list">
-          {items.map((t, i) => (
-            <li key={t.id}>
-              <button
-                ref={i === 0 ? firstRef : undefined}
-                type="button"
-                className="fm-item"
-                data-tool={t.id}
-                onClick={(e) => {
-                  // klik dari pointer saat modal masih tumbuh = sisa klik ganda; Enter/Spasi (detail 0) selalu lolos
-                  if (closing || (e.detail > 0 && settling())) return;
-                  const r = (e.currentTarget.querySelector('.app-tile') ?? e.currentTarget).getBoundingClientRect();
-                  onPick(t.id, { x: r.left, y: r.top, w: r.width, h: r.height });
-                }}
-              >
-                <span className="fm-item-bg" aria-hidden />
-                <ProjectTile id={t.id} size={48} />
-                <span className="fm-item-text">
-                  <span className="fm-item-name">{t.name}</span>
-                  <span className="fm-item-tagline">{t.tagline}</span>
-                </span>
-                <span className="fm-chev" aria-hidden>
-                  <Icon name="chevron-right" size={18} />
-                </span>
-              </button>
-            </li>
-          ))}
+          {entries.map((entry, i) => {
+            const id = entry.kind === 'app' ? entry.item.id : entry.folder.id;
+            const name = entry.kind === 'app' ? entry.item.name : entry.folder.name;
+            const tagline = entry.kind === 'app' ? entry.item.tagline : entry.folder.tagline;
+            return (
+              <li key={id}>
+                <button
+                  ref={i === 0 ? firstRef : undefined}
+                  type="button"
+                  className="fm-item"
+                  data-tool={entry.kind === 'app' ? entry.item.id : undefined}
+                  data-subfolder={entry.kind === 'subfolder' ? entry.folder.id : undefined}
+                  onClick={(e) => {
+                    // klik dari pointer saat modal masih tumbuh = sisa klik ganda; Enter/Spasi (detail 0) selalu lolos
+                    if (closing || (e.detail > 0 && settling())) return;
+                    if (entry.kind === 'subfolder') {
+                      onEnterSubfolder?.(entry.folder.id);
+                      return;
+                    }
+                    const r = (e.currentTarget.querySelector('.app-tile') ?? e.currentTarget).getBoundingClientRect();
+                    onPick(entry.item.id, { x: r.left, y: r.top, w: r.width, h: r.height });
+                  }}
+                >
+                  <span className="fm-item-bg" aria-hidden />
+                  <ProjectTile id={id} size={48} />
+                  <span className="fm-item-text">
+                    <span className="fm-item-name">{name}</span>
+                    <span className="fm-item-tagline">{tagline}</span>
+                  </span>
+                  <span className="fm-chev" aria-hidden>
+                    <Icon name="chevron-right" size={18} />
+                  </span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       </div>
     </>

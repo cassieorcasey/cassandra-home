@@ -1,5 +1,5 @@
 /** Katalog project di Home & desktop Tools. Menambah project = menambah satu entri di `projects`. */
-export type ProjectId = 'localkey' | 'calculator' | 'ideavault';
+export type ProjectId = 'localkey' | 'calculator' | 'ideavault' | 'chop';
 export type PillarId = 'focus' | 'system' | 'math';
 
 export const PILLARS: readonly { id: PillarId; label: string }[] = [
@@ -148,6 +148,44 @@ export const projects: readonly Project[] = [
         'source .venv/bin/activate',
         'pip install -e .',
         `python3 -c "from calculator import evaluate; print(evaluate('2sin(30)')['display'])"`,
+      ].join('\n'),
+    },
+  },
+  {
+    id: 'chop',
+    name: 'Chop',
+    pillar: 'system',
+    featuredInHero: false,
+    featured: false,
+    tagline: 'Shrink a folder of images to WebP, with an optional mark.',
+    year: '2026',
+    domain: 'Image Tool',
+    outcomeTitle: 'Resize, mark, and save images as WebP right in the browser.',
+    summary:
+      'Turns JPG, PNG, and BMP files into WebP while keeping EXIF orientation and transparency intact. Runs the same Pillow code locally through Pyodide, so your files stay on your machine.',
+    highlights: ['Runs Pillow locally', 'Exports WebP and ZIP'],
+    architectureNote:
+      'Runs processor.py one file at a time in a separate Pyodide worker, clears temporary MemFS files in finally blocks, and packs multiple outputs into a STORE ZIP without extra libraries.',
+    previewImage: null,
+    repo: 'cassieorcasey/chop',
+    branch: 'main',
+    version: '0.1.0',
+    language: 'Python 3.10+',
+    format: 'CLI + Web Tool',
+    // berjalan di folder Tools -> Media Tools (Run it here), tanpa halaman demo sendiri
+    demoUrl: null,
+    install: {
+      windows: [
+        'git clone https://github.com/cassieorcasey/chop.git',
+        'cd chop',
+        'python -m pip install -r requirements.txt',
+        'python main.py -i ./sample -o ./output --watermark "Cassandra" --workers 4',
+      ].join('\n'),
+      unix: [
+        'git clone https://github.com/cassieorcasey/chop.git',
+        'cd chop',
+        'python3 -m pip install -r requirements.txt',
+        'python3 main.py -i ./sample -o ./output --watermark "Cassandra" --workers 4',
       ].join('\n'),
     },
   },

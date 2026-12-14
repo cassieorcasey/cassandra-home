@@ -54,6 +54,7 @@ Wajib lolos sebelum menyatakan selesai:
 | `tools/calculator.ts` | `KEYS`, `insertKey`/`insertText`/`deleteBack`, `smartParen`, `toInput`/`fullInput`, `MAX_INPUT` 200, `MESSAGES`, `parseAngle`, `ANGLE_KEY`, `CORE_URL` |
 | `tools/ideavault.ts` | `addIdea`/`removeIdea`/`restoreIdea`, `readKey`/`writeKey`/`tryReadKey`, `parseDraft`, `mergeLists`, `applyConversion`, `persistConversion`, `escAction`, `noteSource`, `replaceIdea`/`replaceNote`, `boardItems`, `noteMarkdownParts`, `parseMindmap` (cabang kosong tetap jadi simpul tanpa anak), `downloadName` (nama file unduhan = judul catatan, tanpa cap tanggal), `MAX_IDEA` 5000, `BRANCH_HINT`, kunci storage |
 | `tools/ideavaultTheme.ts` | `IV`, `IV_SHAPE`, `IV_STATE`, `ivStyle`, `contrastRatio` |
+| `tools/chop.ts` | `isSupportedImage`, `clampWidth`/`clampQuality`/`clampOpacity`, `validateChopOptions`, `outputWebpName`, `formatBytes`, `savingsPercent`, `summarizeResults`, `crc32`, `buildStoredZip` (ZIP metode STORE), `ACCEPTED_EXTENSIONS`, `WIDTH_PRESETS`, `DEFAULTS` |
 | `tools/projects.ts`, `clock.ts` (`readZone`, `ZONE_KEY`), `readme.ts` (`absolutize`) | data project, jam/zona waktu, tautan README |
 | `lib/vault.ts` | halaman Vault: `promptFor(hour, runningName)` (sapaan pagi 5–11 / siang 12–17 / malam, atau "Welcome back, X is still open."), `lightOffset` + `LIGHT_SIZE` 420 (sorot kursor, dijepit ke area desk; sama dengan `.desk-light` di CSS), `followStep` + `LIGHT_FOLLOW_MS` 70 (sorot menyusul kursor secara eksponensial, tidak bergantung frame rate, menempel bila sisa < 0,5 px) |
 | `lib/contextMenu.ts` | menu klik kanan Vault: `menuItems` (ikon bebas: Buka · Buka di tab baru · Pindahkan; ikon grid: tanpa Pindahkan; wallpaper: Rapikan ikon · Cari app), `menuPosition` (balik + jepit `MENU_EDGE` 8), `moveStep` (panah 8 px, Shift 32 px, lewat `clampPos`) |
@@ -128,19 +129,20 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
   - Pergeseran tata letak memakai transisi CSS 280 ms (lihat pengecualian di §8).
   - Jendela Projects memakai `focusClose={false}`.
 - `FolderModal.tsx` (Web Animations API):
-  - Scrim pucat, permukaan tumbuh dari kartu, baris dari ikon mini.
-  - `closing: 'card'` mengalir balik ke kartu.
+  - Scrim pucat, permukaan tumbuh dari kartu, baris dari ikon mini. Mendukung subfolder (`Media Tools`, `id: media`) di dalam `Python Tools` dengan tombol kembali `.fm-back`.
+  - `closing: 'card'` mengalir balik ke kartu (saat menutup dari subfolder, baris diarahkan ke ikon mini subfolder agar tidak meleset).
   - Saat tool dipilih, modal turun ke `belowWindows` (z 25) lalu menutup di belakang jendela yang tumbuh.
-- Palet **Mist segar** (`tools/palette.ts`, `tools.css`): wallpaper langit `#f7fbff` → `#d6e4f2`, matahari putih, bukit `#b9cde4`/`#a3bcda`/`#8ea9cc` (gelap: navy). Glyph duotone `--glyph-ink` `#4f6386` + `--glyph-accent` `#8fa5c6`; ubin project tetap terang di tema gelap, jadi `.app-tile` selalu memakai nilai terang, sedangkan glyph folder Projects di kartu gelap memakai `#d6e0ee`/`#7f95ba`. Isi jendela tool satu keluarga: LocalKey/Calculator memakai `--mist-1/2/3` (`#eef4fa`/`#d6e4f2`/`#b9cde4`, gelap `#1a2333`/`#243450`/`#2f4566`; teks tetap `--ink`, ≥ 4.5:1 dijaga `palette.test.ts`), IdeaVault memakai Material 3 seed mist blue.
+- Palet **Mist segar** (`tools/palette.ts`, `tools.css`): wallpaper langit `#f7fbff` → `#d6e4f2`, matahari putih, bukit `#b9cde4`/`#a3bcda`/`#8ea9cc` (gelap: navy). Glyph duotone `--glyph-ink` `#4f6386` + `--glyph-accent` `#8fa5c6`; ubin project tetap terang di tema gelap, jadi `.app-tile` selalu memakai nilai terang, sedangkan glyph folder Projects di kartu gelap memakai `#d6e0ee`/`#7f95ba`. Isi jendela tool satu keluarga: LocalKey/Calculator memakai `--mist-1/2/3` (`#eef4fa`/`#d6e4f2`/`#b9cde4`, gelap `#1a2333`/`#243450`/`#2f4566`; teks tetap `--ink`, ≥ 4.5:1 dijaga `palette.test.ts`), Chop menambah aksen stempel merah bata (`--chop-accent`), IdeaVault memakai Material 3 seed mist blue.
 - Lainnya: `ProjectsContent`, `ProjectDetail` ("Run it here" untuk `isRunnable`), `Readme` (README diambil dari `raw.githubusercontent.com`, lalu melewati `render()`: marked → `absolutize` → `DOMPurify.sanitize`), `Clock`, `Wallpaper`, `ProjectTile`.
 
-### Tiga tool Python (Pyodide di Web Worker)
+### Tool Python (Pyodide di Web Worker)
 
 | Tool | UI | Worker + engine (satu worker per halaman, dibuat saat jendela pertama dibuka) | Inti Python |
 |---|---|---|---|
 | LocalKey | `LocalKeyTool.tsx` | `localkey.worker.ts` + `localkeyEngine.ts` (`ensureEngine`, `subscribeEngine`, `engineStatus`, `generateKey`, `retryEngine`) | `cassieorcasey.github.io/localkey/py/localkey/`: `random_password` |
 | Calculator | `CalculatorTool.tsx` | `calculator.worker.ts` + `calculatorEngine.ts` (`ensureCalcEngine`, `evaluateExpr`, `retryCalcEngine`, …) | `…/calculator/py/calculator/`: `evaluate`; helper `_calc_run` (`CalcError` → kode, `JsNull` → `None`) |
 | IdeaVault | `IdeaVaultTool.tsx`, `IdeaSheet.tsx`, `ImportSheet.tsx`, `IdeaMap.tsx` | `ideavault.worker.ts` + `ideavaultEngine.ts` (`convertIdeas`, `renderNote`, `importMarkdown`, `retryIdeaEngine`, …) | `…/ideavault/py/ideavault/` (`__init__.py`, `core.py`); helper `_iv_run`, `_iv_render`, `_iv_import`, `_iv_note` |
+| Chop (`Media Tools`) | `ChopTool.tsx` | `chop.worker.ts` + `chopEngine.ts` (`ensureChopEngine`, `subscribeChopEngine`, `chopEngineStatus`, `processChopBatch`, `retryChopEngine`) | Salinan lokal `src/tools/chop/processor.py` + paket `pillow` di MemFS; pembersihan file sementara di `finally`, output lewat `Transferable ArrayBuffer`, tanpa `localStorage` |
 
 - Python wajib tetap di worker supaya animasi jendela tidak patah. Jangan memindahkannya ke thread utama, dan jangan menggabungkan worker antar-tool.
 - Status engine (`EngineStatus` `'loading' | 'ready' | 'failed'`) dibaca lewat `useSyncExternalStore`. Hanya jawaban permintaan terakhir yang dipakai (pola `latest` di Calculator).
@@ -283,7 +285,7 @@ Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang men
   - Tools:
     1. Listener capture IdeaVault: menu Unggah ditutup; `ImportSheet` dibatalkan; sheet detail mengikuti `escAction`: `close-sheet`, `swallow` (sheet masih beranimasi keluar, jadi Esc kedua tidak menembus), atau `hold` (suntingan belum disimpan: sheet ditahan dan diberi tanda).
     2. Semua langkah di atas memanggil `preventDefault`. `ToolsDesktop` mengabaikan `defaultPrevented`, sama seperti `ProjectsContent` yang memakai Esc untuk mengosongkan pencarian.
-    3. Modal folder (juga saat sedang menutup).
+    3. Modal folder: jika sedang di dalam subfolder (`Media Tools`), kembali ke folder induk (`Python Tools`) dulu; Esc berikutnya menutup modal folder (juga menahan Esc saat sedang menutup).
     4. Jendela terdepan.
   - Handler Esc baru di dalam jendela wajib memanggil `preventDefault` agar tidak ikut menutup jendela.
 - Sensor tepi aktif seketika (`pointerType === 'mouse'`, tanpa tombol ditekan), tetapi diam `SENSOR_SETTLE_MS = 450` setelah ganti layar atau seretan dilepas. `lostpointercapture` hanya ditangani bila `e.target === e.currentTarget`.

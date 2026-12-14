@@ -42,7 +42,9 @@ export function ProjectPreview({ project, compact = false }: Props) {
           <i />
         </span>
         <span className="proj-preview-title">{project.name}</span>
-        <span className="proj-preview-tag">{project.id === 'localkey' ? 'Worker' : project.id === 'ideavault' ? 'Local' : 'AST'}</span>
+        <span className="proj-preview-tag">
+          {project.id === 'localkey' ? 'Worker' : project.id === 'ideavault' ? 'Local' : project.id === 'chop' ? 'WebP' : 'AST'}
+        </span>
       </div>
 
       {project.id === 'localkey' ? (
@@ -85,6 +87,23 @@ export function ProjectPreview({ project, compact = false }: Props) {
               <span className="mock-iv-root">IdeaVault</span>
               <span className="mock-iv-branch">Capture → Vault</span>
               <span className="mock-iv-branch">Mind Map View</span>
+            </div>
+          </div>
+        </div>
+      ) : project.id === 'chop' ? (
+        <div className="proj-mock proj-mock-chop">
+          <div className="mock-chop-top">
+            <span className="mock-chop-pill">1920px · Q82</span>
+            <span className="mock-chop-save">64% smaller · WebP</span>
+          </div>
+          <div className="mock-chop-rows">
+            <div className="mock-chop-row">
+              <strong>photo01.webp</strong>
+              <span>1920×1280 · 312 KB</span>
+            </div>
+            <div className="mock-chop-row">
+              <strong>sketch02.webp</strong>
+              <span>1280×1600 · 184 KB</span>
             </div>
           </div>
         </div>

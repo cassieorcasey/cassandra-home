@@ -70,13 +70,14 @@ The second desktop has a large running clock. Click the date to switch between W
 
 **Projects folder.** Introductions to my repos. Each one shows the version, install commands for Windows and Unix, a ZIP download and the project's own README, fetched from GitHub every time the detail opens.
 
-**Python Tools folder.** Three tools that run real Python in the browser through Pyodide, inside web workers:
+**Python Tools folder.** Python tools that run real Python in the browser through Pyodide, inside dedicated web workers:
 
 | Tool | What it does |
 | --- | --- |
 | LocalKey | Generates passwords with LocalKey's Python code. It refuses weak ones. |
 | Calculator | A scientific calculator with its own parser and no `eval`, taken from `cassieorcasey/calculator`. |
 | IdeaVault | Capture ideas fast and turn them into markdown notes, using the core of `cassieorcasey/ideavault`. Notes are stored in your browser. |
+| Chop (`Media Tools`) | Shrinks images, adds a text or transparent PNG mark, and saves them as WebP with Pillow in Pyodide. Multiple files download as a ZIP. |
 
 IdeaVault details:
 
@@ -210,13 +211,14 @@ Desktop kedua punya jam besar yang berjalan. Klik tanggalnya untuk berganti anta
 
 **Folder Projects.** Perkenalan repo saya. Tiap proyek menampilkan versi, perintah instal untuk Windows dan Unix, unduhan ZIP, dan README proyek itu sendiri, yang diambil dari GitHub setiap kali detailnya dibuka.
 
-**Folder Python Tools.** Tiga alat yang menjalankan Python sungguhan di browser lewat Pyodide, di dalam web worker:
+**Folder Python Tools.** Alat yang menjalankan Python sungguhan di browser lewat Pyodide, di dalam web worker terpisah:
 
 | Alat | Fungsinya |
 | --- | --- |
 | LocalKey | Membuat password dengan kode Python LocalKey. Password lemah ditolak. |
 | Calculator | Kalkulator ilmiah dengan parser sendiri dan tanpa `eval`, dari `cassieorcasey/calculator`. |
 | IdeaVault | Catat ide dengan cepat lalu ubah jadi catatan markdown, memakai inti `cassieorcasey/ideavault`. Catatan disimpan di browsermu. |
+| Chop (`Media Tools`) | Mengecilkan gambar, memberi watermark teks atau PNG transparan, dan menyimpannya ke WebP memakai Pillow di Pyodide. Banyak file bisa diunduh sekaligus sebagai ZIP. |
 
 Rincian IdeaVault:
 

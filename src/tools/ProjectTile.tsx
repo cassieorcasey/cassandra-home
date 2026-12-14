@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import type { Project } from './projects';
-import type { Runnable } from './tools';
+import type { Runnable, SubfolderId } from './tools';
 
 /** Lingkaran sebagai path (untuk bentuk yang digabung dengan bagian lain). */
 const circle = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r} 0 1 1 ${2 * r} 0a${r} ${r} 0 1 1 ${-2 * r} 0Z`;
@@ -32,7 +32,7 @@ export function Glyph({ kind, size = 32, body, accent, holes }: { kind: string; 
 }
 
 /** Tile kaca seperti AppTile (gaya .app-tile + swatch per project di globals.css), berisi glyph datar padat. */
-export function ProjectTile({ id, size = 56 }: { id: Project['id'] | Runnable['id']; size?: number }) {
+export function ProjectTile({ id, size = 56 }: { id: Project['id'] | Runnable['id'] | SubfolderId; size?: number }) {
   return (
     <span className="app-tile project-tile" data-app={id} style={{ '--tile': `${size}px` } as React.CSSProperties} aria-hidden>
       {id === 'ideavault' ? (
@@ -62,6 +62,37 @@ export function ProjectTile({ id, size = 56 }: { id: Project['id'] | Runnable['i
           holes={
             <>
               {[11.2, 16, 20.8].flatMap((x) => [18, 23.6].map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.9" stroke="none" />))}
+            </>
+          }
+        />
+      ) : id === 'media' ? (
+        // folder Media Tools: tab folder belakang (aksen) + bingkai gambar depan (ink), siluet gunung & matahari dilubangi
+        <Glyph
+          kind="media"
+          body={<rect x="4" y="10.5" width="24" height="17.5" rx="4.5" fill="currentColor" />}
+          accent={<path d="M6.5 9.5V7.5a2.5 2.5 0 0 1 2.5-2.5h5.2a2.5 2.5 0 0 1 2 1l1.2 1.6h5.6a2.5 2.5 0 0 1 2.5 2.5v.4H6.5Z" />}
+          holes={
+            <>
+              <circle cx="11.2" cy="16.2" r="2.1" stroke="none" />
+              <path d="M8.2 24.5 13.6 18.8l3.5 3.6 2.8-2.8 3.9 4.9Z" stroke="none" />
+            </>
+          }
+        />
+      ) : id === 'chop' ? (
+        // stempel segel (artist's chop): pegangan atas (aksen) + blok segel persegi (ink), tanda potong dilubangi
+        <Glyph
+          kind="chop"
+          body={<rect x="6" y="13" width="20" height="15.5" rx="4.2" fill="currentColor" />}
+          accent={
+            <>
+              <rect x="13" y="4.2" width="6" height="6.8" rx="3" />
+              <rect x="9.5" y="9.2" width="13" height="3.2" rx="1.6" />
+            </>
+          }
+          holes={
+            <>
+              <path d="M11.5 17.5h4.2v4.2M20.5 24h-4.2v-4.2" fill="none" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M12.2 23.8 19.8 17.6" fill="none" strokeWidth="2" strokeLinecap="round" />
             </>
           }
         />

@@ -238,10 +238,17 @@ button {
 .app-tile[data-app='localkey'],
 .app-tile[data-app='calculator'],
 .app-tile[data-app='ideavault'],
-.app-tile[data-app='vertex'] {
+.app-tile[data-app='vertex'],
+.app-tile[data-app='media'] {
   --mark: 0.72;
   --tile-tint: rgba(214, 228, 242, 0.7);
   --tile-glow: rgba(214, 228, 242, 0.45);
+}
+.app-tile[data-app='chop'] {
+  --mark: 0.72;
+  --tile-tint: rgba(235, 220, 217, 0.76);
+  --tile-glow: rgba(184, 83, 70, 0.28);
+  --glyph-accent: #b85346;
 }
 .app-tile svg {
   display: block;
@@ -671,6 +678,62 @@ button {
 .mock-calc-keys .is-enter {
   background: var(--ink);
   color: var(--surface);
+}
+
+/* Chop mockup */
+.mock-chop-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mock-chop-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--recessed);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.mock-chop-save {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: light-dark(rgba(184, 83, 70, 0.14), rgba(224, 126, 114, 0.2));
+  color: light-dark(#9a3e33, #f3a69c);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.mock-chop-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.mock-chop-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--surface-raised);
+  box-shadow: 0 0 0 1px var(--edge);
+  font-size: 11px;
+}
+.mock-chop-row strong {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mock-chop-row span {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-2);
 }
 
 /* ============ Perpindahan halaman Home ↔ Tools ============ */

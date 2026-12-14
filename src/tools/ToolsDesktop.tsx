@@ -9,6 +9,7 @@ import { usePerfLite } from '../hooks/usePerfLite';
 import { ARRIVAL } from './arrival';
 import { Clock } from './Clock.tsx';
 import { CalculatorTool } from './CalculatorTool';
+import { ChopTool } from './ChopTool';
 import { IdeaVaultTool } from './IdeaVaultTool';
 import { LocalKeyTool } from './LocalKeyTool';
 import { FolderModal } from './FolderModal';
@@ -18,11 +19,15 @@ import { installPoke } from './poke';
 import { ProjectsContent } from './ProjectsContent';
 import { ToolWindow } from './ToolWindow';
 import {
-  itemsForFolder,
+  entriesForFolder,
+  itemsForSubfolder,
   runnableById,
+  subfolderById,
   workspaceFolders,
+  type FolderEntry,
   type Runnable,
   type RunnableFolder,
+  type SubfolderId,
   type WorkspaceFolder,
 } from './tools';
 import { VertexTool } from './VertexTool';
@@ -238,6 +243,7 @@ export function ToolsDesktop() {
   // modal folder tetap terpasang selama animasi tutupnya (closing) lalu dilepas lewat onExited
   const [folder, setFolder] = useState<{
     kind: RunnableFolder;
+    sub: SubfolderId | null;
     originEl: HTMLElement;
     closing: false | 'card' | 'fade';
     below?: boolean;
@@ -338,6 +344,8 @@ export function ToolsDesktop() {
     (mode: 'card' | 'fade' = 'card') => setFolder((f) => (f && !f.closing ? { ...f, closing: mode } : f)),
     [],
   );
+  const enterSubfolder = useCallback((sub: SubfolderId) => setFolder((f) => (f && !f.closing ? { ...f, sub } : f)), []);
+  const leaveSubfolder = useCallback(() => setFolder((f) => (f && !f.closing ? { ...f, sub: null } : f)), []);
   const folderExited = useCallback(() => setFolder(null), []);
   // folder yang sedang menutup tidak lagi menghalangi jendela dan dock
   const folderBlocking = !!folder && !folder.closing;
@@ -347,7 +355,7 @@ export function ToolsDesktop() {
     if (kind === 'projects') openWin({ kind: 'projects' }, rectOf(el.querySelector('.tools-folder-card') ?? el));
     else {
       lastModalKind.current = kind;
-      setFolder({ kind, originEl: el, closing: false });
+      setFolder({ kind, sub: null, originEl: el, closing: false });
     }
   };
 
@@ -362,17 +370,21 @@ export function ToolsDesktop() {
   // ikon bergerak saat hover/disentuh (satu listener terdelegasi, tanpa state React)
   useEffect(() => installPoke(), []);
 
-  // Esc menutup lapisan teratas: modal folder dulu, baru jendela
+  // Esc menutup lapisan teratas: keluar dari subfolder dulu, lalu modal folder, baru jendela
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // Esc yang sudah dipakai isi jendela (mis. mengosongkan pencarian atau menutup panel internal) tidak menutup apa-apa
       if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (folder) closeFolder(); // sedang menutup: Esc berikutnya tidak menembus ke jendela
-      else if (front) closeWin(front.key);
+      if (folder) {
+        if (!folder.closing && folder.sub) leaveSubfolder();
+        else closeFolder(); // sedang menutup: Esc berikutnya tidak menembus ke jendela
+      } else if (front) {
+        closeWin(front.key);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [folder, front, closeFolder, closeWin]);
+  }, [folder, front, leaveSubfolder, closeFolder, closeWin]);
 
   // semua lapisan tertutup: fokus kembali ke folder yang membukanya (menunggu commit: <main> masih inert)
   const anyOpen = !!win || !!folder;
@@ -438,12 +450,20 @@ export function ToolsDesktop() {
     if (desktopRef.current && dockRef.current) flyFolders(desktopRef.current, dockRef.current, hasWin, reduced);
   }, [hasWin, reduced]);
 
-  const modalItems = folder ? itemsForFolder(folder.kind) : [];
-  const modalTitle = folder ? workspaceFolders[folder.kind] : workspaceFolders.tools;
+  const modalEntries: readonly FolderEntry[] = folder
+    ? folder.sub
+      ? itemsForSubfolder(folder.sub).map((item): FolderEntry => ({ kind: 'app', item }))
+      : entriesForFolder(folder.kind)
+    : [];
+  const modalTitle = folder
+    ? folder.sub
+      ? subfolderById(folder.sub).name
+      : workspaceFolders[folder.kind]
+    : workspaceFolders.tools;
   const folderW = Math.min(420, vp.w - 32);
   // modal folder tidak naik ke bawah pulau dan menyisakan area dock bila jendela terbuka
   const folderTop = raw.insets.top + islandReserve(mobile);
-  const nominalFolderH = 72 + modalItems.length * 80 + 16;
+  const nominalFolderH = 72 + modalEntries.length * 80 + 16;
   const safeMaxFolderH = Math.max(152, vp.h - folderTop - (win ? DOCK_SPACE : 16) - raw.insets.bottom);
   const folderH = Math.min(nominalFolderH, safeMaxFolderH);
   const folderRect: Rect = {
@@ -547,12 +567,16 @@ export function ToolsDesktop() {
       {folder && (
         <FolderModal
           title={modalTitle}
-          items={modalItems}
+          entries={modalEntries}
           originEl={folder.originEl}
           rect={folderRect}
           reduced={reduced}
           closing={folder.closing}
           belowWindows={!!folder.below}
+          canBack={!!folder.sub}
+          activeSubfolder={folder.sub}
+          onBack={leaveSubfolder}
+          onEnterSubfolder={enterSubfolder}
           onPick={pick}
           onRequestClose={() => closeFolder('card')}
           onExited={folderExited}
@@ -606,12 +630,14 @@ function ToolWindowFor({
   const tool = runnableById(win.id);
   return (
     // Calculator, IdeaVault, dan Vertex memfokus kolom masukannya sendiri, bukan tombol tutup
-    <ToolWindow id={tool.id} title={tool.name} icon={<ProjectTile id={tool.id} size={56} />} {...common} focusClose={tool.id === 'localkey'}>
+    <ToolWindow id={tool.id} title={tool.name} icon={<ProjectTile id={tool.id} size={56} />} {...common} focusClose={tool.id === 'localkey' || tool.id === 'chop'}>
       {/* tool native seperti di desktop cutefish (bukan iframe web app) */}
       {tool.id === 'calculator' ? (
         <CalculatorTool />
       ) : tool.id === 'ideavault' ? (
         <IdeaVaultTool />
+      ) : tool.id === 'chop' ? (
+        <ChopTool />
       ) : tool.id === 'vertex' ? (
         <VertexTool />
       ) : (
