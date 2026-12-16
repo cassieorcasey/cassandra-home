@@ -1,67 +1,381 @@
-.iv-mic:not([aria-pressed='true']) {
-  color: var(--iv-primary);
+/* Dikte suara IdeaVault (Neuron 1.0) — serasi dengan palet Material 3 mist blue IdeaVault */
+
+.iv-composer.is-listening {
+  outline: 2px solid var(--iv-error);
+}
+
+.iv-composer:focus-within + .iv-hint.is-suppressed,
+.iv-hint.is-suppressed {
+  max-height: 0;
+  margin-top: 0;
+  visibility: hidden;
+  transition-delay: 0s;
+}
+
+.iv-voice-controls {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 48px;
+}
+
+.iv-lang {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--iv-outline-variant);
+  border-radius: 999px;
   background-color: transparent;
+  color: var(--iv-on-surface-variant);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  --iv-ink: var(--iv-on-surface-variant);
+  transition:
+    background-color 180ms var(--iv-ease),
+    border-color 180ms var(--iv-ease),
+    color 180ms var(--iv-ease);
+}
+/* area ketuk 48 px tanpa membesarkan pil */
+.iv-lang::before {
+  content: '';
+  position: absolute;
+  inset: -10px -4px;
+}
+.iv-lang[aria-expanded='true'] {
+  border-color: transparent;
+  background-color: var(--iv-primary-container);
+  color: var(--iv-on-primary-container);
+  --iv-ink: var(--iv-on-primary-container);
+}
+
+.iv-mic {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background-color: transparent;
+  color: var(--iv-primary);
+  cursor: pointer;
+  --iv-ink: var(--iv-primary);
+  transition:
+    background-color 200ms var(--iv-ease),
+    color 200ms var(--iv-ease);
+}
+.iv-mic::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
 }
 .iv-mic[aria-pressed='true'] {
   background-color: var(--iv-error);
   color: var(--iv-on-error);
+  --iv-ink: var(--iv-on-error);
 }
-.iv-lang,
-.iv-voice button,
-.iv-voice select {
-  border: 0;
-  font: inherit;
-  font-weight: 600;
-  border-radius: 16px;
-  cursor: pointer;
-  padding: 0 10px;
-  min-height: 36px;
-  color: var(--iv-primary);
-  background-color: transparent;
+.iv-mic[data-phase='processing'] {
+  background-color: var(--iv-primary-container);
+  color: var(--iv-on-primary-container);
+  --iv-ink: var(--iv-on-primary-container);
 }
-.iv-lang {
-  min-height: 48px;
-  padding: 0 6px;
-  font-size: 12px;
+.iv-mic[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
 }
+
+/* panel dikte tonal: muncul di bawah composer, radius 16 seperti kartu IdeaVault */
 .iv-voice {
-  margin: 6px 16px 0;
-  padding: 6px 12px;
+  flex: none;
   display: flex;
-  gap: 4px 8px;
-  flex-wrap: wrap;
-  align-items: center;
-  background-color: var(--iv-surface-container);
+  flex-direction: column;
+  gap: 10px;
+  margin: 8px 16px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--iv-outline-variant);
   border-radius: 16px;
-  color: var(--iv-on-surface-variant);
+  background-color: var(--iv-surface-container);
+  color: var(--iv-on-surface);
   font-size: 13px;
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
-  max-height: 38%;
+  max-height: 44%;
   overflow-y: auto;
+  animation: iv-voice-in 180ms var(--iv-ease) both;
+}
+.iv-voice[data-mode='listening'],
+.iv-voice[data-mode='error'],
+.iv-voice[data-mode='overflow'] {
+  border-color: color-mix(in srgb, var(--iv-error) 44%, var(--iv-outline-variant));
+}
+
+@keyframes iv-voice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.iv-voice-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.iv-voice-title-row,
+.iv-voice-status-row,
+.iv-voice-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.iv-voice-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--iv-on-surface);
+}
+.iv-voice-status {
+  font-weight: 600;
+  color: var(--iv-on-surface);
+}
+.iv-voice-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background-color: var(--iv-surface-container-high);
+  color: var(--iv-on-surface-variant);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.iv-voice-timer {
+  color: var(--iv-on-surface-variant);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.iv-voice-dot {
   flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background-color: var(--iv-error);
+  animation: iv-voice-pulse 1.6s ease-in-out infinite;
 }
-.iv-voice select,
-.iv-voice button:hover {
-  background-color: var(--iv-primary-container);
-  color: var(--iv-on-primary-container);
+@keyframes iv-voice-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.32;
+  }
 }
-.iv-voice button:last-of-type {
-  margin-left: auto;
+.iv-voice-spin {
+  flex: none;
+  color: var(--iv-primary);
 }
-.iv-voice p,
-.iv-voice textarea,
-.iv-transcript {
+
+.iv-voice-langs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.iv-voice-note {
   margin: 0;
-  width: 100%;
+  color: var(--iv-on-surface-variant);
+  font-size: 12px;
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
-.iv-transcript {
-  max-height: 4.35em;
-  overflow: auto;
+
+.iv-voice-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
 }
-.iv-voice textarea {
-  background-color: var(--iv-surface);
-  color: inherit;
+.iv-voice-shortcut {
+  color: var(--iv-on-surface-variant);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.iv-voice-cta,
+.iv-voice-text-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  border: 0;
+  border-radius: 999px;
   font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.iv-voice-cta {
+  padding: 0 16px;
+  background-color: var(--iv-primary-container);
+  color: var(--iv-on-primary-container);
+  font-weight: 700;
+  --iv-ink: var(--iv-on-primary-container);
+}
+.iv-voice-text-btn {
+  padding: 0 12px;
+  background-color: transparent;
+  color: var(--iv-primary);
+  font-weight: 600;
+  --iv-ink: var(--iv-primary);
+}
+
+.iv-transcript {
+  width: 100%;
+  max-height: 5.5em;
+  padding: 10px 12px;
+  border: 1px solid var(--iv-outline-variant);
+  border-radius: 12px;
+  background-color: var(--iv-surface);
+  color: var(--iv-on-surface);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.iv-transcript.is-empty {
+  color: var(--iv-on-surface-variant);
+}
+
+.iv-voice-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.iv-voice-err-icon {
+  flex: none;
+  color: var(--iv-error);
+}
+.iv-voice-notice-text {
+  flex: 1;
+  min-width: 0;
+  color: var(--iv-on-surface);
+  overflow-wrap: anywhere;
+}
+
+.iv-voice-recovery {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--iv-outline-variant);
+  border-radius: 12px;
+  background-color: var(--iv-surface);
+  color: var(--iv-on-surface);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+.iv-voice-recovery:focus {
+  outline: 2px solid var(--iv-primary);
+  outline-offset: 0;
+}
+
+@container (max-width: 400px) {
+  .iv-composer {
+    padding-left: 14px;
+  }
+  .iv-composer:focus-within,
+  .iv-composer.is-open {
+    padding-left: 14px;
+  }
+  .iv-voice {
+    margin: 8px 12px 0;
+    padding: 10px 12px;
+  }
+  .iv-voice-controls {
+    gap: 2px;
+  }
+}
+
+@media (max-width: 767px) {
+  .iv-voice-recovery {
+    font-size: 16px;
+  }
+}
+
+/* lite: matikan animasi dekoratif (panel masuk dan denyut titik rekam) */
+.iv[data-lite] .iv-voice,
+.iv[data-lite] .iv-voice-dot {
+  animation: none;
+}
+.iv[data-lite] .iv-lang,
+.iv[data-lite] .iv-mic {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iv-voice {
+    animation: iv-fade-in 120ms linear both;
+  }
+  .iv-voice-dot {
+    animation: none;
+  }
+  .iv-lang,
+  .iv-mic {
+    transition: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .iv-voice,
+  .iv-lang,
+  .iv-transcript,
+  .iv-voice-recovery {
+    border: 1px solid var(--iv-on-surface);
+  }
+  .iv-voice-note,
+  .iv-voice-timer,
+  .iv-voice-shortcut,
+  .iv-transcript.is-empty {
+    color: var(--iv-on-surface);
+  }
+}
+
+@media (forced-colors: active) {
+  .iv-voice,
+  .iv-lang,
+  .iv-mic,
+  .iv-voice-cta,
+  .iv-voice-text-btn,
+  .iv-transcript,
+  .iv-voice-recovery {
+    border: 1px solid CanvasText;
+  }
+  .iv-mic[aria-pressed='true'],
+  .iv-lang[aria-expanded='true'],
+  .iv-voice-cta {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .iv-mic[aria-disabled='true'] {
+    color: GrayText;
+    opacity: 1;
+  }
 }

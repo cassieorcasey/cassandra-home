@@ -604,7 +604,13 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     <div ref={rootRef} className="iv" style={ivStyle() as React.CSSProperties} data-lite={lite || undefined}>
       <div className="iv-main" onKeyDownCapture={voice.shortcut} inert={sheet || importSheet ? true : undefined}>
         <form
-          className={text ? 'iv-composer is-open' : 'iv-composer'}
+          className={
+            voice.active
+              ? 'iv-composer is-open is-listening'
+              : text || voice.open
+                ? 'iv-composer is-open'
+                : 'iv-composer'
+          }
           onSubmit={(e) => {
             e.preventDefault();
             send();
@@ -644,7 +650,7 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
             </button>
           </div>
         </form>
-        <p id="iv-hint" className="iv-hint">
+        <p id="iv-hint" className={voice.open ? 'iv-hint is-suppressed' : 'iv-hint'}>
           {BRANCH_HINT}
         </p>
 

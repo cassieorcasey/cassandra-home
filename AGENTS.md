@@ -170,6 +170,7 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
 | `tools.ideavault.inbox` | `INBOX_KEY` | `Idea[]` |
 | `tools.ideavault.vault` | `VAULT_KEY` | `Note[]` |
 | `tools.ideavault.draft` | `DRAFT_KEY` | teks composer |
+| `tools.ideavault.voiceLang` | `LANG_KEY` (`voice.ts`) | bahasa dikte suara (`id-ID` / `en-US`) |
 | `suite.desk.v1` | `DESK_KEY` (Home, `Launchpad`) | posisi ikon Vault (`DeskLayout`); rusak/diblokir/tidak lengkap → `defaultLayout()` |
 | `suite.welcome.v1` (**sessionStorage**) | `WELCOME_KEY` (Home, `Welcome`) | `'1'` = layar sambut sudah dilihat di sesi ini; diblokir → tampil, lalu cukup state App |
 

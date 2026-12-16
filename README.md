@@ -82,6 +82,7 @@ The second desktop has a large running clock. Click the date to switch between W
 IdeaVault details:
 
 - Lines that start with `## ` open branches, so one note can become a small tree. The board draws each idea as a little tree.
+- Optional browser voice capture (`Neuron 1.0`, `Alt+Shift+V`) supports Indonesian (`ID`) and English (`EN`) dictation into the local draft without storing audio.
 - You can upload a markdown file. A summary appears before you save it.
 - Ideas and notes can be edited from the detail sheet. Notes saved before editing existed do not keep their original text, so those cannot be edited.
 - The Markdown view shows only the note body. Frontmatter is left out of copies and downloads.
@@ -223,6 +224,7 @@ Desktop kedua punya jam besar yang berjalan. Klik tanggalnya untuk berganti anta
 Rincian IdeaVault:
 
 - Baris yang diawali `## ` membuka cabang, jadi satu catatan bisa menjadi pohon kecil. Papan menggambar tiap ide sebagai pohon mungil.
+- Dikte suara opsional (`Neuron 1.0`, `Alt+Shift+V`) mendukung bahasa Indonesia (`ID`) dan Inggris (`EN`) langsung ke draf lokal tanpa menyimpan audio.
 - Kamu bisa mengunggah file markdown. Ringkasannya muncul sebelum disimpan.
 - Ide dan catatan bisa diedit dari lembar detail. Catatan yang disimpan sebelum fitur edit ada tidak menyimpan teks aslinya, jadi tidak bisa diedit.
 - Tampilan Markdown hanya menunjukkan isi catatan. Frontmatter tidak ikut tersalin atau terunduh.
