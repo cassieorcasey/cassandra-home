@@ -70,9 +70,9 @@ function triggerDownload(blob: Blob, filename: string) {
 }
 
 /**
- * Chop Slice 0.2.1 sebagai tool native di jendela /tools/: menjalankan processor.py asli lewat
- * Pyodide + Pillow di Web Worker terpisah, dengan perencana batch (dry run, deteksi benturan nama,
- * dan kebijakan file yang sudah ada). Tanpa localStorage: pengaturan kembali ke bawaan saat dibuka.
+ * Chop Slice 0.2.5 sebagai tool native di jendela /tools/: menjalankan processor.py asli lewat
+ * Pyodide + Pillow di Web Worker terpisah, dengan Editorial Seal watermark, perencana batch
+ * (dry run, deteksi benturan nama, dan kebijakan file yang sudah ada). Tanpa localStorage.
  */
 export function ChopTool() {
   const status = useSyncExternalStore(subscribeChopEngine, chopEngineStatus);
@@ -578,13 +578,13 @@ export function ChopTool() {
             </div>
 
             {opts.watermarkMode === 'text' && (
-              <input
-                type="text"
+              <textarea
                 className="chop-text"
+                rows={2}
                 value={opts.watermarkText}
                 disabled={running}
-                placeholder="Text to stamp (e.g. Cassandra)"
-                aria-label="Teks watermark"
+                placeholder="Editorial Seal text (e.g. Cassandra)"
+                aria-label="Teks watermark Editorial Seal"
                 onChange={(e) => setOpts((o) => ({ ...o, watermarkText: e.target.value }))}
               />
             )}

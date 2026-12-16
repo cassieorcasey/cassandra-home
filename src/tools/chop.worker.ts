@@ -4,6 +4,7 @@
  * menghapus file sementara di blok finally, dan mengirim hasil WebP lewat Transferable ArrayBuffer.
  */
 import { outputWebpName, type WatermarkMode } from './chop';
+import fontUrl from './chop/PlusJakartaSans-SemiBold.ttf?url';
 import processorSource from './chop/processor.py?raw';
 import { PYODIDE_URL } from './localkey';
 
@@ -159,17 +160,29 @@ function safeExt(filename: string): string {
 }
 
 async function load(): Promise<LoadedRuntime> {
-  const { loadPyodide } = (await import(/* @vite-ignore */ `${PYODIDE_URL}pyodide.mjs`)) as {
-    loadPyodide(o: { indexURL: string }): Promise<Pyodide>;
-  };
+  const [{ loadPyodide }, fontBytes] = await Promise.all([
+    import(/* @vite-ignore */ `${PYODIDE_URL}pyodide.mjs`) as Promise<{
+      loadPyodide(o: { indexURL: string }): Promise<Pyodide>;
+    }>,
+    fetch(fontUrl)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((buf) => (buf ? new Uint8Array(buf) : null))
+      .catch(() => null),
+  ]);
   const py = await loadPyodide({ indexURL: PYODIDE_URL });
   await py.loadPackage('pillow');
-  py.FS.mkdirTree(ROOT);
+  const srcDir = `${ROOT}/src`;
+  py.FS.mkdirTree(srcDir);
   py.FS.mkdirTree(IN_DIR);
   py.FS.mkdirTree(OUT_DIR);
-  py.FS.writeFile(`${ROOT}/processor.py`, processorSource);
-  py.FS.writeFile(`${ROOT}/_chop_bridge.py`, BRIDGE_PY);
-  py.runPython(`import sys\nif "${ROOT}" not in sys.path:\n    sys.path.insert(0, "${ROOT}")`);
+  if (fontBytes) {
+    const fontDir = `${ROOT}/assets/fonts`;
+    py.FS.mkdirTree(fontDir);
+    py.FS.writeFile(`${fontDir}/PlusJakartaSans-SemiBold.ttf`, fontBytes);
+  }
+  py.FS.writeFile(`${srcDir}/processor.py`, processorSource);
+  py.FS.writeFile(`${srcDir}/_chop_bridge.py`, BRIDGE_PY);
+  py.runPython(`import sys\nif "${srcDir}" not in sys.path:\n    sys.path.insert(0, "${srcDir}")`);
   const bridge = py.pyimport('_chop_bridge');
   return { py, bridge };
 }

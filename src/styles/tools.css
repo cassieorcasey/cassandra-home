@@ -4306,13 +4306,14 @@
 }
 [data-win='chop'] .chop-text {
   width: 100%;
-  height: 36px;
-  padding: 0 12px;
+  min-height: 54px;
+  padding: 8px 12px;
   border-radius: 12px;
   border: 1px solid var(--card-border);
   background: var(--mist-1);
   color: var(--ink);
-  font: 500 13.5px var(--font-body);
+  font: 500 13.5px/1.4 var(--font-body);
+  resize: vertical;
 }
 [data-win='chop'] .chop-wm-png {
   display: flex;

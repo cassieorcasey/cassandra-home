@@ -54,7 +54,7 @@ describe('clamping and option validation', () => {
   });
 
   test('validates defaults and reports specific option errors', () => {
-    expect(CHOP_VERSION).toBe('Slice 0.2.1');
+    expect(CHOP_VERSION).toBe('Slice 0.2.5');
     expect(validateChopOptions(DEFAULTS)).toBeNull();
     expect(validateChopOptions({ ...DEFAULTS, maxWidth: 0 })).toBe('widthInvalid');
     expect(validateChopOptions({ ...DEFAULTS, maxWidth: 1920.5 })).toBe('widthInvalid');

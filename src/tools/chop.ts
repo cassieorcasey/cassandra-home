@@ -8,7 +8,7 @@ export type WatermarkMode = 'none' | 'text' | 'png';
 export type ExistingPolicy = 'replace' | 'skip' | 'error';
 export type PlanStatus = 'planned' | 'skipped' | 'conflict';
 
-export const CHOP_VERSION = 'Slice 0.2.1';
+export const CHOP_VERSION = 'Slice 0.2.5';
 export const ACCEPTED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.bmp'] as const;
 export const ACCEPT_ATTR = '.jpg,.jpeg,.png,.bmp,image/jpeg,image/png,image/bmp';
 export const WIDTH_PRESETS = [1280, 1920, 2560] as const;

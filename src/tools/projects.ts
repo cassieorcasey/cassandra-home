@@ -162,14 +162,14 @@ export const projects: readonly Project[] = [
     domain: 'Image Tool',
     outcomeTitle: 'Resize, mark, and save images as WebP right in the browser.',
     summary:
-      'Turns JPG, PNG, and BMP files into WebP while keeping EXIF orientation and transparency intact. Plans target collisions, dry runs, and existing output policies before running Pillow locally in Pyodide.',
-    highlights: ['Runs Pillow locally', 'Dry run and ZIP export'],
+      'Turns JPG, PNG, and BMP files into WebP while keeping EXIF orientation and transparency intact. Adds Editorial Seal text marks or transparent PNG logos, plans collisions and dry runs, and runs Pillow locally in Pyodide.',
+    highlights: ['Editorial Seal & Pillow', 'Dry run and ZIP export'],
     architectureNote:
-      'Plans target collisions and existing file policies before running processor.py one file at a time in a separate Pyodide worker, clearing temporary MemFS files in finally blocks and packing multiple outputs into a STORE ZIP.',
+      'Plans target collisions and existing file policies before running processor.py with bundled Plus Jakarta Sans SemiBold in a separate Pyodide worker, clearing temporary MemFS files in finally blocks and packing multiple outputs into a STORE ZIP.',
     previewImage: null,
     repo: 'cassieorcasey/chop',
     branch: 'main',
-    version: 'Slice 0.2.1',
+    version: 'Slice 0.2.5',
     language: 'Python 3.10+',
     format: 'CLI + Web Tool',
     // berjalan di folder Tools -> Media Tools (Run it here), tanpa halaman demo sendiri
