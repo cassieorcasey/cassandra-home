@@ -525,6 +525,7 @@ export function ToolsDesktop() {
           stageX={stageX}
           reduced={reduced}
           inert={folderBlocking}
+          inactive={mobile ? w.zone !== zoneView.current : w.key !== front?.key}
           closing={w.closing}
           z={w.z}
           vp={vp}
@@ -593,6 +594,7 @@ function ToolWindowFor({
   stageX,
   reduced,
   inert,
+  inactive,
   closing,
   z,
   vp,
@@ -614,6 +616,7 @@ function ToolWindowFor({
   stageX: number;
   reduced: boolean;
   inert: boolean;
+  inactive: boolean;
   closing: boolean;
   onClose: () => void;
   onExited: () => void;
@@ -635,7 +638,7 @@ function ToolWindowFor({
       {tool.id === 'calculator' ? (
         <CalculatorTool />
       ) : tool.id === 'ideavault' ? (
-        <IdeaVaultTool />
+        <IdeaVaultTool inactive={inactive || inert || closing} />
       ) : tool.id === 'chop' ? (
         <ChopTool />
       ) : tool.id === 'vertex' ? (

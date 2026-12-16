@@ -1,0 +1,67 @@
+.iv-mic:not([aria-pressed='true']) {
+  color: var(--iv-primary);
+  background-color: transparent;
+}
+.iv-mic[aria-pressed='true'] {
+  background-color: var(--iv-error);
+  color: var(--iv-on-error);
+}
+.iv-lang,
+.iv-voice button,
+.iv-voice select {
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  border-radius: 16px;
+  cursor: pointer;
+  padding: 0 10px;
+  min-height: 36px;
+  color: var(--iv-primary);
+  background-color: transparent;
+}
+.iv-lang {
+  min-height: 48px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+.iv-voice {
+  margin: 6px 16px 0;
+  padding: 6px 12px;
+  display: flex;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  background-color: var(--iv-surface-container);
+  border-radius: 16px;
+  color: var(--iv-on-surface-variant);
+  font-size: 13px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  max-height: 38%;
+  overflow-y: auto;
+  flex: none;
+}
+.iv-voice select,
+.iv-voice button:hover {
+  background-color: var(--iv-primary-container);
+  color: var(--iv-on-primary-container);
+}
+.iv-voice button:last-of-type {
+  margin-left: auto;
+}
+.iv-voice p,
+.iv-voice textarea,
+.iv-transcript {
+  margin: 0;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.iv-transcript {
+  max-height: 4.35em;
+  overflow: auto;
+}
+.iv-voice textarea {
+  background-color: var(--iv-surface);
+  color: inherit;
+  font: inherit;
+}

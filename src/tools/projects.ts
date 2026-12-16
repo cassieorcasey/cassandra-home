@@ -93,14 +93,14 @@ export const projects: readonly Project[] = [
     featured: true,
     outcomeTitle: 'Turn raw fragments into structured markdown notes and mind maps.',
     summary:
-      'Quick thoughts usually get buried in messy scratchpads or heavy note suites. IdeaVault captures drafts instantly in local storage, then converts tagged notes into clean markdown and branchable mind maps on demand.',
+      'Quick thoughts usually get buried in messy scratchpads or heavy note suites. IdeaVault accepts typed ideas or optional browser dictation, saves drafts locally, then converts tagged notes into clean markdown and branchable mind maps on demand.',
     highlights: ['Local-first capture', 'Markdown + mind map'],
     architectureNote:
       'Conversions persist to vault storage before clearing the inbox so partial failures never lose an idea; Python parsing, rendering, and .md imports run off the main thread.',
     previewImage: null,
     repo: 'cassieorcasey/ideavault',
     branch: 'main',
-    version: 'Neuron 0.1.0',
+    version: 'Neuron 1.0',
     language: 'Python 3.9+',
     format: 'CLI + Web Tool',
     // berjalan di folder Tools (Run it here), tanpa halaman demo sendiri

@@ -48,6 +48,7 @@ import { convertIdeas, ensureIdeaEngine, ideaEngineStatus, importMarkdown, rende
 import { ivStyle } from './ideavaultTheme';
 import { ChipCheck, IdeaSheet, type SaveResult } from './IdeaSheet';
 import { ImportSheet } from './ImportSheet';
+import { useVoice } from './useVoice';
 import { EASE_SUITE } from './motion';
 
 const FILTERS: { id: Filter; label: string }[] = [
@@ -103,7 +104,7 @@ interface Snack {
  * Ide disimpan langsung di localStorage tanpa menunggu Python; Python (inti
  * cassieorcasey/ideavault di worker) hanya dipakai saat mengubah ide jadi markdown.
  */
-export function IdeaVaultTool() {
+export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
   const status = useSyncExternalStore(subscribeIdeaEngine, ideaEngineStatus);
   const reduced = !!useReducedMotion();
   const lite = usePerfLite();
@@ -132,6 +133,10 @@ export function IdeaVaultTool() {
 
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const voice = useVoice(inputRef, (value) => {
+    textRef.current = value;
+    setText(value);
+  }, inactive || !!sheet || !!importSheet || uploadMenu);
   const boardRef = useRef<HTMLUListElement>(null);
   const lastTop = useRef(0);
   const opener = useRef<string | null>(null);
@@ -308,6 +313,7 @@ export function IdeaVaultTool() {
   }, [escMode, closeSheet]);
 
   function send() {
+    if (voice.active) return;
     const next = addIdea(inboxRef.current, text, new Date());
     if (next === inboxRef.current) return;
     markFresh([next[0].id]);
@@ -596,7 +602,7 @@ export function IdeaVaultTool() {
 
   return (
     <div ref={rootRef} className="iv" style={ivStyle() as React.CSSProperties} data-lite={lite || undefined}>
-      <div className="iv-main" inert={sheet || importSheet ? true : undefined}>
+      <div className="iv-main" onKeyDownCapture={voice.shortcut} inert={sheet || importSheet ? true : undefined}>
         <form
           className={text ? 'iv-composer is-open' : 'iv-composer'}
           onSubmit={(e) => {
@@ -624,13 +630,14 @@ export function IdeaVaultTool() {
               }
             }}
           />
+          {voice.controls}
           <div className="iv-composer-side">
             {counterVisible(text.length) && (
               <span id="iv-counter" className="iv-counter">
                 {text.length}/{MAX_IDEA}
               </span>
             )}
-            <button type="submit" className="iv-send iv-state" disabled={!text.trim()} aria-label="Simpan ide" title="Simpan (Enter)">
+            <button type="submit" className="iv-send iv-state" disabled={voice.active || !text.trim()} aria-label="Simpan ide" title="Simpan (Enter)">
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
                 <path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
@@ -641,6 +648,7 @@ export function IdeaVaultTool() {
           {BRANCH_HINT}
         </p>
 
+        {voice.panel}
         <div className="iv-filterbar">
           <div className="iv-filters" role="group" aria-label="Saring kartu">
             {FILTERS.map((f) => (
