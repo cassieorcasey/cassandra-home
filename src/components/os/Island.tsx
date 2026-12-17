@@ -31,25 +31,25 @@ export const Island = memo(function Island({
                 leaveTo(event.currentTarget.href, reduced);
               }}
             >
-              Index
+              Read
             </a>
             <span className="home-tab is-active" aria-current="page">
-              Lab
+              Play
             </span>
           </>
         ) : (
           <>
             {onNavigateHome ? (
               <button type="button" className="home-tab is-active" aria-current="page" onClick={onNavigateHome}>
-                Index
+                Read
               </button>
             ) : (
               <span className="home-tab is-active" aria-current="page">
-                Index
+                Read
               </span>
             )}
             <ProjectsLink className="home-tab" reduced={reduced} showArrow={false}>
-              Lab
+              Play
             </ProjectsLink>
           </>
         )}
