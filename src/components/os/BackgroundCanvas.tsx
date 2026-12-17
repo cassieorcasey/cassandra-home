@@ -1,5 +1,5 @@
 /**
- * Latar belakang minimal untuk Bab Hero: satu kurva parabola SVG tipis (#CBD5E1, 1px)
+ * Latar belakang minimal untuk Bab Hero: satu kurva parabola SVG tipis (1px)
  * yang melintas halus di bawah teks Hero tanpa menutupi atau memotong tipografi.
  */
 export function BackgroundCanvas() {
@@ -13,7 +13,7 @@ export function BackgroundCanvas() {
       >
         <path
           d="M -40 112 Q 720 12 1480 112"
-          stroke="#CBD5E1"
+          stroke="var(--paper-border-strong)"
           strokeWidth={1}
           fill="none"
           vectorEffect="non-scaling-stroke"

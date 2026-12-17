@@ -13,22 +13,24 @@ interface Props {
 const CONTACT_EMAIL = 'sheishirorakki@gmail.com';
 const GITHUB_URL = 'https://github.com/cassieorcasey';
 
-const BOOK_INDEX: readonly { num: string; title: string; summary: string; badge?: string }[] = [
+const BOOK_INDEX: readonly { num: string; title: string; summary: string; open: StageToolId }[] = [
   {
     num: '01',
-    title: 'Security & Privacy',
-    summary: 'Utilities that keep sensitive checks strictly on your machine.',
+    title: 'Security',
+    summary: 'LocalKey generates and checks passwords inside your browser.',
+    open: 'localkey',
   },
   {
     num: '02',
-    title: 'Notes & Clarity',
-    summary: 'Lightweight spaces for capturing ideas without friction.',
+    title: 'Notes',
+    summary: 'IdeaVault saves quick notes and maps how they connect.',
+    open: 'ideavault',
   },
   {
     num: '03',
-    title: 'Modeling & Logic',
-    badge: 'Includes Vertex',
-    summary: 'Calculators and applied science models for real decisions.',
+    title: 'Modeling & Math',
+    summary: 'Vertex simulates ticket pricing and overbooking risk. Calculator evaluates expressions step by step.',
+    open: 'vertex',
   },
 ];
 
@@ -114,25 +116,22 @@ export function SuiteHome({ reduced }: Props) {
 
         <section className="suite-chapter suite-index-band" aria-labelledby="book-index-heading">
           <div className="suite-wrap">
-            <p id="book-index-heading" className="book-index-kicker">
-              Index · Workspace Chapters
-            </p>
+            <h2 id="book-index-heading" className="book-index-heading">
+              Contents
+            </h2>
             <ol className="book-index">
               {BOOK_INDEX.map((entry) => (
                 <li key={entry.num} className="book-index-item">
-                  <ProjectsLink className="book-index-row" reduced={reduced} showArrow={false}>
+                  <ProjectsLink className="book-index-row" reduced={reduced} open={entry.open} showArrow={false}>
                     <span className="book-index-num" aria-hidden>
                       {entry.num}
                     </span>
                     <span className="book-index-copy">
-                      <span className="book-index-head">
-                        <strong className="book-index-title">{entry.title}</strong>
-                        {entry.badge && <span className="book-index-badge">{entry.badge}</span>}
-                      </span>
+                      <strong className="book-index-title">{entry.title}</strong>
                       <span className="book-index-summary">{entry.summary}</span>
                     </span>
                     <span className="book-index-action">
-                      <span>Open in Projects</span>
+                      <span>Open</span>
                       <span className="book-index-arrow" aria-hidden>
                         →
                       </span>
@@ -145,22 +144,28 @@ export function SuiteHome({ reduced }: Props) {
         </section>
 
         <div className="suite-wrap">
-          <footer className="suite-footer">
-            <div className="suite-footer-id">
-              <strong>Cassandra Su Karpathy</strong>
-              <span>Applied science &amp; local browser tools.</span>
-            </div>
-            <div className="suite-footer-links">
-              <button type="button" className="suite-footer-btn" onClick={copyEmail}>
+          <footer className="suite-colophon">
+            <p className="colophon-lead">
+              Cassandra Su Karpathy. Notes and local browser tools from studying applied science.
+            </p>
+            <p className="colophon-note">Set in Literata and Public Sans. Runs locally in your browser.</p>
+            <nav className="colophon-links" aria-label="Colophon links">
+              <button type="button" className="colophon-link" onClick={copyEmail}>
                 {copied ? 'Copied email' : 'Copy email'}
               </button>
-              <a href={GITHUB_URL} target="_blank" rel="noopener">
+              <span className="colophon-sep" aria-hidden>
+                ·
+              </span>
+              <a className="colophon-link" href={GITHUB_URL} target="_blank" rel="noopener">
                 GitHub
               </a>
-              <ProjectsLink className="suite-footer-link" reduced={reduced} showArrow={false}>
-                Projects Workspace
+              <span className="colophon-sep" aria-hidden>
+                ·
+              </span>
+              <ProjectsLink className="colophon-link" reduced={reduced} showArrow={false}>
+                Open Projects
               </ProjectsLink>
-            </div>
+            </nav>
             <span className="sr-only" aria-live="polite">
               {copied ? `Email ${CONTACT_EMAIL} copied to clipboard.` : ''}
             </span>

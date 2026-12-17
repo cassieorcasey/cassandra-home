@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import { EASE_ARR } from '../../config/motion';
 import { ProjectTile } from '../../tools/ProjectTile';
 import { ProjectsLink } from './ProjectsLink';
@@ -14,11 +14,10 @@ interface Props {
 
 interface StageMeta {
   id: StageToolId;
+  chapter: string;
   label: string;
-  kicker: string;
   hook: string;
-  sessionTitle: string;
-  statusBadge: string;
+  marginalia: string;
 }
 
 const STAGE_ORDER: readonly StageToolId[] = ['localkey', 'ideavault', 'vertex'];
@@ -26,29 +25,115 @@ const STAGE_ORDER: readonly StageToolId[] = ['localkey', 'ideavault', 'vertex'];
 const STAGE_ITEMS: Record<StageToolId, StageMeta> = {
   localkey: {
     id: 'localkey',
+    chapter: 'Ch. 01',
     label: 'LocalKey',
-    kicker: '01 · SECURITY',
-    hook: 'Generate strong passwords locally and inspect their strength before copying.',
-    sessionTitle: 'localkey · offline session',
-    statusBadge: '0 network calls',
+    hook: 'Change the length or character types. Strength updates right away.',
+    marginalia: 'Checks run strictly inside this tab with no external lookup.',
   },
   ideavault: {
     id: 'ideavault',
+    chapter: 'Ch. 02',
     label: 'IdeaVault',
-    kicker: '02 · NOTES',
-    hook: 'Jot down quick thoughts and watch them branch into structured note cards.',
-    sessionTitle: 'ideavault · local workspace',
-    statusBadge: '0 network calls',
+    hook: 'Pick a topic or type a line to see how notes link together.',
+    marginalia: 'Built for rough drafts before organizing them into longer notes.',
   },
   vertex: {
     id: 'vertex',
+    chapter: 'Ch. 03',
     label: 'Vertex',
-    kicker: '03 · MODELING',
-    hook: 'Explore ticket pricing and overbooking risk along a live quadratic profit curve.',
-    sessionTitle: 'vertex · pricing model',
-    statusBadge: '0 network calls',
+    hook: 'Move price and sales quota to see where profit drops and bump risk passes 5%.',
+    marginalia: 'Fig. 1. Profit bends down once overflow penalties grow quadratically past 100 seats.',
   },
 };
+
+/* ============ Interactive Explorable Number (Click, Drag, Arrow Keys) ============ */
+
+interface InlineScrubProps {
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  clickStep?: number;
+  format?: (value: number) => string;
+  label: string;
+  onChange: (next: number) => void;
+}
+
+function InlineScrubNumber({
+  value,
+  min,
+  max,
+  step = 1,
+  clickStep = 1,
+  format = (v) => String(v),
+  label,
+  onChange,
+}: InlineScrubProps) {
+  const dragRef = useRef<{ startX: number; startVal: number; moved: boolean } | null>(null);
+
+  const clamp = (n: number) => Math.max(min, Math.min(max, Math.round(n / step) * step));
+
+  const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = { startX: event.clientX, startVal: value, moved: false };
+  };
+
+  const onPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const dx = event.clientX - drag.startX;
+    if (Math.abs(dx) > 4) drag.moved = true;
+    if (!drag.moved) return;
+    const delta = Math.round(dx / 8) * step;
+    onChange(clamp(drag.startVal + delta));
+  };
+
+  const onPointerUp = (event: PointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    if (!drag || drag.moved) return;
+    const stepped = value + clickStep;
+    onChange(stepped > max ? min : clamp(stepped));
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      onChange(clamp(value + step));
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      onChange(clamp(value - step));
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      onChange(min);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      onChange(max);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      className="explorable-num"
+      title="Drag horizontally, click to step, or use arrow keys"
+      aria-label={`${label}: ${format(value)}. Click, drag, or use arrow keys to adjust.`}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={() => {
+        dragRef.current = null;
+      }}
+      onKeyDown={onKeyDown}
+    >
+      {format(value)}
+    </button>
+  );
+}
 
 /* ============ LocalKey Two-Way Stage ============ */
 
@@ -145,94 +230,107 @@ function LocalKeyStage() {
   };
 
   return (
-    <div className="stage-split">
-      <div className="stage-panel-controls" aria-label="LocalKey controls">
-        <div className="stage-panel-head">
-          <span className="stage-panel-label">Controls</span>
-          <span className="stage-panel-hint">Adjust length or character sets</span>
-        </div>
+    <div className="stage-panel-stack">
+      <p className="explorable-sentence" aria-live="polite">
+        Generate a{' '}
+        <InlineScrubNumber
+          value={length}
+          min={8}
+          max={32}
+          step={1}
+          clickStep={2}
+          label="Password length"
+          onChange={setLength}
+        />
+        -character password using the sets below. Estimated strength:{' '}
+        <strong className="explorable-stat">{strengthLabel}</strong>{' '}
+        <span className="explorable-meta">(~{entropyBits} bits)</span>.
+      </p>
 
-        <div className="stage-lk-output">
-          <code className="stage-lk-pass">{password}</code>
-          <button
-            type="button"
-            className="stage-mini-btn"
-            onClick={() => setSeed((s) => s + 19)}
-            aria-label="Generate a new sample password"
-          >
-            Refresh
-          </button>
-        </div>
-
-        <div className="stage-slider-group">
-          <div className="stage-slider-row">
-            <label htmlFor="stage-lk-length" className="stage-field-label">
-              Length
-            </label>
-            <span className="stage-slider-val">{length} chars</span>
-          </div>
-          <input
-            id="stage-lk-length"
-            type="range"
-            className="stage-slider"
-            min={8}
-            max={32}
-            value={length}
-            onChange={(event) => setLength(Number(event.target.value))}
-          />
-        </div>
-
-        <div className="stage-rules-block">
-          <span className="stage-field-label">Character sets</span>
-          <div className="stage-lk-rules" role="group" aria-label="Character sets">
-            {RULE_LABELS.map((rule) => (
-              <button
-                key={rule.id}
-                type="button"
-                className="stage-chip"
-                aria-pressed={rules[rule.id]}
-                onClick={() => toggleRule(rule.id)}
-              >
-                {rule.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div className="stage-panel-proof" aria-label="Pattern and entropy audit">
-        <div className="proof-card">
-          <div className="proof-head">
-            <span className="proof-title">Pattern &amp; Entropy Audit</span>
-            <span className="proof-badge" data-level={strengthLabel.toLowerCase()}>
-              {strengthLabel} · ~{entropyBits} bits
-            </span>
+      <div className="stage-split">
+        <div className="stage-panel-controls" aria-label="LocalKey controls">
+          <div className="stage-lk-output">
+            <code className="stage-lk-pass">{password}</code>
+            <button
+              type="button"
+              className="stage-mini-btn"
+              onClick={() => setSeed((s) => s + 19)}
+              aria-label="Generate a new sample password"
+            >
+              Refresh
+            </button>
           </div>
 
-          <div
-            className="audit-segments"
-            role="meter"
-            aria-label="Password strength"
-            aria-valuemin={1}
-            aria-valuemax={4}
-            aria-valuenow={segments}
-            aria-valuetext={strengthLabel}
-          >
-            {[1, 2, 3, 4].map((step) => (
-              <span key={step} className="audit-seg" data-filled={step <= segments} />
-            ))}
+          <div className="stage-slider-group">
+            <div className="stage-slider-row">
+              <label htmlFor="stage-lk-length" className="stage-field-label">
+                Length
+              </label>
+              <span className="stage-slider-val">{length} chars</span>
+            </div>
+            <input
+              id="stage-lk-length"
+              type="range"
+              className="stage-slider"
+              min={8}
+              max={32}
+              value={length}
+              onChange={(event) => setLength(Number(event.target.value))}
+            />
           </div>
 
-          <ul className="audit-list">
-            {auditChecks.map((check) => (
-              <li key={check.id} className="audit-item" data-ok={check.ok}>
-                <span className="audit-mark" aria-hidden>
-                  {check.ok ? '✓' : '·'}
-                </span>
-                <span>{check.label}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="stage-rules-block">
+            <span className="stage-field-label">Character sets</span>
+            <div className="stage-lk-rules" role="group" aria-label="Character sets">
+              {RULE_LABELS.map((rule) => (
+                <button
+                  key={rule.id}
+                  type="button"
+                  className="stage-chip"
+                  aria-pressed={rules[rule.id]}
+                  onClick={() => toggleRule(rule.id)}
+                >
+                  {rule.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="stage-panel-proof" aria-label="Pattern and entropy audit">
+          <div className="proof-surface">
+            <div className="proof-head">
+              <span className="proof-title">Pattern &amp; entropy check</span>
+              <span className="proof-metric" data-level={strengthLabel.toLowerCase()}>
+                {strengthLabel} · ~{entropyBits} bits
+              </span>
+            </div>
+
+            <div
+              className="audit-segments"
+              role="meter"
+              aria-label="Password strength"
+              aria-valuemin={1}
+              aria-valuemax={4}
+              aria-valuenow={segments}
+              aria-valuetext={strengthLabel}
+            >
+              {[1, 2, 3, 4].map((step) => (
+                <span key={step} className="audit-seg" data-filled={step <= segments} />
+              ))}
+            </div>
+
+            <ul className="audit-list">
+              {auditChecks.map((check) => (
+                <li key={check.id} className="audit-item" data-ok={check.ok}>
+                  <span className="audit-mark" aria-hidden>
+                    {check.ok ? '✓' : '·'}
+                  </span>
+                  <span>{check.label}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </div>
     </div>
@@ -298,8 +396,8 @@ function IdeaVaultStage() {
     <div className="stage-split">
       <div className="stage-panel-controls" aria-label="IdeaVault note editor">
         <div className="stage-panel-head">
-          <span className="stage-panel-label">Quick Capture</span>
-          <span className="stage-panel-hint">Pick a preset or add a note</span>
+          <span className="stage-panel-label">Quick capture</span>
+          <span className="stage-panel-hint">Pick a topic or add a line</span>
         </div>
 
         <div className="stage-pill-row" role="group" aria-label="Note presets">
@@ -353,9 +451,9 @@ function IdeaVaultStage() {
       </div>
 
       <div className="stage-panel-proof" aria-label="Connected idea nodes">
-        <div className="proof-card">
+        <div className="proof-surface">
           <div className="proof-head">
-            <span className="proof-title">Connected Idea Nodes</span>
+            <span className="proof-title">Connected notes</span>
             <span className="proof-meta">{nodes.length} linked</span>
           </div>
 
@@ -454,128 +552,156 @@ function VertexStage() {
     current.profit < 0
       ? `−$${Math.abs(Math.round(current.profit)).toLocaleString('en-US')}`
       : `$${Math.round(current.profit).toLocaleString('en-US')}`;
+  const riskPct = `${(current.overflowProb * 100).toFixed(1)}%`;
 
   return (
-    <div className="stage-split">
-      <div className="stage-panel-controls" aria-label="Vertex pricing controls">
-        <div className="stage-panel-head">
-          <span className="stage-panel-label">Pricing &amp; Quota</span>
-          <div className="stage-angle-toggle" role="group" aria-label="Show-up scenario">
-            <button
-              type="button"
-              className="stage-chip stage-chip--compact"
-              aria-pressed={mode === 'base'}
-              onClick={() => setMode('base')}
-            >
-              Base 88%
-            </button>
-            <button
-              type="button"
-              className="stage-chip stage-chip--compact"
-              aria-pressed={mode === 'stress'}
-              onClick={() => setMode('stress')}
-            >
-              Stress 93%
-            </button>
-          </div>
-        </div>
+    <div className="stage-panel-stack">
+      <p className="explorable-sentence" aria-live="polite">
+        Sell up to{' '}
+        <InlineScrubNumber
+          value={quota}
+          min={100}
+          max={120}
+          step={1}
+          clickStep={2}
+          label="Sales quota"
+          onChange={setQuota}
+        />{' '}
+        seats at{' '}
+        <InlineScrubNumber
+          value={price}
+          min={VERTEX_MIN_PRICE}
+          max={VERTEX_MAX_PRICE}
+          step={1}
+          clickStep={10}
+          format={(v) => `$${v}`}
+          label="Ticket price"
+          onChange={setPrice}
+        />
+        . Expected profit is <strong className="explorable-stat">{profitText}</strong> with a{' '}
+        <strong className="explorable-stat" data-warn={!current.feasible}>
+          {riskPct}
+        </strong>{' '}
+        bump risk.
+      </p>
 
-        <div className="stage-slider-group">
-          <div className="stage-slider-row">
-            <label htmlFor="stage-vertex-price" className="stage-field-label">
-              Ticket Price ($)
-            </label>
-            <span className="stage-slider-val">${price}</span>
-          </div>
-          <input
-            id="stage-vertex-price"
-            type="range"
-            className="stage-slider"
-            min={VERTEX_MIN_PRICE}
-            max={VERTEX_MAX_PRICE}
-            value={price}
-            onChange={(event) => setPrice(Number(event.target.value))}
-          />
-        </div>
-
-        <div className="stage-slider-group">
-          <div className="stage-slider-row">
-            <label htmlFor="stage-vertex-quota" className="stage-field-label">
-              Sales Quota
-            </label>
-            <span className="stage-slider-val">
-              {quota} / {VERTEX_CAPACITY} seats
-            </span>
-          </div>
-          <input
-            id="stage-vertex-quota"
-            type="range"
-            className="stage-slider"
-            min={100}
-            max={120}
-            value={quota}
-            onChange={(event) => setQuota(Number(event.target.value))}
-          />
-        </div>
-
-        <p className="stage-calc-hint">
-          Slide price or sales quota to balance expected profit against a 5% bump risk limit.
-        </p>
-      </div>
-
-      <div className="stage-panel-proof" aria-label="Vertex profit curve and risk metrics">
-        <div className="proof-card">
-          <div className="proof-head">
-            <span className="proof-title">Profit &amp; Bump Risk</span>
-            <span className="proof-badge" data-level={current.feasible ? 'strong' : 'warn'}>
-              {current.feasible ? 'Safe' : 'Too risky'}
-            </span>
-          </div>
-
-          <div className="stage-vertex-chart">
-            <svg viewBox="0 0 320 112" className="stage-vertex-svg" aria-hidden focusable="false">
-              <line
-                x1={12}
-                y1={curve.zeroY}
-                x2={308}
-                y2={curve.zeroY}
-                stroke="var(--paper-border-strong)"
-                strokeWidth={1}
-                strokeDasharray="3 3"
-              />
-              <path d={curve.path} fill="none" stroke="var(--paper-accent)" strokeWidth={2} />
-              <line
-                x1={curve.curX}
-                y1={14}
-                x2={curve.curX}
-                y2={100}
-                stroke="var(--paper-border-strong)"
-                strokeWidth={1}
-                strokeDasharray="2 3"
-              />
-              <circle cx={curve.curX} cy={curve.curY} r={4.5} fill="var(--paper-accent)" />
-            </svg>
-            <div className="stage-vertex-axis">
-              <span>${VERTEX_MIN_PRICE}</span>
-              <span>Price: ${price}</span>
-              <span>${VERTEX_MAX_PRICE}</span>
+      <div className="stage-split">
+        <div className="stage-panel-controls" aria-label="Vertex pricing controls">
+          <div className="stage-panel-head">
+            <span className="stage-panel-label">Show-up rate</span>
+            <div className="stage-angle-toggle" role="group" aria-label="Show-up scenario">
+              <button
+                type="button"
+                className="stage-chip stage-chip--compact"
+                aria-pressed={mode === 'base'}
+                onClick={() => setMode('base')}
+              >
+                Base 88%
+              </button>
+              <button
+                type="button"
+                className="stage-chip stage-chip--compact"
+                aria-pressed={mode === 'stress'}
+                onClick={() => setMode('stress')}
+              >
+                Stress 93%
+              </button>
             </div>
           </div>
 
-          <div className="vertex-kpi-strip" aria-live="polite">
-            <div className="vertex-kpi-box">
-              <span className="vertex-kpi-k">Profit</span>
-              <strong className="vertex-kpi-v">{profitText}</strong>
+          <div className="stage-slider-group">
+            <div className="stage-slider-row">
+              <label htmlFor="stage-vertex-price" className="stage-field-label">
+                Ticket price
+              </label>
+              <span className="stage-slider-val">${price}</span>
             </div>
-            <div className="vertex-kpi-box">
-              <span className="vertex-kpi-k">Seats</span>
-              <strong className="vertex-kpi-v">
-                {current.expectedFill}/{VERTEX_CAPACITY}
-              </strong>
+            <input
+              id="stage-vertex-price"
+              type="range"
+              className="stage-slider"
+              min={VERTEX_MIN_PRICE}
+              max={VERTEX_MAX_PRICE}
+              value={price}
+              onChange={(event) => setPrice(Number(event.target.value))}
+            />
+          </div>
+
+          <div className="stage-slider-group">
+            <div className="stage-slider-row">
+              <label htmlFor="stage-vertex-quota" className="stage-field-label">
+                Sales quota
+              </label>
+              <span className="stage-slider-val">
+                {quota} / {VERTEX_CAPACITY} seats
+              </span>
             </div>
-            <div className="vertex-kpi-box">
-              <span className="vertex-kpi-k">Bump Risk</span>
-              <strong className="vertex-kpi-v">{(current.overflowProb * 100).toFixed(1)}%</strong>
+            <input
+              id="stage-vertex-quota"
+              type="range"
+              className="stage-slider"
+              min={100}
+              max={120}
+              value={quota}
+              onChange={(event) => setQuota(Number(event.target.value))}
+            />
+          </div>
+        </div>
+
+        <div className="stage-panel-proof" aria-label="Vertex profit curve and risk metrics">
+          <div className="proof-surface">
+            <div className="proof-head">
+              <span className="proof-title">Profit &amp; bump risk</span>
+              <span className="proof-metric" data-level={current.feasible ? 'strong' : 'warn'}>
+                {current.feasible ? 'Within 5% limit' : 'Above 5% limit'}
+              </span>
+            </div>
+
+            <div className="stage-vertex-chart">
+              <svg viewBox="0 0 320 112" className="stage-vertex-svg" aria-hidden focusable="false">
+                <line
+                  x1={12}
+                  y1={curve.zeroY}
+                  x2={308}
+                  y2={curve.zeroY}
+                  stroke="var(--paper-border-strong)"
+                  strokeWidth={1}
+                  strokeDasharray="3 3"
+                />
+                <path d={curve.path} fill="none" stroke="var(--paper-accent)" strokeWidth={2} />
+                <line
+                  x1={curve.curX}
+                  y1={14}
+                  x2={curve.curX}
+                  y2={100}
+                  stroke="var(--paper-border-strong)"
+                  strokeWidth={1}
+                  strokeDasharray="2 3"
+                />
+                <circle cx={curve.curX} cy={curve.curY} r={4.5} fill="var(--paper-accent)" />
+              </svg>
+              <div className="stage-vertex-axis">
+                <span>${VERTEX_MIN_PRICE}</span>
+                <span>Price: ${price}</span>
+                <span>${VERTEX_MAX_PRICE}</span>
+              </div>
+            </div>
+
+            <div className="vertex-kpi-strip" aria-live="polite">
+              <div className="vertex-kpi-box">
+                <span className="vertex-kpi-k">Profit</span>
+                <strong className="vertex-kpi-v">{profitText}</strong>
+              </div>
+              <div className="vertex-kpi-box">
+                <span className="vertex-kpi-k">Expected fill</span>
+                <strong className="vertex-kpi-v">
+                  {current.expectedFill}/{VERTEX_CAPACITY}
+                </strong>
+              </div>
+              <div className="vertex-kpi-box">
+                <span className="vertex-kpi-k">Bump risk</span>
+                <strong className="vertex-kpi-v">{riskPct}</strong>
+              </div>
             </div>
           </div>
         </div>
@@ -584,7 +710,7 @@ function VertexStage() {
   );
 }
 
-/* ============ Stage-First Showcase Container ============ */
+/* ============ Book-Sheet Showcase Container ============ */
 
 export function InteractiveLab({ activeTool, reduced, onSelectTool }: Props) {
   const tabRefs = useRef<Partial<Record<StageToolId, HTMLButtonElement | null>>>({});
@@ -647,7 +773,7 @@ export function InteractiveLab({ activeTool, reduced, onSelectTool }: Props) {
                   />
                 )}
                 <span className="showcase-tab-content">
-                  <ProjectTile id={id} size={20} />
+                  <ProjectTile id={id} size={18} />
                   <span>{item.label}</span>
                 </span>
               </button>
@@ -656,42 +782,55 @@ export function InteractiveLab({ activeTool, reduced, onSelectTool }: Props) {
         </div>
       </div>
 
-      <div className="stage-header">
-        <div className="stage-header-copy">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={activeTool}
-              className="stage-header-meta"
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 0 }}
-              transition={{ duration: 0.16, ease: EASE_ARR }}
-            >
-              <span className="stage-kicker">{activeMeta.kicker}</span>
-              <p className="stage-hook">{activeMeta.hook}</p>
-            </motion.div>
-          </AnimatePresence>
+      <div className="stage-sheet">
+        <div className="stage-running-head">
+          <h2 className="stage-chapter-title">
+            <span className="stage-chapter-num">{activeMeta.chapter}</span>
+            <span className="stage-chapter-name">{activeMeta.label}</span>
+          </h2>
+
+          <ProjectsLink
+            className="stage-desktop-link"
+            reduced={reduced}
+            open={activeTool}
+            showArrow={false}
+          >
+            <span>Open in desktop</span>
+            <span className="stage-desktop-arrow" aria-hidden>
+              →
+            </span>
+          </ProjectsLink>
         </div>
 
-        <ProjectsLink
-          className="suite-btn suite-btn--primary stage-run-btn"
-          reduced={reduced}
-          open={activeTool}
-          showArrow={false}
-        >
-          Run in Workspace <span aria-hidden>→</span>
-        </ProjectsLink>
-      </div>
+        <div className="stage-intro">
+          <div className="stage-intro-main">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.p
+                key={activeTool}
+                className="stage-hook"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 0 }}
+                transition={{ duration: 0.16, ease: EASE_ARR }}
+              >
+                {activeMeta.hook}
+              </motion.p>
+            </AnimatePresence>
+          </div>
 
-      <div className="stage-frame">
-        <div className="stage-chrome" aria-hidden>
-          <span className="stage-dots">
-            <i />
-            <i />
-            <i />
-          </span>
-          <span className="stage-session-title">{activeMeta.sessionTitle}</span>
-          <span className="stage-status-badge">{activeMeta.statusBadge}</span>
+          <aside className="stage-marginalia" aria-label={`${activeMeta.label} margin note`}>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.p
+                key={activeTool}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16, ease: EASE_ARR }}
+              >
+                {activeMeta.marginalia}
+              </motion.p>
+            </AnimatePresence>
+          </aside>
         </div>
 
         <div className="stage-body">

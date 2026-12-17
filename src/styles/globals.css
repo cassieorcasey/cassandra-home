@@ -67,22 +67,22 @@
   --veil-lavender: #eef4fa;
   --veil-mist: #d6e4f2;
 
-  /* Palet Kertas & Tinta (Home Editorial) */
-  --paper-bg: #f7f9fc;
-  --paper-surface: #ffffff;
-  --paper-border: #e2e8f0;
-  --paper-border-strong: #cbd5e1;
-  --paper-ink: #0f172a;
-  --paper-ink-2: #475569;
-  --paper-ink-3: #64748b;
-  --paper-accent: #1e293b;
-  --paper-accent-ink: #ffffff;
-  --paper-subtle: #f1f5f9;
-  --paper-dot: #cbd5e1;
+  /* Palet Mist Paper (Home Edisi Buku, serasi dengan /tools/ Mist Blue) */
+  --paper-bg: #f6f9fc;
+  --paper-surface: #eef4fa;
+  --paper-border: #d6e4f2;
+  --paper-border-strong: #b9cde4;
+  --paper-ink: #1e293b;
+  --paper-ink-2: #3d4f66;
+  --paper-ink-3: #576b85;
+  --paper-accent: #3b5275;
+  --paper-accent-ink: #f7fbff;
+  --paper-subtle: #e4eef7;
+  --paper-dot: #c3d5e8;
 
-  --font-serif: 'Newsreader', Georgia, serif;
+  --font-serif: 'Literata', Georgia, serif;
   --font-display: 'Unbounded', system-ui, sans-serif;
-  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Public Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
   /* Compatibility aliases for /tools/ and legacy selectors */
@@ -150,17 +150,17 @@
     --veil-lavender: #1a2333;
     --veil-mist: #1f2c40;
 
-    --paper-bg: #0f172a;
-    --paper-surface: #162033;
-    --paper-border: #293548;
-    --paper-border-strong: #3b4b63;
-    --paper-ink: #f1f5f9;
-    --paper-ink-2: #cbd5e1;
-    --paper-ink-3: #94a3b8;
-    --paper-accent: #f1f5f9;
-    --paper-accent-ink: #0f172a;
-    --paper-subtle: #1e293b;
-    --paper-dot: #334155;
+    --paper-bg: #141b27;
+    --paper-surface: #1a2333;
+    --paper-border: #283750;
+    --paper-border-strong: #3b5073;
+    --paper-ink: #e8eef7;
+    --paper-ink-2: #b8c7dc;
+    --paper-ink-3: #8ba0be;
+    --paper-accent: #b9cde4;
+    --paper-accent-ink: #141b27;
+    --paper-subtle: #202c40;
+    --paper-dot: #314461;
   }
 }
 

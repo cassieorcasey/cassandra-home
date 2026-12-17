@@ -8,47 +8,55 @@ interface Props {
 
 export function HeroDossier({ isDossierOpen, onOpenDossier, onExploreTools }: Props) {
   return (
-    <div className="suite-hero-copy">
-      <button
-        type="button"
-        className="hero-eyebrow"
-        aria-expanded={isDossierOpen}
-        aria-controls="dossier-drawer"
-        aria-haspopup="dialog"
-        aria-label="Open Cassandra Su Karpathy Applied Science Dossier"
-        onClick={(event) => onOpenDossier(event.currentTarget)}
-      >
-        <span className="eyebrow-name">{DOSSIER_PROFILE.eyebrowName}</span>
-        <span className="eyebrow-slash" aria-hidden>
-          /
-        </span>
-        <span className="eyebrow-note">{DOSSIER_PROFILE.eyebrowNote} ↗</span>
-      </button>
+    <div className="hero-book-grid">
+      <div className="suite-hero-copy">
+        <p className="hero-byline">
+          <span className="byline-name">{DOSSIER_PROFILE.name}</span>
+          <span className="byline-dot" aria-hidden>
+            ·
+          </span>
+          <button
+            type="button"
+            className="byline-role"
+            aria-expanded={isDossierOpen}
+            aria-controls="dossier-drawer"
+            aria-haspopup="dialog"
+            aria-label="About Cassandra Su Karpathy, applied science student"
+            onClick={(event) => onOpenDossier(event.currentTarget)}
+          >
+            {DOSSIER_PROFILE.role}
+          </button>
+        </p>
 
-      <h1 id="suite-title" className="suite-h1">
-        Applied math &amp; logic, built to run locally.
-      </h1>
+        <h1 id="suite-title" className="suite-h1">
+          Notes turned into small tools.
+        </h1>
 
-      <p className="suite-lead">
-        A quiet suite of browser tools born from math and applied science notes. Everything runs fast and privately on
-        your device, with no accounts or servers.
-      </p>
+        <p className="suite-lead">
+          I study applied science and turn the useful parts of my notes into small browser apps. Nothing leaves your
+          device, and there is no account to make.
+        </p>
 
-      <div className="suite-actions">
-        <button type="button" className="suite-btn suite-btn--primary" onClick={onExploreTools}>
-          Explore Tools <span aria-hidden>↓</span>
-        </button>
-        <button
-          type="button"
-          className="suite-btn suite-btn--secondary"
-          aria-expanded={isDossierOpen}
-          aria-controls="dossier-drawer"
-          aria-haspopup="dialog"
-          onClick={(event) => onOpenDossier(event.currentTarget)}
-        >
-          About / Dossier
-        </button>
+        <div className="suite-actions">
+          <button type="button" className="suite-btn suite-btn--primary" onClick={onExploreTools}>
+            Try a tool
+          </button>
+          <button
+            type="button"
+            className="suite-text-link"
+            aria-expanded={isDossierOpen}
+            aria-controls="dossier-drawer"
+            aria-haspopup="dialog"
+            onClick={(event) => onOpenDossier(event.currentTarget)}
+          >
+            About Cassandra
+          </button>
+        </div>
       </div>
+
+      <aside className="hero-marginalia" aria-label="Notebook margin note">
+        <p>Working notebook of small local utilities. Everything computes directly inside this browser tab.</p>
+      </aside>
     </div>
   );
 }

@@ -27,13 +27,13 @@ export const DOSSIER_PROFILE = {
   eyebrowNote: 'Applied Science Notes',
   lead: 'A personal suite of offline-first Python and TypeScript tools, turning math foundations and decision modeling into working software.',
   name: 'Cassandra Su Karpathy',
-  role: 'Applied Science Notes',
-  bio: 'A personal suite of offline-first Python and TypeScript tools built around math foundations, statistical modeling, and decision logic. Every utility runs locally in the browser with no external backend.',
+  role: 'Applied science student',
+  bio: 'I study applied science and build small browser tools in Python and TypeScript around math foundations, statistical modeling, and decision logic. Every tool runs locally in the browser without a backend.',
   focusAreas: ['Statistical Modeling', 'Decision Intelligence', 'Pricing & Risk', 'Optimization'] as const,
   stackNotes: [
-    { label: 'Core', value: 'Python · Pyodide Web Workers' },
-    { label: 'Interface', value: 'React · TypeScript · Accessible UI' },
-    { label: 'Execution', value: 'Local storage · Zero backend dependency' },
+    { label: 'Runtime', value: 'Python in Web Workers' },
+    { label: 'Interface', value: 'React & TypeScript' },
+    { label: 'Storage', value: 'Local browser storage' },
   ] as const,
 } as const;
 
