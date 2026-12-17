@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { getPresetById } from '../config/catalog';
 import { ANGLE_KEY, KEYS, MAX_INPUT, MESSAGES, deleteBack, fullInput, insertKey, insertText, parseAngle, smartParen, type Angle, type CalcErrorCode, type Edit, type KeyId } from './calculator';
 import { calcEngineStatus, ensureCalcEngine, evaluateExpr, retryCalcEngine, subscribeCalcEngine } from './calculatorEngine';
+import { useReportWorkerStatus } from './workerStatusBus';
 
 type Action = KeyId | 'back' | 'enter' | 'clear' | 'paren';
 /** baris terakhir yang di-Enter; satu-satunya "riwayat" di tampilan ini */
@@ -62,15 +64,25 @@ const kindOf = (a: Action) =>
  * `=` memindahkannya ke baris terakhir di atas. Ekspresi dihitung inti Python
  * cassieorcasey/calculator di worker.
  */
-export function CalculatorTool() {
+export function CalculatorTool({ presetId }: { presetId?: string } = {}) {
   const status = useSyncExternalStore(subscribeCalcEngine, calcEngineStatus);
-  const [text, setText] = useState('');
+  useReportWorkerStatus('calculator', status, retryCalcEngine);
+  const initialPreset = presetId ? getPresetById('calculator', presetId) : undefined;
+  const [text, setText] = useState(() =>
+    typeof initialPreset?.params.expr === 'string' ? initialPreset.params.expr : '',
+  );
   const [last, setLast] = useState<Last | null>(null);
   const [live, setLive] = useState<Live | null>(null);
   const [ans, setAns] = useState<number | null>(null);
   const [error, setError] = useState<CalcErrorCode | null>(null);
   const [sciOpen, setSciOpen] = useState(false);
-  const [angle, setAngleState] = useState(savedAngle);
+  const [angle, setAngleState] = useState<Angle>(() =>
+    initialPreset?.params.angle === 'rad'
+      ? 'rad'
+      : initialPreset?.params.angle === 'deg'
+        ? 'deg'
+        : savedAngle(),
+  );
   const inputRef = useRef<HTMLInputElement>(null);
   // kursor yang dipasang setelah teks baru di-commit
   const caretNext = useRef<number | null>(null);

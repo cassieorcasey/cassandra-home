@@ -1,42 +1,45 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { EASE_ARR } from '../../config/motion';
+import { ESCAPE_PRIORITY } from '../../app/escapeStack';
+import { useEscapeLayer } from '../../app/useEscapeLayer';
+import { CATALOG_PROJECTS, type CatalogProjectId, type ProjectItem } from '../../config/catalog';
 import { DOSSIER_PROFILE } from '../../lib/dossier';
 import { ProjectTile } from '../../tools/ProjectTile';
 import { Icon } from '../ui/Icon';
-import type { StageToolId } from './InteractiveLab';
 import { ProjectsLink } from './ProjectsLink';
 
+export type DossierState =
+  | { kind: 'closed' }
+  | { kind: 'about' }
+  | { kind: 'project'; project: ProjectItem };
+
 interface Props {
-  open: boolean;
-  activeTool: StageToolId;
+  state: DossierState;
+  activeTool: CatalogProjectId;
   reduced: boolean;
-  onSelectTool: (id: StageToolId) => void;
+  onSelectTool: (id: CatalogProjectId) => void;
+  onOpenNote: (slug: string) => void;
   onClose: () => void;
 }
 
-const FEATURED_TOOLS: readonly { id: StageToolId; name: string; subtitle: string }[] = [
-  { id: 'localkey', name: 'LocalKey', subtitle: 'Security & Offline Crypto' },
-  { id: 'ideavault', name: 'IdeaVault', subtitle: 'Local-First Knowledge & Notes' },
-  { id: 'vertex', name: 'Vertex', subtitle: 'Pricing & Overbooking Risk Model' },
-];
+const SPRING_DRAWER = { type: 'spring', stiffness: 420, damping: 36, mass: 0.9 } as const;
 
-export function DossierDrawer({ open, activeTool, reduced, onSelectTool, onClose }: Props) {
+export function DossierDrawer({ state, activeTool, reduced, onSelectTool, onOpenNote, onClose }: Props) {
+  const open = state.kind !== 'closed';
   const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEscapeLayer('dossier-drawer', ESCAPE_PRIORITY.drawer, open, onClose);
 
   useEffect(() => {
     if (!open) return;
-    closeRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+    const frame = window.requestAnimationFrame(() => {
+      closeRef.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [open]);
+
+  const featuredStage = CATALOG_PROJECTS.filter((p) => p.featuredInStage);
 
   return createPortal(
     <AnimatePresence>
@@ -47,7 +50,7 @@ export function DossierDrawer({ open, activeTool, reduced, onSelectTool, onClose
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2, ease: 'easeOut' }}
+            transition={{ duration: reduced ? 0.1 : 0.2, ease: 'easeOut' }}
             onClick={onClose}
             aria-hidden
           />
@@ -57,82 +60,181 @@ export function DossierDrawer({ open, activeTool, reduced, onSelectTool, onClose
             role="dialog"
             aria-modal="true"
             aria-labelledby="dossier-drawer-title"
-            initial={{ opacity: 0, scale: 0.98, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.98, y: 10 }}
-            transition={{ duration: 0.22, ease: EASE_ARR }}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, x: 24 }}
+            animate={reduced ? { opacity: 1 } : { opacity: 1, x: 0 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, x: 24 }}
+            transition={reduced ? { duration: 0.12 } : SPRING_DRAWER}
           >
-            <header className="dossier-drawer-head">
-              <div className="dossier-drawer-identity">
-                <h2 id="dossier-drawer-title">{DOSSIER_PROFILE.name}</h2>
-                <p className="dossier-drawer-role">{DOSSIER_PROFILE.role}</p>
-              </div>
-              <button
-                ref={closeRef}
-                type="button"
-                className="dossier-close"
-                onClick={onClose}
-                aria-label="Close About and Dossier panel"
-              >
-                <Icon name="close" size={16} />
-              </button>
-            </header>
-
-            <p className="dossier-drawer-bio">{DOSSIER_PROFILE.bio}</p>
-
-            <section className="dossier-drawer-section" aria-labelledby="dossier-areas-title">
-              <h3 id="dossier-areas-title">Focus Areas</h3>
-              <ul className="dossier-areas">
-                {DOSSIER_PROFILE.focusAreas.map((area) => (
-                  <li key={area}>{area}</li>
-                ))}
-              </ul>
-            </section>
-
-            <section className="dossier-drawer-section" aria-labelledby="dossier-stack-title">
-              <h3 id="dossier-stack-title">Technical Notes</h3>
-              <dl className="dossier-stack">
-                {DOSSIER_PROFILE.stackNotes.map((row) => (
-                  <div key={row.label} className="dossier-stack-row">
-                    <dt>{row.label}</dt>
-                    <dd>{row.value}</dd>
+            {state.kind === 'project' ? (
+              <>
+                <header className="dossier-drawer-head">
+                  <div className="dossier-drawer-identity dossier-drawer-identity--project">
+                    <ProjectTile id={state.project.id} size={34} />
+                    <div>
+                      <p className="dossier-drawer-eyebrow">
+                        {state.project.indexNum} · {state.project.tags.join(' / ')}
+                      </p>
+                      <h2 id="dossier-drawer-title">{state.project.title}</h2>
+                    </div>
                   </div>
-                ))}
-              </dl>
-            </section>
-
-            <section className="dossier-drawer-section" aria-labelledby="dossier-tools-title">
-              <h3 id="dossier-tools-title">Featured Tools</h3>
-              <div className="dossier-tool-links">
-                {FEATURED_TOOLS.map((tool) => (
                   <button
-                    key={tool.id}
+                    ref={closeRef}
                     type="button"
-                    className="dossier-tool-btn"
-                    aria-pressed={activeTool === tool.id}
-                    onClick={() => {
-                      onSelectTool(tool.id);
-                      onClose();
-                    }}
+                    className="dossier-close"
+                    onClick={onClose}
+                    aria-label={`Close ${state.project.title} dossier`}
                   >
-                    <ProjectTile id={tool.id} size={28} />
-                    <span className="dossier-tool-copy">
-                      <strong>{tool.name}</strong>
-                      <span>{tool.subtitle}</span>
-                    </span>
+                    <Icon name="close" size={16} />
                   </button>
-                ))}
-              </div>
-            </section>
+                </header>
 
-            <div className="dossier-drawer-foot">
-              <ProjectsLink className="suite-btn suite-btn--primary suite-btn--sm" reduced={reduced} showArrow={false}>
-                Open Full Workspace <span aria-hidden>→</span>
-              </ProjectsLink>
-              <button type="button" className="suite-btn suite-btn--secondary suite-btn--sm" onClick={onClose}>
-                Close
-              </button>
-            </div>
+                <p className="dossier-drawer-bio">{state.project.summary}</p>
+
+                <section className="dossier-drawer-section" aria-labelledby="dossier-arch-title">
+                  <h3 id="dossier-arch-title">Architecture &amp; Runtime</h3>
+                  <dl className="dossier-stack">
+                    <div className="dossier-stack-row">
+                      <dt>Runtime</dt>
+                      <dd>{state.project.runtime}</dd>
+                    </div>
+                    <div className="dossier-stack-row">
+                      <dt>Design</dt>
+                      <dd>{state.project.architecture}</dd>
+                    </div>
+                  </dl>
+                </section>
+
+                {state.project.presets && state.project.presets.length > 0 && (
+                  <section className="dossier-drawer-section" aria-labelledby="dossier-presets-title">
+                    <h3 id="dossier-presets-title">Launch Presets in Lab</h3>
+                    <div className="dossier-preset-list">
+                      {state.project.presets.map((preset) => (
+                        <ProjectsLink
+                          key={preset.id}
+                          className="dossier-preset-link"
+                          reduced={reduced}
+                          open={state.project.id}
+                          preset={preset.id}
+                          showArrow={false}
+                        >
+                          <span>{preset.label}</span>
+                          <span aria-hidden>↗</span>
+                        </ProjectsLink>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                <div className="dossier-drawer-foot">
+                  <ProjectsLink
+                    className="suite-btn suite-btn--primary suite-btn--sm"
+                    reduced={reduced}
+                    open={state.project.id}
+                    preset={state.project.defaultPresetId}
+                    showArrow={false}
+                  >
+                    Open in Lab <span aria-hidden>↗</span>
+                  </ProjectsLink>
+                  {state.project.noteSlug && (
+                    <button
+                      type="button"
+                      className="suite-btn suite-btn--secondary suite-btn--sm"
+                      onClick={() => {
+                        const slug = state.project.noteSlug!;
+                        onClose();
+                        onOpenNote(slug);
+                      }}
+                    >
+                      Read Note
+                    </button>
+                  )}
+                  {state.project.repoUrl && (
+                    <a
+                      className="suite-text-link suite-text-link--sm"
+                      href={state.project.repoUrl}
+                      target="_blank"
+                      rel="noopener"
+                    >
+                      Source ↗
+                    </a>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <header className="dossier-drawer-head">
+                  <div className="dossier-drawer-identity">
+                    <h2 id="dossier-drawer-title">{DOSSIER_PROFILE.name}</h2>
+                    <p className="dossier-drawer-role">{DOSSIER_PROFILE.role}</p>
+                  </div>
+                  <button
+                    ref={closeRef}
+                    type="button"
+                    className="dossier-close"
+                    onClick={onClose}
+                    aria-label="Close About and Dossier panel"
+                  >
+                    <Icon name="close" size={16} />
+                  </button>
+                </header>
+
+                <p className="dossier-drawer-bio">{DOSSIER_PROFILE.bio}</p>
+
+                <section className="dossier-drawer-section" aria-labelledby="dossier-areas-title">
+                  <h3 id="dossier-areas-title">Focus Areas</h3>
+                  <ul className="dossier-areas">
+                    {DOSSIER_PROFILE.focusAreas.map((area) => (
+                      <li key={area}>{area}</li>
+                    ))}
+                  </ul>
+                </section>
+
+                <section className="dossier-drawer-section" aria-labelledby="dossier-stack-title">
+                  <h3 id="dossier-stack-title">Technical Notes</h3>
+                  <dl className="dossier-stack">
+                    {DOSSIER_PROFILE.stackNotes.map((row) => (
+                      <div key={row.label} className="dossier-stack-row">
+                        <dt>{row.label}</dt>
+                        <dd>{row.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+
+                <section className="dossier-drawer-section" aria-labelledby="dossier-tools-title">
+                  <h3 id="dossier-tools-title">Interactive Stage Tools</h3>
+                  <div className="dossier-tool-links">
+                    {featuredStage.map((tool) => (
+                      <button
+                        key={tool.id}
+                        type="button"
+                        className="dossier-tool-btn"
+                        aria-pressed={activeTool === tool.id}
+                        onClick={() => {
+                          onSelectTool(tool.id);
+                          onClose();
+                        }}
+                      >
+                        <ProjectTile id={tool.id} size={28} />
+                        <span className="dossier-tool-copy">
+                          <strong>{tool.title}</strong>
+                          <span>{tool.tagline}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+
+                <div className="dossier-drawer-foot">
+                  <ProjectsLink className="suite-btn suite-btn--primary suite-btn--sm" reduced={reduced} showArrow={false}>
+                    Open Lab Workspace <span aria-hidden>↗</span>
+                  </ProjectsLink>
+                  <button type="button" className="suite-btn suite-btn--secondary suite-btn--sm" onClick={onClose}>
+                    Close
+                  </button>
+                </div>
+              </>
+            )}
           </motion.aside>
         </motion.div>
       )}

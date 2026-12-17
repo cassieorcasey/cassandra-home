@@ -4670,3 +4670,163 @@
     color: HighlightText;
   }
 }
+
+/* ============ Kerangka C: ToolWindow Titlebar Controls, Minimize & Dock Restore ============ */
+.tool-window.is-minimized {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.92);
+}
+
+.tw-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.tw-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.tw-head-left .tw-title {
+  grid-column: auto;
+  justify-self: auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tw-head-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.tw-head-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.tw-head-controls .tw-close {
+  grid-column: auto;
+  justify-self: auto;
+}
+
+.tw-preset-select {
+  height: 26px;
+  max-width: 150px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--glass-border);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tw-ctrl-btn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--glass-border);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.tw-ctrl-btn:hover {
+  background: var(--surface-raised);
+  color: var(--ink);
+}
+
+.tw-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tw-icon-btn:hover {
+  background: var(--recessed);
+  color: var(--ink);
+}
+
+.tw-loading {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  min-height: 180px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.dock-sep {
+  width: 1px;
+  height: 28px;
+  background: var(--glass-border);
+  margin: 0 4px;
+  position: relative;
+  z-index: 1;
+}
+
+.dock-min-btn {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 11px;
+  border-radius: 12px;
+  border: 1px solid var(--glass-border);
+  background: var(--surface-card);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.dock-min-btn:hover {
+  transform: translateY(-2px);
+  background: var(--surface-raised);
+}
+
+.dock-min-label {
+  white-space: nowrap;
+}
+
+@media (max-width: 639px) {
+  .tw-preset-select {
+    max-width: 105px;
+    font-size: 11px;
+  }
+  .tw-ctrl-btn {
+    display: none;
+  }
+  .dock-min-label {
+    display: none;
+  }
+}

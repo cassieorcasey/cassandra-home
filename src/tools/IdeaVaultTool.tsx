@@ -50,6 +50,7 @@ import { ChipCheck, IdeaSheet, type SaveResult } from './IdeaSheet';
 import { ImportSheet } from './ImportSheet';
 import { useVoice } from './useVoice';
 import { EASE_SUITE } from './motion';
+import { useReportWorkerStatus } from './workerStatusBus';
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'all', label: 'Semua' },
@@ -106,6 +107,7 @@ interface Snack {
  */
 export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
   const status = useSyncExternalStore(subscribeIdeaEngine, ideaEngineStatus);
+  useReportWorkerStatus('ideavault', status, retryIdeaEngine);
   const reduced = !!useReducedMotion();
   const lite = usePerfLite();
   const [inbox, setInbox] = useState<Idea[]>(() => load(INBOX_KEY, isIdea));

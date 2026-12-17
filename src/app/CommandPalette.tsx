@@ -1,0 +1,287 @@
+import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  CATALOG_NOTES,
+  CATALOG_PROJECTS,
+  type CatalogProjectId,
+} from '../config/catalog';
+import { EASE_ARR } from '../config/motion';
+import { buildLabUrl, type LabOpenId } from '../lib/labLink';
+import { leaveTo } from '../lib/leave';
+import { Icon } from '../components/ui/Icon';
+import { ESCAPE_PRIORITY } from './escapeStack';
+import { useEscapeLayer } from './useEscapeLayer';
+
+export interface CommandPaletteProps {
+  open: boolean;
+  mode: 'home' | 'lab';
+  reduced: boolean;
+  onClose: () => void;
+  /** Di Home: buka dossier proyek tertentu atau catatan */
+  onOpenProjectDossier?: (id: CatalogProjectId) => void;
+  onOpenNote?: (slug: string) => void;
+  onOpenAbout?: () => void;
+  /** Di Lab: langsung buka tool di desktop tanpa reload */
+  onLaunchLabTool?: (id: LabOpenId, preset?: string) => void;
+}
+
+interface PaletteCommand {
+  id: string;
+  group: 'Tools' | 'Notes' | 'Navigation';
+  title: string;
+  subtitle: string;
+  keywords: string;
+  shortcut?: string;
+  run: () => void;
+}
+
+export function CommandPalette({
+  open,
+  mode,
+  reduced,
+  onClose,
+  onOpenProjectDossier,
+  onOpenNote,
+  onOpenAbout,
+  onLaunchLabTool,
+}: CommandPaletteProps) {
+  const [query, setQuery] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const handleClose = () => {
+    setQuery('');
+    setActiveIndex(0);
+    onClose();
+  };
+
+  useEscapeLayer('command-palette', ESCAPE_PRIORITY.palette, open, handleClose);
+
+  useEffect(() => {
+    if (!open) return;
+    const frame = window.requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [open]);
+
+  const commands = useMemo<PaletteCommand[]>(() => {
+    const list: PaletteCommand[] = [];
+
+    for (const project of CATALOG_PROJECTS) {
+      list.push({
+        id: `tool-${project.id}`,
+        group: 'Tools',
+        title: project.title,
+        subtitle: `${project.tagline} · ${project.runtime}`,
+        keywords: `${project.id} ${project.title} ${project.tags.join(' ')} ${project.runtime} ${project.indexNum}`,
+        shortcut: mode === 'lab' ? 'Open' : 'Lab ↗',
+        run: () => {
+          onClose();
+          if (mode === 'lab' && onLaunchLabTool) {
+            onLaunchLabTool(project.id, project.defaultPresetId);
+          } else {
+            leaveTo(buildLabUrl({ open: project.id, preset: project.defaultPresetId }, import.meta.env.BASE_URL), reduced);
+          }
+        },
+      });
+      if (mode === 'home' && onOpenProjectDossier) {
+        list.push({
+          id: `dossier-${project.id}`,
+          group: 'Tools',
+          title: `${project.title} — Dossier`,
+          subtitle: `Inspect architecture, presets & summary (${project.indexNum})`,
+          keywords: `dossier info summary ${project.id} ${project.title} ${project.tags.join(' ')}`,
+          run: () => {
+            onClose();
+            onOpenProjectDossier(project.id);
+          },
+        });
+      }
+    }
+
+    for (const note of CATALOG_NOTES) {
+      list.push({
+        id: `note-${note.slug}`,
+        group: 'Notes',
+        title: note.title,
+        subtitle: `${note.subtitle} (${note.readTime})`,
+        keywords: `note essay article ${note.slug} ${note.title} ${note.tags.join(' ')} ${note.projectId}`,
+        run: () => {
+          onClose();
+          if (mode === 'home' && onOpenNote) {
+            onOpenNote(note.slug);
+          } else {
+            leaveTo(`${import.meta.env.BASE_URL}#/notes/${note.slug}`, reduced);
+          }
+        },
+      });
+    }
+
+    if (mode === 'home') {
+      list.push({
+        id: 'nav-lab',
+        group: 'Navigation',
+        title: 'Open Sandbox Lab',
+        subtitle: 'Launch the full floating-window desktop workspace',
+        keywords: 'lab workspace tools desktop os',
+        shortcut: '↗',
+        run: () => {
+          onClose();
+          leaveTo(buildLabUrl({}, import.meta.env.BASE_URL), reduced);
+        },
+      });
+      if (onOpenAbout) {
+        list.push({
+          id: 'nav-about',
+          group: 'Navigation',
+          title: 'About Cassandra',
+          subtitle: 'Profile, focus areas & technical notes',
+          keywords: 'about profile bio cassandra dossier',
+          run: () => {
+            onClose();
+            onOpenAbout();
+          },
+        });
+      }
+    } else {
+      list.push({
+        id: 'nav-home',
+        group: 'Navigation',
+        title: 'Return to Editorial Index',
+        subtitle: 'Paper & Ink front page, showcase & notes',
+        keywords: 'home index editorial notes front',
+        shortcut: '←',
+        run: () => {
+          onClose();
+          leaveTo(import.meta.env.BASE_URL, reduced);
+        },
+      });
+      if (onLaunchLabTool) {
+        list.push({
+          id: 'nav-projects-win',
+          group: 'Navigation',
+          title: 'Projects Directory Window',
+          subtitle: 'Browse READMEs, versions & install snippets',
+          keywords: 'projects readme catalog directory',
+          run: () => {
+            onClose();
+            onLaunchLabTool('projects');
+          },
+        });
+      }
+    }
+
+    return list;
+  }, [mode, onClose, onLaunchLabTool, onOpenAbout, onOpenNote, onOpenProjectDossier, reduced]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return commands;
+    return commands.filter((cmd) => `${cmd.title} ${cmd.subtitle} ${cmd.keywords}`.toLowerCase().includes(q));
+  }, [commands, query]);
+
+  const clampedIndex = filtered.length === 0 ? 0 : Math.min(activeIndex, filtered.length - 1);
+
+  const onInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      if (filtered.length > 0) setActiveIndex((clampedIndex + 1) % filtered.length);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (filtered.length > 0) setActiveIndex((clampedIndex - 1 + filtered.length) % filtered.length);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      filtered[clampedIndex]?.run();
+    }
+  };
+
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <motion.div key="cmd-palette-overlay" className="cmd-overlay" lang="en">
+          <motion.div
+            className="cmd-scrim"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: reduced ? 0.1 : 0.16, ease: 'easeOut' }}
+            onClick={handleClose}
+            aria-hidden
+          />
+          <motion.div
+            className="cmd-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Command palette"
+            initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: -8 }}
+            animate={reduced ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.98, y: -6 }}
+            transition={{ duration: reduced ? 0.1 : 0.18, ease: EASE_ARR }}
+          >
+            <div className="cmd-input-row">
+              <svg className="cmd-search-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden>
+                <circle cx="9" cy="9" r="6" fill="none" stroke="currentColor" strokeWidth="1.75" />
+                <path d="m13.8 13.8 3.7 3.7" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+              </svg>
+              <input
+                ref={inputRef}
+                type="search"
+                className="cmd-input"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setActiveIndex(0);
+                }}
+                onKeyDown={onInputKeyDown}
+                placeholder="Search tools, notes, or jump to Lab…"
+                aria-label="Search tools and notes"
+              />
+              <button type="button" className="cmd-close-btn" onClick={handleClose} aria-label="Close command palette">
+                <Icon name="close" size={14} />
+              </button>
+            </div>
+
+            <div className="cmd-list" role="listbox" aria-label="Quick actions">
+              {filtered.length === 0 ? (
+                <p className="cmd-empty">No matching tools or notes for &ldquo;{query}&rdquo;.</p>
+              ) : (
+                filtered.map((cmd, idx) => {
+                  const selected = idx === clampedIndex;
+                  return (
+                    <button
+                      key={cmd.id}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      className={selected ? 'cmd-item is-selected' : 'cmd-item'}
+                      onMouseEnter={() => setActiveIndex(idx)}
+                      onClick={cmd.run}
+                    >
+                      <span className="cmd-item-copy">
+                        <span className="cmd-item-title">{cmd.title}</span>
+                        <span className="cmd-item-sub">{cmd.subtitle}</span>
+                      </span>
+                      <span className="cmd-item-meta">
+                        <span className="cmd-item-group">{cmd.group}</span>
+                        {cmd.shortcut && <kbd className="cmd-kbd">{cmd.shortcut}</kbd>}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            <footer className="cmd-foot" aria-hidden>
+              <span>↑↓ Navigate</span>
+              <span>↵ Open</span>
+              <span>Esc Close</span>
+            </footer>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body,
+  );
+}

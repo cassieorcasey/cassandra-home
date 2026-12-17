@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { getPresetById } from '../config/catalog';
 import { clampLength, DEFAULTS, LENGTH_MAX, LENGTH_MIN, pickLang, STRINGS, validate, type KeyResult, type Lang, type Options } from './localkey';
 import { engineStatus, ensureEngine, generateKey, retryEngine, subscribeEngine } from './localkeyEngine';
+import { useReportWorkerStatus } from './workerStatusBus';
 
 const CHIPS = ['lowercase', 'uppercase', 'digits', 'symbols'] as const;
 const LANG_KEY = 'tools.localkey.lang';
@@ -20,11 +22,23 @@ function savedLang(): Lang {
  * LocalKey sebagai tool native di jendela Tools (gaya tool cutefish). Password dibuat oleh
  * random_password Python asli LocalKey di worker; di sini hanya opsi dan tampilan.
  */
-export function LocalKeyTool() {
+export function LocalKeyTool({ presetId }: { presetId?: string } = {}) {
   const status = useSyncExternalStore(subscribeEngine, engineStatus);
-  const [opts, setOpts] = useState<Options>(DEFAULTS);
+  useReportWorkerStatus('localkey', status, retryEngine);
+  const [opts, setOpts] = useState<Options>(() => {
+    const preset = presetId ? getPresetById('localkey', presetId) : undefined;
+    if (!preset) return DEFAULTS;
+    return {
+      ...DEFAULTS,
+      length: clampLength(Number(preset.params.length ?? DEFAULTS.length)),
+      uppercase: Boolean(preset.params.upper ?? DEFAULTS.uppercase),
+      lowercase: Boolean(preset.params.lower ?? DEFAULTS.lowercase),
+      digits: Boolean(preset.params.digits ?? DEFAULTS.digits),
+      symbols: Boolean(preset.params.symbols ?? DEFAULTS.symbols),
+    };
+  });
   // teks kolom panjang boleh kosong sementara diketik; nilainya dijepit saat dipakai
-  const [lenText, setLenText] = useState(String(DEFAULTS.length));
+  const [lenText, setLenText] = useState(() => String(opts.length));
   const [nonce, setNonce] = useState(0);
   const [out, setOut] = useState<{ result: KeyResult | null; failed: boolean }>({ result: null, failed: false });
   const [copied, setCopied] = useState(false);

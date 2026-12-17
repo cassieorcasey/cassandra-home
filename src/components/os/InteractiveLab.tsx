@@ -1,15 +1,19 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from 'react';
+import { getPresetById, getProjectById } from '../../config/catalog';
 import { EASE_ARR } from '../../config/motion';
 import { ProjectTile } from '../../tools/ProjectTile';
+import { TabIndicator } from '../ui/TabIndicator';
 import { ProjectsLink } from './ProjectsLink';
 
-export type StageToolId = 'localkey' | 'ideavault' | 'vertex';
+export type StageToolId = 'vertex' | 'localkey' | 'ideavault';
+type StageViewTab = 'model' | 'code' | 'notes';
 
 interface Props {
   activeTool: StageToolId;
   reduced: boolean;
   onSelectTool: (id: StageToolId) => void;
+  onOpenNote?: (slug: string) => void;
 }
 
 interface StageMeta {
@@ -20,7 +24,13 @@ interface StageMeta {
   marginalia: string;
 }
 
-const STAGE_ORDER: readonly StageToolId[] = ['localkey', 'ideavault', 'vertex'];
+const STAGE_ORDER: readonly StageToolId[] = ['vertex', 'localkey', 'ideavault'];
+
+const VIEW_TABS = [
+  { id: 'model', label: 'Model' },
+  { id: 'code', label: 'Code' },
+  { id: 'notes', label: 'Notes' },
+] as const;
 
 const STAGE_ITEMS: Record<StageToolId, StageMeta> = {
   localkey: {
@@ -187,15 +197,16 @@ function hasAdjacentRepeat(value: string): boolean {
   return false;
 }
 
-function LocalKeyStage() {
-  const [length, setLength] = useState<number>(16);
+function LocalKeyStage({ presetId }: { presetId?: string }) {
+  const preset = getPresetById('localkey', presetId);
+  const [length, setLength] = useState<number>(() => Number(preset?.params.length ?? 16));
   const [seed, setSeed] = useState<number>(42);
-  const [rules, setRules] = useState<Record<CharRule, boolean>>({
-    upper: true,
-    lower: true,
-    digits: true,
-    symbols: true,
-  });
+  const [rules, setRules] = useState<Record<CharRule, boolean>>(() => ({
+    upper: Boolean(preset?.params.upper ?? true),
+    lower: Boolean(preset?.params.lower ?? true),
+    digits: Boolean(preset?.params.digits ?? true),
+    symbols: Boolean(preset?.params.symbols ?? true),
+  }));
 
   const activeKeys = (Object.keys(rules) as CharRule[]).filter((k) => rules[k]);
   const activeCount = activeKeys.length;
@@ -367,9 +378,13 @@ const IDEA_PRESETS: readonly IdeaPreset[] = [
   },
 ];
 
-function IdeaVaultStage() {
-  const [presetIndex, setPresetIndex] = useState<number>(0);
-  const [nodes, setNodes] = useState<string[]>([...IDEA_PRESETS[0].nodes]);
+function IdeaVaultStage({ presetId }: { presetId?: string }) {
+  const initialIdx = Math.max(
+    0,
+    IDEA_PRESETS.findIndex((p) => p.id === presetId),
+  );
+  const [presetIndex, setPresetIndex] = useState<number>(initialIdx);
+  const [nodes, setNodes] = useState<string[]>(() => [...IDEA_PRESETS[initialIdx].nodes]);
   const [draft, setDraft] = useState<string>('');
 
   const preset = IDEA_PRESETS[presetIndex];
@@ -515,10 +530,13 @@ function evalVertexPreview(price: number, quota: number, showUpRate: number) {
   };
 }
 
-function VertexStage() {
-  const [price, setPrice] = useState<number>(107);
-  const [quota, setQuota] = useState<number>(112);
-  const [mode, setMode] = useState<'base' | 'stress'>('base');
+function VertexStage({ presetId }: { presetId?: string }) {
+  const preset = getPresetById('vertex', presetId);
+  const [price, setPrice] = useState<number>(() => Number(preset?.params.price ?? 107));
+  const [quota, setQuota] = useState<number>(() => Number(preset?.params.quota ?? 112));
+  const [mode, setMode] = useState<'base' | 'stress'>(() =>
+    preset?.params.mode === 'stress' ? 'stress' : 'base',
+  );
 
   const showUpRate = mode === 'base' ? 0.88 : 0.93;
   const current = useMemo(() => evalVertexPreview(price, quota, showUpRate), [price, quota, showUpRate]);
@@ -712,9 +730,31 @@ function VertexStage() {
 
 /* ============ Book-Sheet Showcase Container ============ */
 
-export function InteractiveLab({ activeTool, reduced, onSelectTool }: Props) {
+export function InteractiveLab({ activeTool, reduced, onSelectTool, onOpenNote }: Props) {
   const tabRefs = useRef<Partial<Record<StageToolId, HTMLButtonElement | null>>>({});
+  const [viewTab, setViewTab] = useState<StageViewTab>('model');
+  const [selectedPresets, setSelectedPresets] = useState<Partial<Record<StageToolId, string>>>({});
+  const [copiedCode, setCopiedCode] = useState(false);
+
   const activeMeta = STAGE_ITEMS[activeTool];
+  const project = getProjectById(activeTool);
+  const presets = project?.presets ?? [];
+  const activePresetId = selectedPresets[activeTool] ?? project?.defaultPresetId ?? presets[0]?.id;
+
+  useEffect(() => {
+    if (!copiedCode) return;
+    const t = window.setTimeout(() => setCopiedCode(false), 1800);
+    return () => window.clearTimeout(t);
+  }, [copiedCode]);
+
+  const handleCopyCode = () => {
+    const snippet = project?.codeSnippet;
+    if (!snippet || !navigator.clipboard?.writeText) return;
+    navigator.clipboard.writeText(snippet).then(
+      () => setCopiedCode(true),
+      () => {},
+    );
+  };
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const currentIndex = STAGE_ORDER.indexOf(activeTool);
@@ -738,7 +778,7 @@ export function InteractiveLab({ activeTool, reduced, onSelectTool }: Props) {
   };
 
   return (
-    <div className="stage-shell" data-active-tool={activeTool}>
+    <div className="stage-shell stage-pad" data-active-tool={activeTool}>
       <div className="showcase-tabs-wrap">
         <div
           className="showcase-tabs"
@@ -785,21 +825,17 @@ export function InteractiveLab({ activeTool, reduced, onSelectTool }: Props) {
       <div className="stage-sheet">
         <div className="stage-running-head">
           <h2 className="stage-chapter-title">
-            <span className="stage-chapter-num">{activeMeta.chapter}</span>
+            <span className="stage-chapter-num">{project?.stageChapter ?? activeMeta.chapter}</span>
             <span className="stage-chapter-name">{activeMeta.label}</span>
           </h2>
 
-          <ProjectsLink
-            className="stage-desktop-link"
-            reduced={reduced}
-            open={activeTool}
-            showArrow={false}
-          >
-            <span>Open in desktop</span>
-            <span className="stage-desktop-arrow" aria-hidden>
-              →
-            </span>
-          </ProjectsLink>
+          <TabIndicator
+            items={VIEW_TABS}
+            value={viewTab}
+            onChange={setViewTab}
+            ariaLabel="Showcase view mode"
+            layoutId="stage-view-pill"
+          />
         </div>
 
         <div className="stage-intro">
@@ -813,9 +849,26 @@ export function InteractiveLab({ activeTool, reduced, onSelectTool }: Props) {
                 exit={{ opacity: 0, y: 0 }}
                 transition={{ duration: 0.16, ease: EASE_ARR }}
               >
-                {activeMeta.hook}
+                {project?.stageHook ?? activeMeta.hook}
               </motion.p>
             </AnimatePresence>
+
+            {presets.length > 0 && viewTab === 'model' && (
+              <div className="stage-preset-bar" role="group" aria-label={`${activeMeta.label} presets`}>
+                <span className="stage-preset-label">Preset</span>
+                {presets.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className="stage-chip stage-chip--compact"
+                    aria-pressed={activePresetId === p.id}
+                    onClick={() => setSelectedPresets((prev) => ({ ...prev, [activeTool]: p.id }))}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <aside className="stage-marginalia" aria-label={`${activeMeta.label} margin note`}>
@@ -827,7 +880,7 @@ export function InteractiveLab({ activeTool, reduced, onSelectTool }: Props) {
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.16, ease: EASE_ARR }}
               >
-                {activeMeta.marginalia}
+                {project?.stageMarginalia ?? activeMeta.marginalia}
               </motion.p>
             </AnimatePresence>
           </aside>
@@ -836,7 +889,7 @@ export function InteractiveLab({ activeTool, reduced, onSelectTool }: Props) {
         <div className="stage-body">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
-              key={activeTool}
+              key={`${activeTool}-${viewTab}`}
               id={`panel-${activeTool}`}
               role="tabpanel"
               aria-labelledby={`tab-${activeTool}`}
@@ -846,16 +899,71 @@ export function InteractiveLab({ activeTool, reduced, onSelectTool }: Props) {
               exit={{ opacity: 0, y: 0 }}
               transition={{ duration: 0.16, ease: EASE_ARR }}
             >
-              {activeTool === 'localkey' ? (
-                <LocalKeyStage />
-              ) : activeTool === 'ideavault' ? (
-                <IdeaVaultStage />
+              {viewTab === 'model' ? (
+                activeTool === 'localkey' ? (
+                  <LocalKeyStage key={activePresetId} presetId={activePresetId} />
+                ) : activeTool === 'ideavault' ? (
+                  <IdeaVaultStage key={activePresetId} presetId={activePresetId} />
+                ) : (
+                  <VertexStage key={activePresetId} presetId={activePresetId} />
+                )
+              ) : viewTab === 'code' ? (
+                <div className="stage-code-card">
+                  <div className="stage-code-head">
+                    <span className="stage-code-lang">
+                      {project?.title} · {project?.codeLanguage ?? 'ts'}
+                    </span>
+                    <button type="button" className="stage-mini-btn" onClick={handleCopyCode}>
+                      {copiedCode ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                  <pre className="stage-code-pre">
+                    <code>{project?.codeSnippet ?? '// Source snippet unavailable'}</code>
+                  </pre>
+                </div>
               ) : (
-                <VertexStage />
+                <div className="stage-notes-card">
+                  <p className="stage-notes-text">{project?.notesInsight ?? project?.summary}</p>
+                  <dl className="stage-notes-meta">
+                    <div>
+                      <dt>Runtime</dt>
+                      <dd>{project?.runtime}</dd>
+                    </div>
+                    <div>
+                      <dt>Architecture</dt>
+                      <dd>{project?.architecture}</dd>
+                    </div>
+                  </dl>
+                  {project?.noteSlug && onOpenNote && (
+                    <button
+                      type="button"
+                      className="suite-text-link"
+                      onClick={() => onOpenNote(project.noteSlug!)}
+                    >
+                      Read full note →
+                    </button>
+                  )}
+                </div>
               )}
             </motion.div>
           </AnimatePresence>
         </div>
+
+        <footer className="stage-action-bar">
+          <span className="stage-action-context">
+            {project?.runtime}
+            {activePresetId ? ` · Preset: ${presets.find((p) => p.id === activePresetId)?.label ?? activePresetId}` : ''}
+          </span>
+          <ProjectsLink
+            className="suite-btn suite-btn--primary suite-btn--sm"
+            reduced={reduced}
+            open={activeTool}
+            preset={activePresetId}
+            showArrow={false}
+          >
+            Open in Lab <span aria-hidden>↗</span>
+          </ProjectsLink>
+        </footer>
       </div>
     </div>
   );

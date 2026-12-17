@@ -29,6 +29,7 @@ import {
   type WatermarkMode,
 } from './chop';
 import { chopEngineStatus, ensureChopEngine, processChopBatch, retryChopEngine, subscribeChopEngine } from './chopEngine';
+import { useReportWorkerStatus } from './workerStatusBus';
 
 interface QueueItem {
   id: string;
@@ -76,6 +77,7 @@ function triggerDownload(blob: Blob, filename: string) {
  */
 export function ChopTool() {
   const status = useSyncExternalStore(subscribeChopEngine, chopEngineStatus);
+  useReportWorkerStatus('chop', status, retryChopEngine);
   const uid = useId();
   const [opts, setOpts] = useState<ChopOptions>(DEFAULTS);
   const [widthText, setWidthText] = useState(String(DEFAULTS.maxWidth));

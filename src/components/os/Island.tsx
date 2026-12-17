@@ -8,9 +8,15 @@ interface Props {
   space?: SuiteSpace;
   reduced?: boolean;
   blocked?: boolean;
+  onNavigateHome?: () => void;
 }
 
-export const Island = memo(function Island({ space = 'home', reduced = false, blocked = false }: Props) {
+export const Island = memo(function Island({
+  space = 'home',
+  reduced = false,
+  blocked = false,
+  onNavigateHome,
+}: Props) {
   return (
     <header className="island suite-island" data-space={space} lang="en" inert={blocked}>
       <nav className="island-spaces" aria-label="cskarpathy">
@@ -25,19 +31,25 @@ export const Island = memo(function Island({ space = 'home', reduced = false, bl
                 leaveTo(event.currentTarget.href, reduced);
               }}
             >
-              Home
+              Index
             </a>
             <span className="home-tab is-active" aria-current="page">
-              Projects
+              Lab
             </span>
           </>
         ) : (
           <>
-            <span className="home-tab is-active" aria-current="page">
-              Home
-            </span>
+            {onNavigateHome ? (
+              <button type="button" className="home-tab is-active" aria-current="page" onClick={onNavigateHome}>
+                Index
+              </button>
+            ) : (
+              <span className="home-tab is-active" aria-current="page">
+                Index
+              </span>
+            )}
             <ProjectsLink className="home-tab" reduced={reduced} showArrow={false}>
-              Projects
+              Lab
             </ProjectsLink>
           </>
         )}

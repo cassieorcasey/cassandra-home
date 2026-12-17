@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Icon } from '../components/ui/Icon';
+import { WorkerStatusPill, type WorkerState } from '../components/ui/WorkerStatusPill';
+import type { PresetDef } from '../config/catalog';
 import { ISLAND_RESERVED_DESKTOP } from '../hooks/useViewport';
 import { clampDrag, resizeBounds, type Rect, type ResizeEdge } from './windows';
 
@@ -27,6 +29,19 @@ interface Props {
   title: string;
   /** ikon tool, tampil di tengah jendela selama jendela tumbuh */
   icon: React.ReactNode;
+  /** ikon kecil di titlebar */
+  titleIcon?: React.ReactNode;
+  /** status worker/runtime untuk WorkerStatusPill */
+  workerStatus?: WorkerState;
+  onRetryWorker?: () => void;
+  /** preset pilihan di titlebar */
+  presets?: readonly PresetDef[];
+  activePresetId?: string;
+  onSelectPreset?: (presetId: string) => void;
+  onReset?: () => void;
+  /** jendela diminimalkan ke dock tanpa unmount state internal */
+  minimized?: boolean;
+  onMinimize?: () => void;
   /** kotak akhir jendela (windowRect) */
   rect: Rect;
   /** kotak ikon asal (koordinat layar); jendela tumbuh dari sini */
@@ -53,7 +68,35 @@ interface Props {
   children: React.ReactNode;
 }
 
-export function ToolWindow({ id, title, icon, rect, origin, stageX, reduced, inert, closing, onClose, onExited, focusClose = true, z, vp, movable, onFront, onBounds, children }: Props) {
+export function ToolWindow({
+  id,
+  title,
+  icon,
+  titleIcon,
+  workerStatus,
+  onRetryWorker,
+  presets,
+  activePresetId,
+  onSelectPreset,
+  onReset,
+  minimized = false,
+  onMinimize,
+  rect,
+  origin,
+  stageX,
+  reduced,
+  inert,
+  closing,
+  onClose,
+  onExited,
+  focusClose = true,
+  z,
+  vp,
+  movable,
+  onFront,
+  onBounds,
+  children,
+}: Props) {
   const elRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const splashRef = useRef<HTMLDivElement>(null);
@@ -142,7 +185,7 @@ export function ToolWindow({ id, title, icon, rect, origin, stageX, reduced, ine
   };
   const begin = (kind: Gesture['kind']) => (e: React.PointerEvent<HTMLElement>) => {
     if (!movable || closing || e.button !== 0) return;
-    if (kind === 'move' && (e.target as Element).closest('button')) return;
+    if (kind === 'move' && (e.target as Element).closest('button, select')) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     gesture.current = { kind, id: e.pointerId, x0: e.clientX, y0: e.clientY, px: e.clientX, py: e.clientY, start: rect, last: rect, raf: 0 };
@@ -170,24 +213,64 @@ export function ToolWindow({ id, title, icon, rect, origin, stageX, reduced, ine
   };
   const track = { onPointerMove: move, onPointerUp: end, onPointerCancel: end, onLostPointerCapture: end };
 
+  const cls = ['tool-window', closing ? 'is-closing' : '', minimized ? 'is-minimized' : ''].filter(Boolean).join(' ');
+
   return (
     <section
       ref={elRef}
-      className={closing ? 'tool-window is-closing' : 'tool-window'}
+      className={cls}
       data-win={id}
       role="dialog"
       aria-label={title}
-      inert={inert || closing}
+      aria-hidden={minimized || undefined}
+      inert={inert || closing || minimized}
       style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h, zIndex: z }}
       onPointerDownCapture={onFront}
     >
       <header className={movable ? 'tw-head is-movable' : 'tw-head'} onPointerDown={begin('move')} {...track}>
-        <span className="tw-title" lang="en">
-          {title}
-        </span>
-        <button ref={closeRef} type="button" className="tw-close" onClick={onClose} aria-label={`Tutup ${title}`} title="Tutup">
-          <Icon name="close" size={16} />
-        </button>
+        <div className="tw-head-left">
+          {titleIcon && <span className="tw-head-icon" aria-hidden>{titleIcon}</span>}
+          <span className="tw-title" lang="en">
+            {title}
+          </span>
+          {workerStatus && <WorkerStatusPill status={workerStatus} onRetry={onRetryWorker} />}
+        </div>
+
+        <div className="tw-head-controls">
+          {presets && presets.length > 0 && onSelectPreset && (
+            <select
+              className="tw-preset-select"
+              aria-label={`${title} preset`}
+              value={activePresetId ?? presets[0].id}
+              onChange={(e) => onSelectPreset(e.target.value)}
+            >
+              {presets.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          )}
+          {onReset && (
+            <button type="button" className="tw-ctrl-btn" onClick={onReset} aria-label={`Reset ${title}`} title="Reset">
+              Reset
+            </button>
+          )}
+          {onMinimize && (
+            <button
+              type="button"
+              className="tw-icon-btn"
+              onClick={onMinimize}
+              aria-label={`Minimize ${title}`}
+              title="Minimize (Esc)"
+            >
+              <span aria-hidden>−</span>
+            </button>
+          )}
+          <button ref={closeRef} type="button" className="tw-close" onClick={onClose} aria-label={`Tutup ${title}`} title="Tutup">
+            <Icon name="close" size={16} />
+          </button>
+        </div>
       </header>
       <div className="tw-body">
         {children}

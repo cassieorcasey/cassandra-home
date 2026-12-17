@@ -1,23 +1,22 @@
 import { useReducedMotion } from 'motion/react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { islandReserve, MOBILE_MAX } from '../hooks/useViewport';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { CommandPalette } from '../app/CommandPalette';
+import { ESCAPE_PRIORITY } from '../app/escapeStack';
+import { useEscapeLayer } from '../app/useEscapeLayer';
 import { Island } from '../components/os/Island';
-import { boxTransform, cancelAnimations, IDENTITY, type Box } from '../lib/flip';
-import { parseOpenTarget } from '../lib/homeMotion';
-import { clearExitOnRestore } from '../lib/leave';
+import { getProjectById } from '../config/catalog';
+import { useGlobalShortcuts } from '../hooks/useGlobalShortcuts';
 import { usePerfLite } from '../hooks/usePerfLite';
+import { islandReserve, MOBILE_MAX } from '../hooks/useViewport';
+import { boxTransform, cancelAnimations, IDENTITY, type Box } from '../lib/flip';
+import { parseLabTarget, type LabOpenId } from '../lib/labLink';
+import { clearExitOnRestore } from '../lib/leave';
 import { ARRIVAL } from './arrival';
 import { Clock } from './Clock.tsx';
-import { CalculatorTool } from './CalculatorTool';
-import { ChopTool } from './ChopTool';
-import { IdeaVaultTool } from './IdeaVaultTool';
-import { LocalKeyTool } from './LocalKeyTool';
 import { FolderModal } from './FolderModal';
-import { ProjectTile } from './ProjectTile';
-import { FolderIcon } from './WorkspaceFolderFace';
 import { installPoke } from './poke';
 import { ProjectsContent } from './ProjectsContent';
-import { ToolWindow } from './ToolWindow';
+import { ProjectTile } from './ProjectTile';
 import {
   entriesForFolder,
   itemsForSubfolder,
@@ -30,7 +29,7 @@ import {
   type SubfolderId,
   type WorkspaceFolder,
 } from './tools';
-import { VertexTool } from './VertexTool';
+import { ToolWindow } from './ToolWindow';
 import { Wallpaper } from './Wallpaper';
 import {
   clockShift,
@@ -48,6 +47,14 @@ import {
   type Insets,
   type Rect,
 } from './windows';
+import { useWorkerStatus } from './workerStatusBus';
+import { FolderIcon } from './WorkspaceFolderFace';
+
+const LazyCalculatorTool = lazy(() => import('./CalculatorTool').then((m) => ({ default: m.CalculatorTool })));
+const LazyChopTool = lazy(() => import('./ChopTool').then((m) => ({ default: m.ChopTool })));
+const LazyIdeaVaultTool = lazy(() => import('./IdeaVaultTool').then((m) => ({ default: m.IdeaVaultTool })));
+const LazyLocalKeyTool = lazy(() => import('./LocalKeyTool').then((m) => ({ default: m.LocalKeyTool })));
+const LazyVertexTool = lazy(() => import('./VertexTool').then((m) => ({ default: m.VertexTool })));
 
 type Folder = WorkspaceFolder;
 type Win = { kind: 'projects' } | { kind: 'app'; id: Runnable['id'] };
@@ -144,6 +151,9 @@ interface PlacedWin {
   win: Win;
   origin: Rect | null;
   closing: boolean;
+  minimized: boolean;
+  presetId?: string;
+  resetKey: number;
   z: number;
   /** hasil seret/resize (desktop) */
   custom: Rect | null;
@@ -158,30 +168,32 @@ interface Desk {
   cur: number;
 }
 
-/** Zona jendela yang masih terbuka dirapatkan (compactZones cutefish) dan ditulis kembali ke datanya. */
+/** Zona jendela yang masih terlihat dirapatkan (compactZones cutefish) dan ditulis kembali ke datanya. */
 function normalize(d: Desk, mobile: boolean, follow?: number): Desk {
-  const live = d.ws.filter((w) => !w.closing);
-  const followIdx = follow === undefined ? undefined : live.findIndex((w) => w.key === follow);
-  const z = compactZones(live.map((w) => w.zone), d.cur, mobile, followIdx !== undefined && followIdx >= 0 ? followIdx : undefined);
-  const byKey = new Map(live.map((w, i) => [w.key, z.zones[i]] as const));
+  const visible = d.ws.filter((w) => !w.closing && !w.minimized);
+  const followIdx = follow === undefined ? undefined : visible.findIndex((w) => w.key === follow);
+  const z = compactZones(visible.map((w) => w.zone), d.cur, mobile, followIdx !== undefined && followIdx >= 0 ? followIdx : undefined);
+  const byKey = new Map(visible.map((w, i) => [w.key, z.zones[i]] as const));
   return { ws: d.ws.map((w) => (byKey.has(w.key) ? { ...w, zone: byKey.get(w.key)! } : w)), cur: z.current };
 }
 
 const sizeOf = (w: Win) => (w.kind === 'app' ? runnableById(w.id).size : PROJECTS_SIZE);
 
 /**
- * Kotak setiap jendela, murni dari data: yang menutup memakai kotak bekunya; yang terbuka memakai
+ * Kotak setiap jendela, murni dari data: yang menutup memakai kotak bekunya; yang terlihat memakai
  * hasil seret/resize (desktop) atau tata letak otomatis cutefish menurut urutan buka.
  */
 function placeWins(ws: PlacedWin[], { vp, mobile }: Layout): { rects: Map<number, Rect>; shift: number } {
-  const open = ws.filter((w) => !w.closing);
+  const open = ws.filter((w) => !w.closing && !w.minimized);
   const zones = compactZones(open.map((w) => w.zone), 0, mobile).zones;
   const { rects: auto, shift } = layoutZones(vp, open.map((w) => sizeOf(w.win)), zones, mobile, vp.insets);
   const out = new Map<number, Rect>();
   // hasil seret/resize hanya berlaku selama semuanya muat di satu zona (cutefish melepas customBounds lainnya)
   open.forEach((w, i) => out.set(w.key, (!mobile && shift === 0 && w.custom) || auto[i]));
-  // cadangan untuk jendela menutup tanpa kotak beku: kotak tunggalnya sendiri (tidak pernah undefined)
-  for (const w of ws) if (w.closing) out.set(w.key, w.frozen ?? windowRect(vp, sizeOf(w.win), mobile, vp.insets));
+  // cadangan untuk jendela menutup atau diminimalkan: kotak beku atau kotak tunggalnya sendiri
+  for (const w of ws) {
+    if (w.closing || w.minimized) out.set(w.key, w.frozen ?? windowRect(vp, sizeOf(w.win), mobile, vp.insets));
+  }
   return { rects: out, shift };
 }
 
@@ -212,22 +224,51 @@ export function ToolsDesktop() {
     () => ({ ...raw, insets: { ...raw.insets, top: raw.insets.top + islandReserve(mobile) - (mobile ? PHONE_EDGE : EDGE) } }),
     [raw, mobile],
   );
+  const [initialTarget] = useState(() => parseLabTarget(window.location.search));
+
   // jendela terpasang, urut buka (urutan DOM tetap: seretan tidak putus saat urutan tumpuk berubah);
   // `z` = urutan tumpuk, `custom` = kotak hasil seret/resize, yang menutup tetap terpasang sampai onExited
   const [desk, setDesk] = useState<Desk>(() => {
-    const target = parseOpenTarget(window.location.search);
-    if (!target) return { ws: [], cur: 0 };
-    const initialWin: Win = target === 'projects' ? { kind: 'projects' } : { kind: 'app', id: target };
-    return { ws: [{ key: 1, win: initialWin, origin: null, closing: false, z: 1, custom: null, zone: 0 }], cur: 0 };
+    const target = initialTarget.open;
+    if (target) {
+      const initialWin: Win = target === 'projects' ? { kind: 'projects' } : { kind: 'app', id: target };
+      const defaultPreset = target !== 'projects' ? getProjectById(target)?.defaultPresetId : undefined;
+      return {
+        ws: [
+          {
+            key: 1,
+            win: initialWin,
+            origin: null,
+            closing: false,
+            minimized: false,
+            presetId: initialTarget.preset ?? defaultPreset,
+            resetKey: 0,
+            z: 1,
+            custom: null,
+            zone: 0,
+          },
+        ],
+        cur: 0,
+      };
+    }
+    if (initialTarget.folder === 'projects') {
+      return {
+        ws: [{ key: 1, win: { kind: 'projects' }, origin: null, closing: false, minimized: false, resetKey: 0, z: 1, custom: null, zone: 0 }],
+        cur: 0,
+      };
+    }
+    return { ws: [], cur: 0 };
   });
+
   useEffect(() => {
-    if (!parseOpenTarget(window.location.search)) return;
+    if (!initialTarget.open && !initialTarget.folder && !initialTarget.preset) return;
     try {
       window.history.replaceState(null, '', window.location.pathname);
     } catch {
       /* history diblokir */
     }
-  }, []);
+  }, [initialTarget]);
+
   const wins = desk.ws;
   const setWins = useCallback((f: (ws: PlacedWin[]) => PlacedWin[]) => setDesk((d) => ({ ...d, ws: f(d.ws) })), []);
   // dibaca updater setWins: tata letak saat jendela mulai menutup (disinkronkan setiap commit)
@@ -238,8 +279,12 @@ export function ToolsDesktop() {
   const seq = useRef(desk.ws.length);
   const zSeq = useRef(desk.ws.length);
   const live = wins.filter((w) => !w.closing);
-  const front = live.reduce<(typeof live)[number] | null>((a, w) => (!a || w.z > a.z ? w : a), null);
+  const visible = live.filter((w) => !w.minimized);
+  const minimizedWins = live.filter((w) => w.minimized);
+  const front = visible.reduce<(typeof visible)[number] | null>((a, w) => (!a || w.z > a.z ? w : a), null);
   const win = front?.win ?? null;
+  const hasAnyLive = live.length > 0;
+
   // modal folder tetap terpasang selama animasi tutupnya (closing) lalu dilepas lewat onExited
   const [folder, setFolder] = useState<{
     kind: RunnableFolder;
@@ -248,6 +293,44 @@ export function ToolsDesktop() {
     closing: false | 'card' | 'fade';
     below?: boolean;
   } | null>(null);
+
+  // CommandPalette global (⌘K / Ctrl+K)
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const paletteTriggerRef = useRef<HTMLElement | null>(null);
+
+  const closePalette = useCallback(() => {
+    setPaletteOpen(false);
+    const target = paletteTriggerRef.current;
+    window.requestAnimationFrame(() => target?.focus());
+  }, []);
+
+  const togglePalette = useCallback(() => {
+    setPaletteOpen((prev) => {
+      if (prev) {
+        const target = paletteTriggerRef.current;
+        window.requestAnimationFrame(() => target?.focus());
+        return false;
+      }
+      paletteTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      return true;
+    });
+  }, []);
+
+  // Jika URL meminta ?folder=tools|models|media, buka modal folder setelah desktop terpasang
+  useEffect(() => {
+    const f = initialTarget.folder;
+    if (!f || f === 'projects' || initialTarget.open) return;
+    const targetKind: RunnableFolder = f === 'media' ? 'tools' : f;
+    const sub: SubfolderId | null = f === 'media' ? 'media' : null;
+    const frame = window.requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`.tools-folder[data-folder="${targetKind}"]`);
+      if (el) {
+        setFolder({ kind: targetKind, sub, originEl: el, closing: false });
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [initialTarget]);
+
   // folder/ikon dock yang membuka lapisan: fokus kembali ke sini saat semua ditutup
   const returnTo = useRef<Folder | null>(null);
   // folder modal terakhir yang dibuka, untuk memulihkan fokus ke tombol dock asal saat dibatalkan
@@ -275,26 +358,87 @@ export function ToolsDesktop() {
   }, []);
 
   const openWin = useCallback(
-    (next: Win, origin: Rect | null) => {
+    (next: Win, origin: Rect | null, presetId?: string) => {
       setDesk((d0) => {
         const z = ++zSeq.current;
         const same = d0.ws.find((w) => !w.closing && sameWin(w.win, next));
-        // sudah terbuka: maju ke depan dan pindah ke zonanya
+        // sudah terbuka atau diminimalkan: pulihkan, maju ke depan, dan pindah ke zonanya
         if (same) {
-          const d = normalize(d0, layout.current.mobile, same.key);
-          return { ...d, ws: d.ws.map((w) => (w.key === same.key ? { ...w, z } : w)) };
+          const restored = d0.ws.map((w) => {
+            if (w.key !== same.key) return w;
+            const changedPreset = presetId && presetId !== w.presetId;
+            return {
+              ...w,
+              minimized: false,
+              z,
+              presetId: presetId ?? w.presetId,
+              resetKey: changedPreset ? w.resetKey + 1 : w.resetKey,
+            };
+          });
+          const d = normalize({ ...d0, ws: restored }, layout.current.mobile, same.key);
+          return d;
         }
         // multitask seperti cutefish: zona yang penuh (4 desktop, 2 ponsel) diteruskan ke zona di kanan;
         // tampilan tetap di zona sekarang, jendela baru mengintip di tepi
         const d = normalize(d0, layout.current.mobile);
-        const live = d.ws.filter((w) => !w.closing);
-        const zone = zoneForNew(live.map((w) => w.zone), d.cur, layout.current.mobile);
-        return { ws: [...d.ws, { key: ++seq.current, win: next, origin, closing: false, z, custom: null, zone }], cur: live.length ? d.cur : 0 };
+        const vis = d.ws.filter((w) => !w.closing && !w.minimized);
+        const zone = zoneForNew(vis.map((w) => w.zone), d.cur, layout.current.mobile);
+        const defaultPreset = next.kind === 'app' ? getProjectById(next.id)?.defaultPresetId : undefined;
+        return {
+          ws: [
+            ...d.ws,
+            {
+              key: ++seq.current,
+              win: next,
+              origin,
+              closing: false,
+              minimized: false,
+              presetId: presetId ?? defaultPreset,
+              resetKey: 0,
+              z,
+              custom: null,
+              zone,
+            },
+          ],
+          cur: vis.length ? d.cur : 0,
+        };
       });
       ensureHistoryGuard();
     },
     [ensureHistoryGuard],
   );
+
+  const launchFromPalette = useCallback(
+    (id: LabOpenId, preset?: string) => {
+      const next: Win = id === 'projects' ? { kind: 'projects' } : { kind: 'app', id };
+      openWin(next, null, preset);
+    },
+    [openWin],
+  );
+
+  const minimizeWin = useCallback((key: number) => {
+    setDesk((d) => {
+      const nextWs = d.ws.map((w) => (w.key === key && !w.closing ? { ...w, minimized: true } : w));
+      return normalize({ ...d, ws: nextWs }, layout.current.mobile);
+    });
+  }, []);
+
+  const restoreWin = useCallback((key: number) => {
+    setDesk((d0) => {
+      const z = ++zSeq.current;
+      const nextWs = d0.ws.map((w) => (w.key === key ? { ...w, minimized: false, z } : w));
+      return normalize({ ...d0, ws: nextWs }, layout.current.mobile, key);
+    });
+  }, []);
+
+  const selectPreset = useCallback((key: number, presetId: string) => {
+    setWins((ws) => ws.map((w) => (w.key === key ? { ...w, presetId, resetKey: w.resetKey + 1 } : w)));
+  }, [setWins]);
+
+  const resetWin = useCallback((key: number) => {
+    setWins((ws) => ws.map((w) => (w.key === key ? { ...w, resetKey: w.resetKey + 1 } : w)));
+  }, [setWins]);
+
   const closeWin = useCallback((key: number) => {
     // jendela terakhir ditutup bukan lewat Back: buang entri history penjaganya
     const remaining = liveKeys.current.filter((k) => k !== key).length;
@@ -305,7 +449,9 @@ export function ToolsDesktop() {
     }
     setDesk((d) => normalize({ ...d, ws: shut(d.ws, key, layout.current) }, layout.current.mobile));
   }, []);
+
   const goToZone = useCallback((zone: number) => setDesk((d) => ({ ...normalize(d, layout.current.mobile), cur: zone })), []);
+
   const toFront = useCallback(
     (key: number) =>
       setDesk((d0) => {
@@ -320,6 +466,25 @@ export function ToolsDesktop() {
       }),
     [],
   );
+
+  // Shortcut angka 1–4 untuk memfokuskan slot jendela 1 sampai 4
+  const visibleRef = useRef(visible);
+  useLayoutEffect(() => {
+    visibleRef.current = visible;
+  });
+  const focusSlot = useCallback(
+    (slotIndex: number) => {
+      const target = visibleRef.current[slotIndex];
+      if (!target) return;
+      toFront(target.key);
+      const id = target.win.kind === 'app' ? target.win.id : 'projects';
+      const el = document.querySelector<HTMLElement>(`.tool-window[data-win="${id}"] .tw-close`);
+      el?.focus({ preventScroll: true });
+    },
+    [toFront],
+  );
+
+  useGlobalShortcuts({ onTogglePalette: togglePalette, onFocusSlot: focusSlot });
 
   useEffect(() => {
     const onPop = () => {
@@ -338,6 +503,7 @@ export function ToolsDesktop() {
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, [closeWin, ensureHistoryGuard]);
+
   const setBounds = useCallback((key: number, r: Rect) => setWins((ws) => ws.map((w) => (w.key === key ? { ...w, custom: r } : w))), [setWins]);
   const winExited = useCallback((key: number) => setWins((ws) => ws.filter((w) => w.key !== key)), [setWins]);
   const closeFolder = useCallback(
@@ -370,24 +536,29 @@ export function ToolsDesktop() {
   // ikon bergerak saat hover/disentuh (satu listener terdelegasi, tanpa state React)
   useEffect(() => installPoke(), []);
 
-  // Esc menutup lapisan teratas: keluar dari subfolder dulu, lalu modal folder, baru jendela
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      // Esc yang sudah dipakai isi jendela (mis. mengosongkan pencarian atau menutup panel internal) tidak menutup apa-apa
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (folder) {
-        if (!folder.closing && folder.sub) leaveSubfolder();
-        else closeFolder(); // sedang menutup: Esc berikutnya tidak menembus ke jendela
-      } else if (front) {
-        closeWin(front.key);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [folder, front, leaveSubfolder, closeFolder, closeWin]);
+  // Urutan Esc via EscapeLayer: CommandPalette (90) → FolderModal (50) → minimize jendela aktif (20)
+  useEscapeLayer(
+    'tools-folder',
+    ESCAPE_PRIORITY.folder,
+    !!folder,
+    () => {
+      if (!folder) return;
+      if (!folder.closing && folder.sub) leaveSubfolder();
+      else closeFolder();
+    },
+  );
+
+  useEscapeLayer(
+    'tools-active-window',
+    ESCAPE_PRIORITY.window,
+    !!front,
+    () => {
+      if (front) minimizeWin(front.key);
+    },
+  );
 
   // semua lapisan tertutup: fokus kembali ke folder yang membukanya (menunggu commit: <main> masih inert)
-  const anyOpen = !!win || !!folder;
+  const anyOpen = hasAnyLive || !!folder;
   const wasOpen = useRef(false);
   useEffect(() => {
     if (wasOpen.current && !anyOpen && returnTo.current) {
@@ -426,7 +597,7 @@ export function ToolsDesktop() {
 
   const { rects, shift } = placeWins(wins, { vp, mobile });
   // zona yang dilihat dihitung ulang setiap render: kapasitas berubah saat layar diputar/diubah ukurannya
-  const zoneView = compactZones(live.map((w) => w.zone), desk.cur, mobile);
+  const zoneView = compactZones(visible.map((w) => w.zone), desk.cur, mobile);
   const stageX = zoneView.current * shift;
 
   // jam turun ke tengah ruang di atas dock selama ada jendela (setClockCentered cutefish)
@@ -436,19 +607,18 @@ export function ToolsDesktop() {
     if (!el) return;
     // offsetTop tidak terpengaruh transform: posisi alami jam
     const natural = el.offsetTop + el.offsetHeight / 2;
-    const dy = win ? clockShift(vp.h - DOCK_SPACE - vp.insets.bottom, natural, el.offsetHeight) : 0;
+    const dy = hasAnyLive ? clockShift(vp.h - DOCK_SPACE - vp.insets.bottom, natural, el.offsetHeight) : 0;
     el.style.setProperty('--clock-dy', `${Math.round(dy)}px`);
-  }, [win, vp]);
+  }, [hasAnyLive, vp]);
 
   // folder desktop ↔ dock: terbang setiap kali ada/tidaknya jendela berganti (sebelum paint)
   const dockRef = useRef<HTMLElement>(null);
-  const hasWin = !!win;
-  const hadWin = useRef(hasWin);
+  const hadWin = useRef(hasAnyLive);
   useLayoutEffect(() => {
-    if (hadWin.current === hasWin) return;
-    hadWin.current = hasWin;
-    if (desktopRef.current && dockRef.current) flyFolders(desktopRef.current, dockRef.current, hasWin, reduced);
-  }, [hasWin, reduced]);
+    if (hadWin.current === hasAnyLive) return;
+    hadWin.current = hasAnyLive;
+    if (desktopRef.current && dockRef.current) flyFolders(desktopRef.current, dockRef.current, hasAnyLive, reduced);
+  }, [hasAnyLive, reduced]);
 
   const modalEntries: readonly FolderEntry[] = folder
     ? folder.sub
@@ -464,7 +634,7 @@ export function ToolsDesktop() {
   // modal folder tidak naik ke bawah pulau dan menyisakan area dock bila jendela terbuka
   const folderTop = raw.insets.top + islandReserve(mobile);
   const nominalFolderH = 72 + modalEntries.length * 80 + 16;
-  const safeMaxFolderH = Math.max(152, vp.h - folderTop - (win ? DOCK_SPACE : 16) - raw.insets.bottom);
+  const safeMaxFolderH = Math.max(152, vp.h - folderTop - (hasAnyLive ? DOCK_SPACE : 16) - raw.insets.bottom);
   const folderH = Math.min(nominalFolderH, safeMaxFolderH);
   const folderRect: Rect = {
     x: Math.round((vp.w - folderW) / 2),
@@ -497,14 +667,14 @@ export function ToolsDesktop() {
     <>
       <Wallpaper reduced={reduced} lite={lite} />
       <div id="tools-safe" aria-hidden />
-      {/* pulau sistem yang sama dengan Home: Vault kembali ke Home, Projects aktif; jendela & modal di bawahnya */}
+      {/* pulau sistem yang sama dengan Home: Index kembali ke Home, Lab aktif */}
       <Island
         space="projects"
         reduced={reduced}
         blocked={folderBlocking}
       />
 
-      <main ref={desktopRef} className={win ? 'tools-desktop has-window' : 'tools-desktop'} style={ARRIVE_VARS} inert={anyOpen} aria-hidden={anyOpen || undefined}>
+      <main ref={desktopRef} className={hasAnyLive ? 'tools-desktop has-window' : 'tools-desktop'} style={ARRIVE_VARS} inert={anyOpen} aria-hidden={anyOpen || undefined}>
         <Clock />
         <div className="tools-folders" lang="en">
           {FOLDERS.map((kind) => folderButton(kind, 'tools-folder'))}
@@ -516,27 +686,33 @@ export function ToolsDesktop() {
         className="tools-stage"
         style={{ transform: `translateX(${-stageX}px)`, transition: reduced ? 'none' : 'transform 420ms cubic-bezier(0.16, 1, 0.3, 1)' }}
       >
-      {wins.map((w) => (
-        <ToolWindowFor
-          key={w.key}
-          win={w.win}
-          rect={rects.get(w.key)!}
-          origin={w.origin}
-          stageX={stageX}
-          reduced={reduced}
-          inert={folderBlocking}
-          inactive={mobile ? w.zone !== zoneView.current : w.key !== front?.key}
-          closing={w.closing}
-          z={w.z}
-          vp={vp}
-          movable={!mobile}
-          onFront={() => toFront(w.key)}
-          onBounds={(r) => setBounds(w.key, r)}
-          onClose={() => closeWin(w.key)}
-          onExited={() => winExited(w.key)}
-          onRun={(id, from) => openWin({ kind: 'app', id }, from)}
-        />
-      ))}
+        {wins.map((w) => (
+          <ToolWindowFor
+            key={w.key}
+            win={w.win}
+            presetId={w.presetId}
+            resetKey={w.resetKey}
+            minimized={w.minimized}
+            rect={rects.get(w.key)!}
+            origin={w.origin}
+            stageX={stageX}
+            reduced={reduced}
+            inert={folderBlocking}
+            inactive={mobile ? w.zone !== zoneView.current : w.key !== front?.key}
+            closing={w.closing}
+            z={w.z}
+            vp={vp}
+            movable={!mobile}
+            onFront={() => toFront(w.key)}
+            onBounds={(r) => setBounds(w.key, r)}
+            onMinimize={() => minimizeWin(w.key)}
+            onSelectPreset={(p) => selectPreset(w.key, p)}
+            onReset={() => resetWin(w.key)}
+            onClose={() => closeWin(w.key)}
+            onExited={() => winExited(w.key)}
+            onRun={(id, from) => openWin({ kind: 'app', id }, from)}
+          />
+        ))}
       </div>
 
       {/* tombol panah ponsel untuk berpindah zona (stage-nav-btn cutefish), di atas jendela, di bawah dock */}
@@ -560,9 +736,26 @@ export function ToolsDesktop() {
       )}
 
       {/* selalu terpasang (tersembunyi tanpa jendela) supaya kotak ikonnya bisa diukur untuk terbang folder ↔ dock */}
-      <nav ref={dockRef} className={win ? 'tools-dock is-shown' : 'tools-dock'} aria-label="Dok aplikasi" lang="en" inert={!win || folderBlocking}>
+      <nav ref={dockRef} className={hasAnyLive ? 'tools-dock is-shown' : 'tools-dock'} aria-label="Dok aplikasi" lang="en" inert={!hasAnyLive || folderBlocking}>
         <span className="dock-bg" aria-hidden />
         {FOLDERS.map((kind) => folderButton(kind, 'dock-item'))}
+        {minimizedWins.length > 0 && <span className="dock-sep" aria-hidden />}
+        {minimizedWins.map((mw) => {
+          const label = mw.win.kind === 'projects' ? 'Projects' : runnableById(mw.win.id).name;
+          return (
+            <button
+              key={mw.key}
+              type="button"
+              className="dock-min-btn"
+              onClick={() => restoreWin(mw.key)}
+              aria-label={`Restore ${label}`}
+              title={`Restore ${label}`}
+            >
+              {mw.win.kind === 'app' ? <ProjectTile id={mw.win.id} size={22} /> : <FolderIcon kind="projects" />}
+              <span className="dock-min-label">{label}</span>
+            </button>
+          );
+        })}
       </nav>
 
       {folder && (
@@ -583,12 +776,23 @@ export function ToolsDesktop() {
           onExited={folderExited}
         />
       )}
+
+      <CommandPalette
+        open={paletteOpen}
+        mode="lab"
+        reduced={reduced}
+        onClose={closePalette}
+        onLaunchLabTool={launchFromPalette}
+      />
     </>
   );
 }
 
 function ToolWindowFor({
   win,
+  presetId,
+  resetKey,
+  minimized,
   rect,
   origin,
   stageX,
@@ -601,6 +805,9 @@ function ToolWindowFor({
   movable,
   onFront,
   onBounds,
+  onMinimize,
+  onSelectPreset,
+  onReset,
   onClose,
   onExited,
   onRun,
@@ -610,7 +817,13 @@ function ToolWindowFor({
   movable: boolean;
   onFront: () => void;
   onBounds: (r: Rect) => void;
+  onMinimize: () => void;
+  onSelectPreset: (presetId: string) => void;
+  onReset: () => void;
   win: Win;
+  presetId?: string;
+  resetKey: number;
+  minimized: boolean;
   rect: Rect;
   origin: Rect | null;
   stageX: number;
@@ -622,7 +835,26 @@ function ToolWindowFor({
   onExited: () => void;
   onRun: (id: Runnable['id'], from: Rect) => void;
 }) {
-  const common = { rect, origin, stageX, reduced, inert, closing, z, vp, movable, onFront, onBounds, onClose, onExited };
+  const toolId = win.kind === 'app' ? win.id : 'projects';
+  const runtime = useWorkerStatus(toolId);
+  const common = {
+    rect,
+    origin,
+    stageX,
+    reduced,
+    inert,
+    closing,
+    minimized,
+    z,
+    vp,
+    movable,
+    onFront,
+    onBounds,
+    onMinimize,
+    onClose,
+    onExited,
+  };
+
   if (win.kind === 'projects') {
     return (
       <ToolWindow id="projects" title="Projects" icon={<FolderIcon kind="projects" />} {...common} focusClose={false}>
@@ -630,22 +862,40 @@ function ToolWindowFor({
       </ToolWindow>
     );
   }
+
   const tool = runnableById(win.id);
+  const catalogProject = getProjectById(tool.id);
+  const instanceKey = `${tool.id}-${presetId ?? 'default'}-${resetKey}`;
+
   return (
     // Calculator, IdeaVault, dan Vertex memfokus kolom masukannya sendiri, bukan tombol tutup
-    <ToolWindow id={tool.id} title={tool.name} icon={<ProjectTile id={tool.id} size={56} />} {...common} focusClose={tool.id === 'localkey' || tool.id === 'chop'}>
-      {/* tool native seperti di desktop cutefish (bukan iframe web app) */}
-      {tool.id === 'calculator' ? (
-        <CalculatorTool />
-      ) : tool.id === 'ideavault' ? (
-        <IdeaVaultTool inactive={inactive || inert || closing} />
-      ) : tool.id === 'chop' ? (
-        <ChopTool />
-      ) : tool.id === 'vertex' ? (
-        <VertexTool />
-      ) : (
-        <LocalKeyTool />
-      )}
+    <ToolWindow
+      id={tool.id}
+      title={tool.name}
+      icon={<ProjectTile id={tool.id} size={56} />}
+      titleIcon={<ProjectTile id={tool.id} size={18} />}
+      workerStatus={runtime.status}
+      onRetryWorker={runtime.retry}
+      presets={catalogProject?.presets}
+      activePresetId={presetId}
+      onSelectPreset={catalogProject?.presets?.length ? onSelectPreset : undefined}
+      onReset={onReset}
+      {...common}
+      focusClose={tool.id === 'localkey' || tool.id === 'chop'}
+    >
+      <Suspense fallback={<div className="tw-loading">Loading {tool.name}…</div>}>
+        {tool.id === 'calculator' ? (
+          <LazyCalculatorTool key={instanceKey} presetId={presetId} />
+        ) : tool.id === 'ideavault' ? (
+          <LazyIdeaVaultTool key={instanceKey} inactive={inactive || inert || closing || minimized} />
+        ) : tool.id === 'chop' ? (
+          <LazyChopTool key={instanceKey} />
+        ) : tool.id === 'vertex' ? (
+          <LazyVertexTool key={instanceKey} presetId={presetId} />
+        ) : (
+          <LazyLocalKeyTool key={instanceKey} presetId={presetId} />
+        )}
+      </Suspense>
     </ToolWindow>
   );
 }

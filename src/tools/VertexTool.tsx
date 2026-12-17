@@ -1,4 +1,6 @@
+import { getPresetById } from '../config/catalog';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useReportWorkerStatus } from './workerStatusBus';
 import {
   buildDecisionInsight,
   createOptimizationJob,
@@ -120,7 +122,8 @@ const PLOT_H = CHART_H - PAD.top - PAD.bottom;
  * Simulator harga dan risiko overbooking kuadratik Vertex di desktop /tools/.
  * Seluruh salinan internal berbahasa Inggris (`lang="en"`); fokus awal di `.vertex-price`.
  */
-export function VertexTool() {
+export function VertexTool({ presetId }: { presetId?: string } = {}) {
+  useReportWorkerStatus('vertex', 'ready');
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const hatchId = `vx-hatch-${uid}`;
   const clipId = `vx-clip-${uid}`;
@@ -133,27 +136,35 @@ export function VertexTool() {
     [input.capacity, input.maxOverbookingRate],
   );
 
-  // State formulir dipisah dari keputusan numerik valid terakhir
-  const [priceText, setPriceText] = useState<string>(() => String(PRESET_DECISION.price));
-  const [quotaText, setQuotaText] = useState<string>(() => String(PRESET_DECISION.quota));
-  const [validDecision, setValidDecision] = useState<ScenarioDecision>(() => ({ ...PRESET_DECISION }));
-  const [activeEval, setActiveEval] = useState<ScenarioEvaluation>(() => session.initialEval);
-  const [curveQuota, setCurveQuota] = useState<number>(() => PRESET_DECISION.quota);
+  const initialPreset = getPresetById('vertex', presetId);
+  const initialDecision: ScenarioDecision = {
+    price: Number(initialPreset?.params.price ?? PRESET_DECISION.price),
+    quota: Number(initialPreset?.params.quota ?? PRESET_DECISION.quota),
+  };
 
-  const [enforceStress, setEnforceStress] = useState(false);
+  // State formulir dipisah dari keputusan numerik valid terakhir
+  const [priceText, setPriceText] = useState<string>(() => String(initialDecision.price));
+  const [quotaText, setQuotaText] = useState<string>(() => String(initialDecision.quota));
+  const [validDecision, setValidDecision] = useState<ScenarioDecision>(() => ({ ...initialDecision }));
+  const [activeEval, setActiveEval] = useState<ScenarioEvaluation>(() =>
+    evaluateScenario(context, initialDecision),
+  );
+  const [curveQuota, setCurveQuota] = useState<number>(() => initialDecision.quota);
+
+  const [enforceStress, setEnforceStress] = useState(() => initialPreset?.params.mode === 'stress');
   const riskMode: RiskMode = enforceStress ? 'stress' : 'base';
 
   const [curveState, setCurveState] = useState<{
     quota: number;
     points: ScenarioEvaluation[];
     ready: boolean;
-  }>(() => ({ quota: PRESET_DECISION.quota, points: [session.initialEval], ready: false }));
+  }>(() => ({ quota: initialDecision.quota, points: [evaluateScenario(context, initialDecision)], ready: false }));
 
   const [optState, setOptState] = useState<{
     mode: RiskMode;
     result: OptimizationResult | null;
     ready: boolean;
-  }>({ mode: 'base', result: null, ready: false });
+  }>({ mode: initialPreset?.params.mode === 'stress' ? 'stress' : 'base', result: null, ready: false });
 
   const [undoDecision, setUndoDecision] = useState<ScenarioDecision | null>(null);
   const [announcement, setAnnouncement] = useState('');
