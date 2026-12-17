@@ -135,26 +135,32 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
 
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const voice = useVoice(inputRef, (value) => {
-    textRef.current = value;
-    setText(value);
-  }, inactive || !!sheet || !!importSheet || uploadMenu);
   const boardRef = useRef<HTMLUListElement>(null);
   const lastTop = useRef(0);
   const opener = useRef<string | null>(null);
   const snackSeq = useRef(0);
-  // daftar terkini untuk aksi yang berjalan setelah animasi atau dari snackbar
+  const draftTimerRef = useRef<number | null>(null);
+  const snackTimerRef = useRef<number | null>(null);
+  // daftar terkini untuk aksi yang berjalan setelah animasi atau dari snackbar (selalu disinkronkan di mutator)
   const inboxRef = useRef(inbox);
   const vaultRef = useRef(vault);
   const textRef = useRef(text);
   // isi penyimpanan yang terakhir dikenal tab ini: dasar penggabungan dengan tab lain (review I1)
   const prevInbox = useRef(inbox);
   const prevVault = useRef(vault);
-  useLayoutEffect(() => {
-    inboxRef.current = inbox;
-    vaultRef.current = vault;
-    textRef.current = text;
-  });
+
+  // P1: draft disimpan 300 ms setelah berhenti mengetik, dan seketika saat jendela ditutup/pagehide
+  const updateText = useCallback((value: string) => {
+    textRef.current = value;
+    setText(value);
+    if (draftTimerRef.current !== null) window.clearTimeout(draftTimerRef.current);
+    draftTimerRef.current = window.setTimeout(() => {
+      draftTimerRef.current = null;
+      save(DRAFT_KEY, textRef.current);
+    }, 300);
+  }, []);
+
+  const voice = useVoice(inputRef, updateText, inactive || !!sheet || !!importSheet || uploadMenu);
 
   useEffect(() => ensureIdeaEngine(), []);
   // fokus awal di composer (jendela tidak memfokus tombol tutup untuk tool ini)
@@ -171,18 +177,23 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     return () => window.clearInterval(t);
   }, []);
 
-  // P1: draft disimpan 300 ms setelah berhenti mengetik, dan seketika saat jendela ditutup
-  useEffect(() => {
-    const t = window.setTimeout(() => save(DRAFT_KEY, text), 300);
-    return () => window.clearTimeout(t);
-  }, [text]);
   useEffect(() => {
     // muat ulang atau tutup tab tidak melepas komponen: simpan juga saat pagehide
-    const flush = () => void save(DRAFT_KEY, textRef.current);
+    const flush = () => {
+      if (draftTimerRef.current !== null) {
+        window.clearTimeout(draftTimerRef.current);
+        draftTimerRef.current = null;
+      }
+      save(DRAFT_KEY, textRef.current);
+    };
     window.addEventListener('pagehide', flush);
     return () => {
       window.removeEventListener('pagehide', flush);
       flush();
+      if (snackTimerRef.current !== null) {
+        window.clearTimeout(snackTimerRef.current);
+        snackTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -229,12 +240,25 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
   }, []);
 
   // P7: satu snackbar pada satu waktu; dengan aksi 5 detik, info 3 detik
-  useEffect(() => {
-    if (!snack) return;
-    const t = window.setTimeout(() => setSnack((s) => (s?.id === snack.id ? null : s)), snack.action ? 5000 : 3000);
-    return () => window.clearTimeout(t);
-  }, [snack]);
-  const showSnack = useCallback((text: string, action?: Snack['action']) => setSnack({ id: ++snackSeq.current, text, action }), []);
+  const dismissSnack = useCallback(() => {
+    if (snackTimerRef.current !== null) {
+      window.clearTimeout(snackTimerRef.current);
+      snackTimerRef.current = null;
+    }
+    setSnack(null);
+  }, []);
+  const showSnack = useCallback((msg: string, action?: Snack['action']) => {
+    const id = ++snackSeq.current;
+    if (snackTimerRef.current !== null) window.clearTimeout(snackTimerRef.current);
+    setSnack({ id, text: msg, action });
+    snackTimerRef.current = window.setTimeout(
+      () => {
+        snackTimerRef.current = null;
+        setSnack((s) => (s?.id === id ? null : s));
+      },
+      action ? 5000 : 3000,
+    );
+  }, []);
   // teks yang sama diumumkan ulang: spasi tak terlihat berganti-ganti
   const say = useCallback((msg: string) => setAnnounce((prev) => (prev === msg ? `${msg} ` : msg)), []);
 
@@ -321,6 +345,11 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     markFresh([next[0].id]);
     // ide tetap hidup di memori walau gagal disimpan; kolom tidak dikosongkan supaya teksnya tidak hilang
     if (commitInbox(next)) {
+      if (draftTimerRef.current !== null) {
+        window.clearTimeout(draftTimerRef.current);
+        draftTimerRef.current = null;
+      }
+      textRef.current = '';
       setText('');
       save(DRAFT_KEY, '');
       say('Ide tersimpan');
@@ -628,7 +657,7 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
             aria-label="Ide baru"
             aria-describedby={counterVisible(text.length) ? 'iv-hint iv-counter' : 'iv-hint'}
             enterKeyHint="enter"
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => updateText(e.target.value)}
             onKeyDown={(e) => {
               // P2: Enter mengirim hanya dengan pointer halus; di layar sentuh Enter = baris baru
               const fine = window.matchMedia('(pointer: fine)').matches;
@@ -868,8 +897,9 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
               type="button"
               className="iv-snack-action iv-state"
               onClick={() => {
-                snack.action!.run();
-                setSnack(null);
+                const action = snack.action!;
+                dismissSnack();
+                action.run();
               }}
             >
               {snack.action.label}

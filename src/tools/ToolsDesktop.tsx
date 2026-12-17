@@ -1,5 +1,5 @@
 import { useReducedMotion } from 'motion/react';
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CommandPalette } from '../app/CommandPalette';
 import { ESCAPE_PRIORITY } from '../app/escapeStack';
 import { useEscapeLayer } from '../app/useEscapeLayer';
@@ -260,26 +260,12 @@ export function ToolsDesktop() {
     return { ws: [], cur: 0 };
   });
 
-  useEffect(() => {
-    if (!initialTarget.open && !initialTarget.folder && !initialTarget.preset) return;
-    try {
-      window.history.replaceState(null, '', window.location.pathname);
-    } catch {
-      /* history diblokir */
-    }
-  }, [initialTarget]);
-
   const wins = desk.ws;
   const setWins = useCallback((f: (ws: PlacedWin[]) => PlacedWin[]) => setDesk((d) => ({ ...d, ws: f(d.ws) })), []);
-  // dibaca updater setWins: tata letak saat jendela mulai menutup (disinkronkan setiap commit)
-  const layout = useRef<Layout>({ vp, mobile });
-  useLayoutEffect(() => {
-    layout.current = { vp, mobile };
-  });
   const seq = useRef(desk.ws.length);
   const zSeq = useRef(desk.ws.length);
-  const live = wins.filter((w) => !w.closing);
-  const visible = live.filter((w) => !w.minimized);
+  const live = useMemo(() => wins.filter((w) => !w.closing), [wins]);
+  const visible = useMemo(() => live.filter((w) => !w.minimized), [live]);
   const minimizedWins = live.filter((w) => w.minimized);
   const front = visible.reduce<(typeof visible)[number] | null>((a, w) => (!a || w.z > a.z ? w : a), null);
   const win = front?.win ?? null;
@@ -316,8 +302,15 @@ export function ToolsDesktop() {
     });
   }, []);
 
-  // Jika URL meminta ?folder=tools|models|media, buka modal folder setelah desktop terpasang
+  // Sekali saat mount: bersihkan query string URL dan buka modal folder bila URL meminta ?folder=tools|models|media
   useEffect(() => {
+    if (initialTarget.open || initialTarget.folder || initialTarget.preset) {
+      try {
+        window.history.replaceState(null, '', window.location.pathname);
+      } catch {
+        /* history diblokir */
+      }
+    }
     const f = initialTarget.folder;
     if (!f || f === 'projects' || initialTarget.open) return;
     const targetKind: RunnableFolder = f === 'media' ? 'tools' : f;
@@ -343,19 +336,16 @@ export function ToolsDesktop() {
   const historyGuard = useRef(false);
   const ignorePop = useRef(false);
   const fromPop = useRef(false);
-  const liveKeys = useRef<number[]>([]);
-  useLayoutEffect(() => {
-    liveKeys.current = wins.filter((w) => !w.closing).map((w) => w.key);
-  });
+
   const ensureHistoryGuard = useCallback(() => {
-    if (!layout.current.mobile || historyGuard.current) return;
+    if (!mobile || historyGuard.current) return;
     try {
       window.history.pushState({ toolsWindow: true }, '');
       historyGuard.current = true;
     } catch {
       /* history diblokir: Back tetap meninggalkan halaman */
     }
-  }, []);
+  }, [mobile]);
 
   const openWin = useCallback(
     (next: Win, origin: Rect | null, presetId?: string) => {
@@ -375,14 +365,14 @@ export function ToolsDesktop() {
               resetKey: changedPreset ? w.resetKey + 1 : w.resetKey,
             };
           });
-          const d = normalize({ ...d0, ws: restored }, layout.current.mobile, same.key);
+          const d = normalize({ ...d0, ws: restored }, mobile, same.key);
           return d;
         }
         // multitask seperti cutefish: zona yang penuh (4 desktop, 2 ponsel) diteruskan ke zona di kanan;
         // tampilan tetap di zona sekarang, jendela baru mengintip di tepi
-        const d = normalize(d0, layout.current.mobile);
+        const d = normalize(d0, mobile);
         const vis = d.ws.filter((w) => !w.closing && !w.minimized);
-        const zone = zoneForNew(vis.map((w) => w.zone), d.cur, layout.current.mobile);
+        const zone = zoneForNew(vis.map((w) => w.zone), d.cur, mobile);
         const defaultPreset = next.kind === 'app' ? getProjectById(next.id)?.defaultPresetId : undefined;
         return {
           ws: [
@@ -405,7 +395,7 @@ export function ToolsDesktop() {
       });
       ensureHistoryGuard();
     },
-    [ensureHistoryGuard],
+    [ensureHistoryGuard, mobile],
   );
 
   const launchFromPalette = useCallback(
@@ -416,20 +406,26 @@ export function ToolsDesktop() {
     [openWin],
   );
 
-  const minimizeWin = useCallback((key: number) => {
-    setDesk((d) => {
-      const nextWs = d.ws.map((w) => (w.key === key && !w.closing ? { ...w, minimized: true } : w));
-      return normalize({ ...d, ws: nextWs }, layout.current.mobile);
-    });
-  }, []);
+  const minimizeWin = useCallback(
+    (key: number) => {
+      setDesk((d) => {
+        const nextWs = d.ws.map((w) => (w.key === key && !w.closing ? { ...w, minimized: true } : w));
+        return normalize({ ...d, ws: nextWs }, mobile);
+      });
+    },
+    [mobile],
+  );
 
-  const restoreWin = useCallback((key: number) => {
-    setDesk((d0) => {
-      const z = ++zSeq.current;
-      const nextWs = d0.ws.map((w) => (w.key === key ? { ...w, minimized: false, z } : w));
-      return normalize({ ...d0, ws: nextWs }, layout.current.mobile, key);
-    });
-  }, []);
+  const restoreWin = useCallback(
+    (key: number) => {
+      setDesk((d0) => {
+        const z = ++zSeq.current;
+        const nextWs = d0.ws.map((w) => (w.key === key ? { ...w, minimized: false, z } : w));
+        return normalize({ ...d0, ws: nextWs }, mobile, key);
+      });
+    },
+    [mobile],
+  );
 
   const selectPreset = useCallback((key: number, presetId: string) => {
     setWins((ws) => ws.map((w) => (w.key === key ? { ...w, presetId, resetKey: w.resetKey + 1 } : w)));
@@ -439,24 +435,27 @@ export function ToolsDesktop() {
     setWins((ws) => ws.map((w) => (w.key === key ? { ...w, resetKey: w.resetKey + 1 } : w)));
   }, [setWins]);
 
-  const closeWin = useCallback((key: number) => {
-    // jendela terakhir ditutup bukan lewat Back: buang entri history penjaganya
-    const remaining = liveKeys.current.filter((k) => k !== key).length;
-    if (remaining === 0 && historyGuard.current && !fromPop.current) {
-      historyGuard.current = false;
-      ignorePop.current = true;
-      window.history.back();
-    }
-    setDesk((d) => normalize({ ...d, ws: shut(d.ws, key, layout.current) }, layout.current.mobile));
-  }, []);
+  const closeWin = useCallback(
+    (key: number) => {
+      // jendela terakhir ditutup bukan lewat Back: buang entri history penjaganya
+      const remaining = live.filter((w) => w.key !== key).length;
+      if (remaining === 0 && historyGuard.current && !fromPop.current) {
+        historyGuard.current = false;
+        ignorePop.current = true;
+        window.history.back();
+      }
+      setDesk((d) => normalize({ ...d, ws: shut(d.ws, key, { vp, mobile }) }, mobile));
+    },
+    [live, vp, mobile],
+  );
 
-  const goToZone = useCallback((zone: number) => setDesk((d) => ({ ...normalize(d, layout.current.mobile), cur: zone })), []);
+  const goToZone = useCallback((zone: number) => setDesk((d) => ({ ...normalize(d, mobile), cur: zone })), [mobile]);
 
   const toFront = useCallback(
     (key: number) =>
       setDesk((d0) => {
         // ketuk jendela di zona lain: pindah ke zonanya (pointerdown cutefish)
-        const d = normalize(d0, layout.current.mobile, key);
+        const d = normalize(d0, mobile, key);
         const top = Math.max(0, ...d.ws.map((w) => w.z));
         const me = d.ws.find((w) => w.key === key);
         if (!me) return d0;
@@ -464,45 +463,41 @@ export function ToolsDesktop() {
         const z = ++zSeq.current;
         return { ...d, ws: d.ws.map((w) => (w.key === key ? { ...w, z } : w)) };
       }),
-    [],
+    [mobile],
   );
 
   // Shortcut angka 1–4 untuk memfokuskan slot jendela 1 sampai 4
-  const visibleRef = useRef(visible);
-  useLayoutEffect(() => {
-    visibleRef.current = visible;
-  });
   const focusSlot = useCallback(
     (slotIndex: number) => {
-      const target = visibleRef.current[slotIndex];
+      const target = visible[slotIndex];
       if (!target) return;
       toFront(target.key);
       const id = target.win.kind === 'app' ? target.win.id : 'projects';
       const el = document.querySelector<HTMLElement>(`.tool-window[data-win="${id}"] .tw-close`);
       el?.focus({ preventScroll: true });
     },
-    [toFront],
+    [visible, toFront],
   );
 
   useGlobalShortcuts({ onTogglePalette: togglePalette, onFocusSlot: focusSlot });
 
+  const onPopState = useEffectEvent(() => {
+    if (ignorePop.current) {
+      ignorePop.current = false;
+      return;
+    }
+    if (!live.length) return;
+    historyGuard.current = false;
+    fromPop.current = true;
+    closeWin(live[live.length - 1].key); // jendela yang terakhir dibuka
+    fromPop.current = false;
+    if (live.length > 1) ensureHistoryGuard();
+  });
+
   useEffect(() => {
-    const onPop = () => {
-      if (ignorePop.current) {
-        ignorePop.current = false;
-        return;
-      }
-      const keys = liveKeys.current;
-      if (!keys.length) return;
-      historyGuard.current = false;
-      fromPop.current = true;
-      closeWin(keys[keys.length - 1]); // jendela yang terakhir dibuka
-      fromPop.current = false;
-      if (keys.length > 1) ensureHistoryGuard();
-    };
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, [closeWin, ensureHistoryGuard]);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   const setBounds = useCallback((key: number, r: Rect) => setWins((ws) => ws.map((w) => (w.key === key ? { ...w, custom: r } : w))), [setWins]);
   const winExited = useCallback((key: number) => setWins((ws) => ws.filter((w) => w.key !== key)), [setWins]);

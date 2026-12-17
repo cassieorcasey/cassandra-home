@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { Icon } from '../components/ui/Icon';
 import { WorkerStatusPill, type WorkerState } from '../components/ui/WorkerStatusPill';
 import type { PresetDef } from '../config/catalog';
@@ -100,13 +100,8 @@ export function ToolWindow({
   const elRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const splashRef = useRef<HTMLDivElement>(null);
-  const exitedRef = useRef(onExited);
-  useEffect(() => {
-    exitedRef.current = onExited;
-  });
 
-  // buka: sebelum paint, supaya frame pertama sudah di kotak ikon
-  useLayoutEffect(() => {
+  const playOpen = useEffectEvent(() => {
     const el = elRef.current!;
     if (focusClose) closeRef.current?.focus({ preventScroll: true });
     const splash = splashRef.current!;
@@ -138,9 +133,14 @@ export function ToolWindow({
       splash.hidden = true;
       out.cancel();
     };
-    // dipasang sekali; ukuran berikutnya (resize) tidak memutar ulang animasi buka
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  });
+
+  // buka: sebelum paint, supaya frame pertama sudah di kotak ikon (dipasang sekali; resize tidak memutar ulang)
+  useLayoutEffect(() => {
+    playOpen();
   }, []);
+
+  const notifyExited = useEffectEvent(onExited);
 
   // tutup: mengecil di tempat lalu dilepas; cadangan waktu bila onfinish telat (thread sibuk)
   useEffect(() => {
@@ -151,7 +151,7 @@ export function ToolWindow({
     const finish = () => {
       if (done) return;
       done = true;
-      exitedRef.current();
+      notifyExited();
     };
     el.style.transformOrigin = '50% 50%';
     const a = reduced

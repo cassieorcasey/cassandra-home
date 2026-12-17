@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { EASE } from '../config/motion';
 import { ARRIVAL, arrivalSchedule, type ArrivalTarget } from './arrival';
 
@@ -14,8 +14,7 @@ export function Wallpaper({ reduced, lite }: { reduced: boolean; lite: boolean }
   const veil = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
 
-  // sekali saat halaman dimuat: nilai reduced/lite sesudahnya tidak memutar ulang kedatangan
-  useLayoutEffect(() => {
+  const playArrival = useEffectEvent(() => {
     if (reduced) return;
     const els: Partial<Record<ArrivalTarget, Element | null>> = {
       veil: veil.current,
@@ -41,8 +40,10 @@ export function Wallpaper({ reduced, lite }: { reduced: boolean; lite: boolean }
       return [el.animate(frames, { duration, delay, easing: target === 'veil' ? 'ease-out' : EASE, fill: 'backwards' })];
     });
     return () => anims.forEach((a) => a.cancel());
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  });
+
+  // sekali saat halaman dimuat: nilai reduced/lite sesudahnya tidak memutar ulang kedatangan
+  useLayoutEffect(() => playArrival(), []);
 
   return (
     <>

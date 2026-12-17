@@ -1,5 +1,5 @@
 import { getPresetById } from '../config/catalog';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react';
 import { useReportWorkerStatus } from './workerStatusBus';
 import {
   buildDecisionInsight,
@@ -216,12 +216,15 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
     return () => window.removeEventListener('keydown', onKeyCapture, true);
   }, [tooltipPinned, modelOpen]);
 
+  // validDecision.price dibaca tanpa me-reset kurva saat Q tetap pada kisi standar 141 titik
+  const readCurrentPrice = useEffectEvent(() => validDecision.price);
+
   // Penjadwalan kurva harga bertahap (~6 ms per frame) dengan curveRevision
   useEffect(() => {
     const rev = ++curveRevRef.current;
     let cancelled = false;
     let rafId = 0;
-    const job = createPriceCurveJob(context, curveQuota, validDecision.price);
+    const job = createPriceCurveJob(context, curveQuota, readCurrentPrice());
 
     const tick = () => {
       if (cancelled || rev !== curveRevRef.current) return;
@@ -239,8 +242,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
       cancelled = true;
       cancelAnimationFrame(rafId);
     };
-    // validDecision.price sengaja tidak me-reset kurva saat Q tetap pada kisi standar 141 titik
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [context, curveQuota]);
 
   // Penjadwalan solver dua tahap (~6 ms per frame) dengan scenarioRevision (aman untuk StrictMode)

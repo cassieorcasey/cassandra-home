@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { Icon } from '../components/ui/Icon';
 import { ProjectTile } from './ProjectTile';
 import type { FolderEntry, Runnable, SubfolderId } from './tools';
@@ -91,10 +91,6 @@ export function FolderModal({
   const anims = useRef<Animation[]>([]);
   const openedAt = useRef(0);
   const prevSub = useRef<SubfolderId | null>(activeSubfolder);
-  const exitedRef = useRef(onExited);
-  useEffect(() => {
-    exitedRef.current = onExited;
-  });
 
   const parts = () => {
     const box = boxRef.current!;
@@ -180,8 +176,7 @@ export function FolderModal({
     if (!closing) firstRef.current?.focus({ preventScroll: true });
   }, [activeSubfolder, closing]);
 
-  // ---- buka (sebelum paint: frame pertama sudah tepat di kartu folder) ----
-  useLayoutEffect(() => {
+  const playOpen = useEffectEvent(() => {
     openedAt.current = performance.now();
     firstRef.current?.focus({ preventScroll: true });
     const p = parts();
@@ -219,13 +214,12 @@ export function FolderModal({
       cancelAll();
       showOrigin(true);
     };
-    // dijalankan sekali saat modal dipasang
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  });
 
-  // ---- tutup: mengalir balik ke kartu, lalu induk melepas modal ----
-  useEffect(() => {
-    if (!closing) return;
+  // ---- buka (sebelum paint: frame pertama sudah tepat di kartu folder; dijalankan sekali saat modal dipasang) ----
+  useLayoutEffect(() => playOpen(), []);
+
+  const playClose = useEffectEvent((mode: 'card' | 'fade') => {
     cancelAll();
     const p = parts();
     let done = false;
@@ -233,12 +227,12 @@ export function FolderModal({
       if (done) return;
       done = true;
       showOrigin(true);
-      exitedRef.current();
+      onExited();
     };
     // cadangan: bila thread utama sibuk (mis. Python tool sedang memuat), onfinish bisa telat; modal
     // tetap dilepas, dan keadaan akhir animasinya sudah tak terlihat / menyatu dengan kartu
-    const fallback = window.setTimeout(finish, (closing === 'fade' ? FADE_OUT_MS : CLOSE_MS) + 250);
-    if (closing === 'fade' && !reduced) {
+    const fallback = window.setTimeout(finish, (mode === 'fade' ? FADE_OUT_MS : CLOSE_MS) + 250);
+    if (mode === 'fade' && !reduced) {
       run(p.box, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.96)' }], { duration: FADE_OUT_MS, easing: CLOSE_EASE, fill: 'forwards' }).onfinish = finish;
       run(scrimRef.current!, [{ opacity: 1 }, { opacity: 0 }], { duration: FADE_OUT_MS, easing: 'ease-out', fill: 'forwards' });
       return () => window.clearTimeout(fallback);
@@ -269,8 +263,12 @@ export function FolderModal({
       fill: 'forwards',
     }).onfinish = finish;
     return () => window.clearTimeout(fallback);
-    // dijalankan sekali saat induk meminta tutup
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  });
+
+  // ---- tutup: mengalir balik ke kartu, lalu induk melepas modal (dijalankan sekali saat induk meminta tutup) ----
+  useEffect(() => {
+    if (!closing) return;
+    return playClose(closing);
   }, [closing]);
 
   // klik ganda pada folder/dock: klik kedua jatuh ke scrim atau item yang baru muncul. Abaikan pointer
