@@ -1,8 +1,3 @@
-/*
- * Python asli LocalKey di Pyodide, di module worker: memuat dan mengompilasi ~10 MB Python
- * tidak boleh mematahkan animasi jendela di thread utama. Isinya meniru loadCore/generate di
- * bridge.js demo web; validasi opsi sudah dilakukan pemanggil (localkey.ts).
- */
 import { CORE_FILES, CORE_URL, PYODIDE_URL, strengthEn, type Options } from './localkey';
 
 interface PyResult {
@@ -29,13 +24,11 @@ const ROOT = '/localkey_core';
 let core: Promise<ReturnType<Pyodide['pyimport']>> | null = null;
 
 async function load() {
-  // runtime dan berkas inti diambil bersamaan
   const [{ loadPyodide }, files] = await Promise.all([
     import(/* @vite-ignore */ `${PYODIDE_URL}pyodide.mjs`) as Promise<{ loadPyodide(o: { indexURL: string }): Promise<Pyodide> }>,
     Promise.all(
       CORE_FILES.map(async (name) => {
-        // selalu periksa ulang ke server (Pages memberi max-age=600): inti yang baru terbit
-        // langsung terpakai, dan berkas inti tidak tercampur antarversi; tak berubah = 304
+        // Revalidasi ke server (Pages max-age=600) agar berkas antarversi tidak tercampur (304 bila tetap).
         const res = await fetch(CORE_URL + name, { cache: 'no-cache' });
         if (!res.ok) throw new Error(`missing ${name}`);
         return [name, await res.text()] as const;

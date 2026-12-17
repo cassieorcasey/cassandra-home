@@ -112,7 +112,6 @@ export function useVoice(input: RefObject<HTMLTextAreaElement | null>, setText: 
     try {
       localStorage.setItem(LANG_KEY, next);
     } catch {
-      /* tetap berlaku selama jendela terbuka */
     }
   }
 
@@ -181,7 +180,6 @@ export function useVoice(input: RefObject<HTMLTextAreaElement | null>, setText: 
         copyTimer.current = window.setTimeout(() => setCopied(false), 2000);
       },
       () => {
-        /* fallback: pengguna tetap bisa menyalin manual dari textarea */
       },
     );
   }

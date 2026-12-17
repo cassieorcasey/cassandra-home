@@ -16,7 +16,6 @@ const PROD_SOURCE_FILES = Object.entries(ALL_SOURCE_FILES).filter(
   ([path]) => !path.endsWith('.test.ts') && !path.endsWith('.test.tsx'),
 );
 
-/** Hapus komentar baris & blok sederhana supaya contoh di docstring tidak memicu false positive. */
 function stripComments(source: string): string {
   return source
     .replace(/\/\*[\s\S]*?\*\//g, '')
@@ -65,7 +64,6 @@ describe('localStorage key prefix contract (tools.<id>.)', () => {
     for (const [path, raw] of PROD_SOURCE_FILES) {
       const code = stripComments(raw);
 
-      // 1. Every *_KEY string literal declaration must be a valid storage key.
       for (const m of code.matchAll(/\b[A-Z0-9_]+_KEY\b(?:\s*:\s*[^=]+)?\s*=\s*(['"`])([^'"`]+)\1/g)) {
         const key = m[2];
         if (!isValidStorageKey(key)) {
@@ -73,7 +71,6 @@ describe('localStorage key prefix contract (tools.<id>.)', () => {
         }
       }
 
-      // 2. Every localStorage.(getItem|setItem|removeItem)(arg) call must pass a valid literal or *_KEY constant.
       for (const m of code.matchAll(/\blocalStorage\.(?:getItem|setItem|removeItem)\s*\(\s*([^,)]+)/g)) {
         const arg = m[1].trim();
         const lit = /^(['"`])([^'"`]+)\1$/.exec(arg);
@@ -86,7 +83,6 @@ describe('localStorage key prefix contract (tools.<id>.)', () => {
         }
       }
 
-      // 3. Only src/tools/ may touch localStorage, and Chop must stay storage-free.
       const touchesLocalStorage = /\b(?:(?:window|globalThis|self)\s*\.\s*localStorage\b|localStorage\s*(?:\?\.|\.|\[))/.test(code);
       if (touchesLocalStorage) {
         if (!path.startsWith('./')) {

@@ -6,21 +6,15 @@ import { useReportWorkerStatus } from './workerStatusBus';
 
 const CHIPS = ['lowercase', 'uppercase', 'digits', 'symbols'] as const;
 
-/** Pilihan bahasa tersimpan; bila belum ada, ikuti bahasa browser seperti demo LocalKey. */
 function savedLang(): Lang {
   try {
     const l = localStorage.getItem(LANG_KEY);
     if (l === 'en' || l === 'id') return l;
   } catch {
-    /* penyimpanan diblokir: pakai bahasa browser */
   }
   return pickLang(navigator.language);
 }
 
-/**
- * LocalKey sebagai tool native di jendela Tools (gaya tool cutefish). Password dibuat oleh
- * random_password Python asli LocalKey di worker; di sini hanya opsi dan tampilan.
- */
 export function LocalKeyTool({ presetId }: { presetId?: string } = {}) {
   const status = useSyncExternalStore(subscribeEngine, engineStatus);
   useReportWorkerStatus('localkey', status, retryEngine);
@@ -36,7 +30,6 @@ export function LocalKeyTool({ presetId }: { presetId?: string } = {}) {
       symbols: Boolean(preset.params.symbols ?? DEFAULTS.symbols),
     };
   });
-  // teks kolom panjang boleh kosong sementara diketik; nilainya dijepit saat dipakai
   const [lenText, setLenText] = useState(() => String(opts.length));
   const [nonce, setNonce] = useState(0);
   const [out, setOut] = useState<{ result: KeyResult | null; failed: boolean }>({ result: null, failed: false });
@@ -48,7 +41,6 @@ export function LocalKeyTool({ presetId }: { presetId?: string } = {}) {
     try {
       localStorage.setItem(LANG_KEY, l);
     } catch {
-      /* tidak tersimpan: tetap berlaku untuk kunjungan ini */
     }
   };
   const latest = useRef(0);
@@ -86,7 +78,6 @@ export function LocalKeyTool({ presetId }: { presetId?: string } = {}) {
       await navigator.clipboard.writeText(out.result!.value);
       setCopied(true);
     } catch {
-      /* clipboard ditolak browser: biarkan, password tetap terlihat untuk disalin manual */
     }
   };
 

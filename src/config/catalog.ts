@@ -1,8 +1,3 @@
-/**
- * Single source of truth untuk katalog proyek, preset parameter, folder tematik,
- * potongan kode, dan catatan editorial di cskarpathy (mode Editorial '/' & Sandbox OS '/tools/').
- */
-
 export type FolderId = 'models' | 'math' | 'notes' | 'utilities';
 export type WorkspaceFolderId = 'projects' | 'tools' | 'models';
 export type CatalogTag = 'All' | 'Models' | 'Math' | 'Systems' | 'Security';

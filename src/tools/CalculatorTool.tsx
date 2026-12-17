@@ -5,14 +5,11 @@ import { calcEngineStatus, ensureCalcEngine, evaluateExpr, retryCalcEngine, subs
 import { useReportWorkerStatus } from './workerStatusBus';
 
 type Action = KeyId | 'back' | 'enter' | 'clear' | 'paren';
-/** baris terakhir yang di-Enter; satu-satunya "riwayat" di tampilan ini */
 interface Last {
   expr: string;
   display: string;
-  /** nilai penuh; yang disisipkan saat hasil diklik */
   value: number;
 }
-/** hasil langsung untuk teks, sudut dan ans tertentu (dipakai hanya bila ketiganya masih sama) */
 interface Live {
   text: string;
   angle: Angle;
@@ -20,9 +17,7 @@ interface Live {
   display: string;
 }
 
-// keypad utama 4 kolom seperti kalkulator Pixel
 const MAIN: Action[] = ['clear', 'paren', 'percent', 'divide', 'd7', 'd8', 'd9', 'times', 'd4', 'd5', 'd6', 'minus', 'd1', 'd2', 'd3', 'plus', 'd0', 'dot', 'back', 'enter'];
-// baris ilmiah yang selalu tampil, lalu panel yang dibuka dengan ⌄ (semua fungsi lainnya)
 const SCI_ROW: Action[] = ['sqrt', 'pi', 'power', 'fact'];
 const SCI_PANEL: Action[] = ['sin', 'cos', 'tan', 'ln', 'log', 'asin', 'acos', 'atan', 'expE', 'e', 'abs', 'root', 'round', 'ans', 'comma', 'mean', 'stdev', 'stdevp', 'nPr', 'nCr'];
 const ACTIONS: Record<'back' | 'enter' | 'clear' | 'paren', { label: string; aria: string }> = {
@@ -31,18 +26,16 @@ const ACTIONS: Record<'back' | 'enter' | 'clear' | 'paren', { label: string; ari
   clear: { label: 'AC', aria: 'Hapus semua' },
   paren: { label: '()', aria: 'Kurung buka atau tutup' },
 };
-// label gaya Pixel untuk tombol yang di keypad Desmos berlabel lain
 const LABELS: Partial<Record<KeyId, string>> = { power: '^' };
 
 function savedAngle(): Angle {
   try {
     return parseAngle(localStorage.getItem(ANGLE_KEY));
   } catch {
-    return 'deg'; // penyimpanan diblokir
+    return 'deg';
   }
 }
 
-/** peran tonal Material: angka, operator, tombol bantu, AC, =, dan fungsi ilmiah */
 const kindOf = (a: Action) =>
   a === 'enter'
     ? 'enter'
@@ -58,12 +51,6 @@ const kindOf = (a: Action) =>
               ? 'aux'
               : 'fn';
 
-/**
- * Calculator sebagai tool native di jendela Tools, bergaya kalkulator Pixel (Material You):
- * keypad pil 4 kolom, baris ilmiah yang bisa dibuka, hasil langsung tampil selagi mengetik,
- * `=` memindahkannya ke baris terakhir di atas. Ekspresi dihitung inti Python
- * cassieorcasey/calculator di worker.
- */
 export function CalculatorTool({ presetId }: { presetId?: string } = {}) {
   const status = useSyncExternalStore(subscribeCalcEngine, calcEngineStatus);
   useReportWorkerStatus('calculator', status, retryCalcEngine);
@@ -84,18 +71,15 @@ export function CalculatorTool({ presetId }: { presetId?: string } = {}) {
         : savedAngle(),
   );
   const inputRef = useRef<HTMLInputElement>(null);
-  // kursor yang dipasang setelah teks baru di-commit
   const caretNext = useRef<number | null>(null);
   const latest = useRef(0);
   const liveSeq = useRef(0);
-  // teks terkini untuk jawaban yang tiba belakangan (disinkronkan setiap commit)
   const textNow = useRef(text);
   useLayoutEffect(() => {
     textNow.current = text;
   });
 
   useEffect(() => ensureCalcEngine(), []);
-  // fokus awal di kolom masukan (jendela tidak memfokus tombol tutup untuk tool ini)
   useEffect(() => inputRef.current?.focus({ preventScroll: true }), []);
 
   useLayoutEffect(() => {
@@ -105,7 +89,6 @@ export function CalculatorTool({ presetId }: { presetId?: string } = {}) {
     inputRef.current?.setSelectionRange(p, p);
   });
 
-  // hasil langsung: setiap perubahan teks/sudut/ans dihitung; galat tidak ditampilkan selagi mengetik
   useEffect(() => {
     if (!text.trim() || status !== 'ready') return;
     const id = ++liveSeq.current;
@@ -120,7 +103,6 @@ export function CalculatorTool({ presetId }: { presetId?: string } = {}) {
     try {
       localStorage.setItem(ANGLE_KEY, a);
     } catch {
-      /* tidak tersimpan: tetap berlaku untuk kunjungan ini */
     }
   };
 
@@ -159,7 +141,7 @@ export function CalculatorTool({ presetId }: { presetId?: string } = {}) {
   };
 
   const clearAll = () => {
-    latest.current++; // jawaban yang masih di jalan diabaikan
+    latest.current++;
     setText('');
     setLast(null);
     setAns(null);

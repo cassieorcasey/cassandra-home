@@ -80,7 +80,6 @@ const save = (key: string, value: unknown) => {
   const s = storage();
   return s ? writeKey(s, key, value) : false;
 };
-// draft composer tersimpan; rusak atau tak terbaca menjadi kosong
 function loadDraft() {
   try {
     return parseDraft(storage()?.getItem(DRAFT_KEY) ?? null);
@@ -99,12 +98,6 @@ interface Snack {
   action?: { label: string; run(): void };
 }
 
-/**
- * IdeaVault sebagai tool native di jendela Tools, bergaya Google Keep (Material 3, seed mist blue):
- * composer di atas, chip filter, papan kartu tonal, extended FAB "Ubah N ide", sheet detail.
- * Ide disimpan langsung di localStorage tanpa menunggu Python; Python (inti
- * cassieorcasey/ideavault di worker) hanya dipakai saat mengubah ide jadi markdown.
- */
 export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
   const status = useSyncExternalStore(subscribeIdeaEngine, ideaEngineStatus);
   useReportWorkerStatus('ideavault', status, retryIdeaEngine);
@@ -123,14 +116,12 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
   const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
   const [fabSmall, setFabSmall] = useState(false);
   const [now, setNow] = useState(() => new Date());
-  // unggah .md: menu File/Folder, lalu lembar ringkasan sebelum disimpan
   const [uploadMenu, setUploadMenu] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importSheet, setImportSheet] = useState<{ plan: ImportPlan; closing: boolean } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const uploadRef = useRef<HTMLDivElement>(null);
-  // browser tanpa pemilih folder: pilihan Folder disembunyikan
   const canPickFolder = typeof HTMLInputElement !== 'undefined' && 'webkitdirectory' in HTMLInputElement.prototype;
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -141,15 +132,13 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
   const snackSeq = useRef(0);
   const draftTimerRef = useRef<number | null>(null);
   const snackTimerRef = useRef<number | null>(null);
-  // daftar terkini untuk aksi yang berjalan setelah animasi atau dari snackbar (selalu disinkronkan di mutator)
   const inboxRef = useRef(inbox);
   const vaultRef = useRef(vault);
   const textRef = useRef(text);
-  // isi penyimpanan yang terakhir dikenal tab ini: dasar penggabungan dengan tab lain (review I1)
+  // Snapshot terakhir tab ini untuk 3-way merge lintas tab.
   const prevInbox = useRef(inbox);
   const prevVault = useRef(vault);
 
-  // P1: draft disimpan 300 ms setelah berhenti mengetik, dan seketika saat jendela ditutup/pagehide
   const updateText = useCallback((value: string) => {
     textRef.current = value;
     setText(value);
@@ -163,15 +152,12 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
   const voice = useVoice(inputRef, updateText, inactive || !!sheet || !!importSheet || uploadMenu);
 
   useEffect(() => ensureIdeaEngine(), []);
-  // fokus awal di composer (jendela tidak memfokus tombol tutup untuk tool ini)
-  // kursor di akhir draft yang dipulihkan, supaya ketikan berikutnya melanjutkan teks
   useEffect(() => {
     const ta = inputRef.current;
     if (!ta) return;
     ta.focus({ preventScroll: true });
     ta.setSelectionRange(ta.value.length, ta.value.length);
   }, []);
-  // waktu relatif di kartu diperbarui tiap menit
   useEffect(() => {
     const t = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(t);
@@ -197,7 +183,6 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     };
   }, []);
 
-  // tab lain menulis inbox atau vault: tampilan ini ikut diperbarui (review I1)
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       const s = storage();
@@ -220,7 +205,6 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  // composer tumbuh mengikuti isi sampai 6 baris (lalu menggulir, batasnya di CSS)
   useLayoutEffect(() => {
     const ta = inputRef.current;
     if (!ta) return;
@@ -228,7 +212,6 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     ta.style.height = `${ta.scrollHeight}px`;
   }, [text]);
 
-  // P8: keyboard ponsel muncul, composer yang sedang dipakai tetap terlihat
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
@@ -239,7 +222,6 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     return () => vv.removeEventListener('resize', keep);
   }, []);
 
-  // P7: satu snackbar pada satu waktu; dengan aksi 5 detik, info 3 detik
   const dismissSnack = useCallback(() => {
     if (snackTimerRef.current !== null) {
       window.clearTimeout(snackTimerRef.current);
@@ -262,7 +244,6 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
   // teks yang sama diumumkan ulang: spasi tak terlihat berganti-ganti
   const say = useCallback((msg: string) => setAnnounce((prev) => (prev === msg ? `${msg} ` : msg)), []);
 
-  // tulis setelah digabung dengan isi penyimpanan sekarang, supaya ide dari tab lain tidak tertimpa
   function mergedInbox(next: Idea[]) {
     const s = storage();
     const stored = s ? tryReadKey(s, INBOX_KEY, isIdea) : null;
@@ -294,7 +275,6 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
   const items = boardItems(inbox, vault, filter);
   const pending = pendingCount(inbox);
 
-  // suntingan yang belum disimpan menahan sheet tetap terbuka (×, Esc, scrim, seret turun)
   const dirtyRef = useRef(false);
   const [dirty, setDirty] = useState(false);
   const [held, setHeld] = useState(0);
@@ -312,7 +292,6 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
   }, []);
   const sheetExited = useCallback(() => {
     setSheet(null);
-    // fokus kembali ke kartu asal; bila kartunya sudah dihapus, ke composer
     const key = opener.current;
     opener.current = null;
     requestAnimationFrame(() => {
@@ -321,7 +300,6 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     });
   }, []);
 
-  // P9: Esc menutup sheet dulu dan tidak diteruskan ke penutup jendela Tools (Review Focus 6)
   // selama sheet masih beranimasi keluar, Esc kedua ditelan supaya jendela tidak ikut tertutup
   const escMode = escAction(sheet ? { closing: sheet.closing, dirty } : null);
   useEffect(() => {
@@ -343,7 +321,6 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     const next = addIdea(inboxRef.current, text, new Date());
     if (next === inboxRef.current) return;
     markFresh([next[0].id]);
-    // ide tetap hidup di memori walau gagal disimpan; kolom tidak dikosongkan supaya teksnya tidak hilang
     if (commitInbox(next)) {
       if (draftTimerRef.current !== null) {
         window.clearTimeout(draftTimerRef.current);
@@ -368,7 +345,6 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     );
     setConverting(false);
     if (!r.ok || r.notes.length !== batch.length) {
-      // inbox tidak diubah sama sekali (Review Focus 5)
       setConvertFailed(true);
       return;
     }
@@ -378,7 +354,7 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     const nextInbox = mergedInbox(next.inbox);
     const nextVault = mergedVault(next.vault);
     const s = storage();
-    // vault dulu; bila vault gagal disimpan, tidak ada yang berubah (review C1)
+    // Tulis vault dulu baru inbox agar kegagalan di tengah tidak menghilangkan ide.
     const saved = s ? persistConversion(s, nextInbox, nextVault) : 'inbox-failed';
     if (saved === 'vault-failed') {
       showSnack(STORAGE_FAIL);
@@ -404,9 +380,6 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     } else if (status === 'ready') void convert();
   }
 
-  // ---- unggah .md ----
-
-  // menu Unggah: tertutup oleh ketukan di luar menu atau Esc (Esc tidak menutup jendela Tools)
   useEffect(() => {
     if (!uploadMenu) return;
     uploadRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
@@ -433,7 +406,6 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     const picked = list ? [...list] : [];
     if (!picked.length || importing) return;
     setImporting(true);
-    // file yang gagal dibaca tidak dikirim ke Python dan tercatat 'tidak terbaca'
     const read = await Promise.all(
       picked.map(async (f): Promise<{ file: ImportFile; ok: boolean }> => {
         const file = { name: f.name, text: '', modified: localStamp(new Date(f.lastModified)) };
@@ -469,7 +441,6 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
   }, []);
 
   function saveImport(plan: ImportPlan) {
-    // gagal simpan: vault di memori dikembalikan, pesan galat lewat snackbar
     if (!commitOrRevert(commitVault, vaultRef, setVault, applyImport(vaultRef.current, plan))) return;
     markFresh(plan.notes.map((n) => n.id));
     const msg = importSummary(plan);
@@ -478,7 +449,6 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     closeImport();
   }
 
-  // P4: kartu yang dihapus menutup 220 ms (reduced motion: pudar 120 ms; lite: langsung)
   function animateOut(key: string, done: () => void) {
     const el = boardRef.current?.querySelector<HTMLElement>(`[data-key="${key}"]`);
     if (!el || lite || typeof el.animate !== 'function') return done();
@@ -496,7 +466,6 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
 
   function remove(item: BoardItem) {
     const key = keyOf(item);
-    // kartu asal ikut dihapus: fokus kembali ke composer, bukan ke kartu yang sedang menghilang
     opener.current = null;
     closeSheet();
     animateOut(key, () => {
@@ -553,15 +522,11 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     say(`${name} diunduh`);
   }
 
-  // ---- edit ----
-
-  /** Sheet yang sedang menampilkan kartu `key` ikut memakai isi terbarunya. */
   function showInSheet(key: string, item: BoardItem) {
     setSheet((s) => (s && keyOf(s.view.item) === key ? { ...s, view: { kind: 'card', item } } : s));
   }
   const GONE = 'Kartu ini sudah tidak ada (dihapus atau diubah di tab lain)';
 
-  /** Simpan daftar baru; bila penyimpanan gagal, memori dikembalikan supaya tetap sama dengan yang tersimpan. */
   function commitOrRevert<T>(commit: (next: T[]) => boolean, ref: { current: T[] }, set: (list: T[]) => void, next: T[]) {
     const prev = ref.current;
     if (commit(next)) return true;
@@ -618,7 +583,6 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     return 'saved';
   }
 
-  // P4: FAB menyusut jadi ikon saat papan digulir turun, melebar lagi saat digulir naik
   function onBoardScroll(e: React.UIEvent<HTMLDivElement>) {
     const top = e.currentTarget.scrollTop;
     const d = top - lastTop.current;
@@ -659,7 +623,6 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
             enterKeyHint="enter"
             onChange={(e) => updateText(e.target.value)}
             onKeyDown={(e) => {
-              // P2: Enter mengirim hanya dengan pointer halus; di layar sentuh Enter = baris baru
               const fine = window.matchMedia('(pointer: fine)').matches;
               if (shouldSubmit({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing, keyCode: e.nativeEvent.keyCode }, fine)) {
                 e.preventDefault();

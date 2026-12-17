@@ -8,62 +8,38 @@ import { clampDrag, resizeBounds, type Rect, type ResizeEdge } from './windows';
 const EDGES: ResizeEdge[] = ['e', 'w', 's', 'se', 'sw'];
 type Gesture = { kind: 'move' | ResizeEdge; id: number; x0: number; y0: number; px: number; py: number; start: Rect; last: Rect; raf: number };
 
-/*
- * Buka/tutup jendela meniru window-manager.js di desktop cutefish, dengan Web Animations API
- * (transform + opacity berjalan di compositor, tetap mulus walau thread utama sibuk):
- * - buka: transform-origin 0 0, dari kotak ikon (translate + scale, opacity 0.2) ke ukuran penuh,
- *   280 ms cubic-bezier(0.16, 1, 0.3, 1);
- * - selama tumbuh, isi jendela belum tampil: permukaan polos dengan ikon tool di tengah (splash),
- *   yang memudar keluar menjelang akhir tumbuh sehingga isi terungkap (isi tidak tampak gepeng);
- * - tutup: transform-origin tengah, scale 0.85 + opacity 0, 220 ms kurva yang sama.
- */
 export const WIN_OPEN_MS = 280;
 const WIN_CLOSE_MS = 220;
 const WIN_EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const FADE_MS = 120;
-/** splash memudar keluar menjelang akhir tumbuh */
 const SPLASH_OUT = { delay: 220, duration: 180 };
 
 interface Props {
   id: string;
   title: string;
-  /** ikon tool, tampil di tengah jendela selama jendela tumbuh */
   icon: React.ReactNode;
-  /** ikon kecil di titlebar */
   titleIcon?: React.ReactNode;
-  /** status worker/runtime untuk WorkerStatusPill */
   workerStatus?: WorkerState;
   onRetryWorker?: () => void;
-  /** preset pilihan di titlebar */
   presets?: readonly PresetDef[];
   activePresetId?: string;
   onSelectPreset?: (presetId: string) => void;
   onReset?: () => void;
-  /** jendela diminimalkan ke dock tanpa unmount state internal */
   minimized?: boolean;
   onMinimize?: () => void;
-  /** kotak akhir jendela (windowRect) */
   rect: Rect;
-  /** kotak ikon asal (koordinat layar); jendela tumbuh dari sini */
   origin: Rect | null;
-  /** pergeseran lapisan zona saat jendela dipasang: `rect` berada di koordinat lapisan, `origin` di layar */
   stageX: number;
   reduced: boolean;
   inert: boolean;
-  /** induk sudah menutup jendela ini: jalankan animasi tutup lalu `onExited` */
   closing: boolean;
   onClose: () => void;
   onExited: () => void;
-  /** fokus awal diurus isi jendela sendiri (mis. kolom cari Projects) */
   focusClose?: boolean;
-  /** urutan tumpuk di dalam lapisan jendela (makin besar makin depan) */
   z: number;
-  /** ukuran layar, untuk menjepit seretan */
   vp: { w: number; h: number };
-  /** desktop: bisa diseret dari kepala dan diubah ukurannya dari tepi/sudut */
   movable: boolean;
   onFront: () => void;
-  /** seretan/resize selesai: kotak baru disimpan induk (customBounds cutefish) */
   onBounds: (r: Rect) => void;
   children: React.ReactNode;
 }
@@ -124,7 +100,6 @@ export function ToolWindow({
       el.style.transformOrigin = '';
     };
     const icon = splash.firstElementChild;
-    // mode lite: tanpa skala dekoratif ikon, cukup pudar
     if (icon && document.documentElement.dataset.perf !== 'lite') {
       icon.animate([{ transform: 'scale(0.7)' }, { transform: 'scale(1)' }], { duration: WIN_OPEN_MS, easing: WIN_EASE });
     }
@@ -135,14 +110,13 @@ export function ToolWindow({
     };
   });
 
-  // buka: sebelum paint, supaya frame pertama sudah di kotak ikon (dipasang sekali; resize tidak memutar ulang)
   useLayoutEffect(() => {
     playOpen();
   }, []);
 
   const notifyExited = useEffectEvent(onExited);
 
-  // tutup: mengecil di tempat lalu dilepas; cadangan waktu bila onfinish telat (thread sibuk)
+  // Fallback bila main thread sibuk dan onfinish WAAPI tertunda.
   useEffect(() => {
     if (!closing) return;
     const el = elRef.current!;
@@ -168,7 +142,6 @@ export function ToolWindow({
     return () => window.clearTimeout(t);
   }, [closing, reduced]);
 
-  // seret & resize: langsung ke style (satu rAF per frame), React baru diberi tahu saat dilepas
   const gesture = useRef<Gesture | null>(null);
   const place = (r: Rect) => {
     const st = elRef.current!.style;

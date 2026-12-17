@@ -1,27 +1,18 @@
-/*
- * Gerak ikon saat disentuh/hover: ikon di dalam tombol/tautan yang baru dimasuki mouse, atau yang
- * ditekan/diketuk, diberi kelas `is-poked` selama POKE_MS. Gerakannya sendiri ada di tools.css
- * (keyframes per `data-glyph`). Satu listener terdelegasi, tanpa state React.
- */
-
 /** Sedikit lebih lama dari gerak terpanjang di CSS (560 ms + jeda bilah Projects). */
 export const POKE_MS = 640;
 
 export interface PokeInput {
   type: string;
   pointerType: string;
-  /** pointerover: penunjuk datang dari luar elemen interaktif (bukan pindah antar-anaknya) */
   entering: boolean;
 }
 
-/** Mouse/pen memicu saat masuk (hover); semua jenis pointer memicu saat ditekan. */
 export function shouldPoke({ type, pointerType, entering }: PokeInput): boolean {
   if (type === 'pointerdown') return true;
   if (type === 'pointerover') return entering && pointerType !== 'touch';
   return false;
 }
 
-/** Pasang listener di `root`; kembalikan fungsi pelepas. Reduced motion: tidak memasang apa pun. */
 export function installPoke(root: Document = document): () => void {
   const view = root.defaultView;
   if (!view || view.matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {};

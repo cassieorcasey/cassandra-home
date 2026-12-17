@@ -56,8 +56,6 @@ const STAGE_ITEMS: Record<StageToolId, StageMeta> = {
   },
 };
 
-/* ============ Interactive Explorable Number (Click, Drag, Arrow Keys) ============ */
-
 interface InlineScrubProps {
   value: number;
   min: number;
@@ -144,8 +142,6 @@ function InlineScrubNumber({
     </button>
   );
 }
-
-/* ============ LocalKey Two-Way Stage ============ */
 
 const CHAR_SETS = {
   upper: 'ABCDEFGHJKLMNPQRSTUVWXYZ',
@@ -348,8 +344,6 @@ function LocalKeyStage({ presetId }: { presetId?: string }) {
   );
 }
 
-/* ============ IdeaVault Two-Way Stage ============ */
-
 interface IdeaPreset {
   id: string;
   label: string;
@@ -492,8 +486,6 @@ function IdeaVaultStage({ presetId }: { presetId?: string }) {
     </div>
   );
 }
-
-/* ============ Vertex Two-Way Stage ============ */
 
 const VERTEX_CAPACITY = 100;
 const VERTEX_MIN_PRICE = 40;
@@ -727,8 +719,6 @@ function VertexStage({ presetId }: { presetId?: string }) {
     </div>
   );
 }
-
-/* ============ Book-Sheet Showcase Container ============ */
 
 export function InteractiveLab({ activeTool, reduced, onSelectTool, onOpenNote }: Props) {
   const tabRefs = useRef<Partial<Record<StageToolId, HTMLButtonElement | null>>>({});

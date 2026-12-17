@@ -1,8 +1,3 @@
-/*
- * Calculator di Tools: aturan keypad di sisi TypeScript. Hitungannya dilakukan inti Python
- * cassieorcasey/calculator lewat Pyodide di worker; berkas ini hanya menyusun teks masukan.
- */
-
 import { toolStorageKey } from './storage';
 
 export type CalcErrorCode = 'syntax' | 'domain' | 'too_big' | 'no_ans' | 'other';
@@ -15,23 +10,18 @@ export const MESSAGES: Record<CalcErrorCode, string> = {
   other: 'Something went wrong.',
 };
 
-/** Inti Python yang diterbitkan GitHub Pages repo calculator (satu origin dengan Tools). */
 export const CORE_URL = 'https://cassieorcasey.github.io/calculator/py/calculator/';
 export const CORE_FILES = ['__init__.py', 'parser.py', 'evaluate.py'] as const;
 
 export const ANGLE_KEY = toolStorageKey('calculator', 'angle');
-/** Sama dengan MAX_LENGTH di parser.py. */
 export const MAX_INPUT = 200;
 
 export type Angle = 'deg' | 'rad';
 export const parseAngle = (v: string | null): Angle => (v === 'rad' ? 'rad' : 'deg');
 
 interface Key {
-  /** teks di tombol */
   label: string;
-  /** nama tombol untuk pembaca layar */
   aria: string;
-  /** disisipkan sebelum dan sesudah kursor */
   before: string;
   after: string;
 }
@@ -94,13 +84,11 @@ export interface Edit {
   caret: number;
 }
 
-/** Sisipkan tombol di kursor (mengganti seleksi); kursor berhenti di antara `before` dan `after`. */
 export function insertKey(text: string, caret: number, selEnd: number, key: KeyId): Edit {
   const { before, after } = KEYS[key];
   return insertPair(text, caret, selEnd, before, after);
 }
 
-/** Sisipkan teks bebas (mis. hasil dari riwayat) di kursor. */
 export const insertText = (text: string, caret: number, selEnd: number, s: string): Edit => insertPair(text, caret, selEnd, s, '');
 
 /**
@@ -113,7 +101,6 @@ export function toInput(display: string): string {
   return display.startsWith('-') ? `(${display})` : display;
 }
 
-/** Nilai penuh sebuah jawaban (bukan 12 digit tampilan) sebagai masukan, mis. untuk riwayat. */
 export const fullInput = (value: number): string => toInput(String(value));
 
 function insertPair(text: string, caret: number, selEnd: number, before: string, after: string): Edit {
@@ -124,10 +111,8 @@ function insertPair(text: string, caret: number, selEnd: number, before: string,
   return { text: next, caret: a + before.length };
 }
 
-// nama fungsi + kurung bukanya dihapus sekaligus (`sin(` ← satu tekan)
 const FN_OPEN = /(?:asin|acos|atan|sin|cos|tan|sqrt|root|exp|ln|log|abs|round|mean|stdevp|stdev|nPr|nCr|√)\($/;
 
-/** Hapus seleksi, atau satu langkah ke kiri dari kursor. */
 export function deleteBack(text: string, caret: number, selEnd: number): Edit {
   const a = Math.min(caret, selEnd);
   const b = Math.max(caret, selEnd);
@@ -135,18 +120,12 @@ export function deleteBack(text: string, caret: number, selEnd: number): Edit {
   if (a === 0) return { text, caret: 0 };
   const m = FN_OPEN.exec(text.slice(0, a));
   const from = m ? m.index : a - 1;
-  // fungsi/kurung yang masih kosong hilang seluruhnya, termasuk `)`, `,)` atau `)/()` sisa tombolnya
   const opens = !!m || text[a - 1] === '(';
   const rest = opens ? /^(?:\)\/\(\)|,?\))/.exec(text.slice(a)) : null;
   const to = a + (rest ? rest[0].length : 0);
   return { text: text.slice(0, from) + text.slice(to), caret: from };
 }
 
-/**
- * Tombol `()` pintar seperti kalkulator Pixel: menutup kurung bila ada yang masih terbuka
- * dan karakter sebelum kursor mengakhiri sebuah nilai (angka, `)`, π, e, `ans`, `!`, `%`);
- * selain itu membuka kurung.
- */
 export function smartParen(text: string, caret: number): 'lparen' | 'rparen' {
   const before = text.slice(0, caret);
   let open = 0;

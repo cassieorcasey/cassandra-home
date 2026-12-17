@@ -38,7 +38,6 @@ function CopyBlock({ text }: { text: string }) {
   );
 }
 
-/** Halaman detail project di panel Projects. */
 export function ProjectDetail({
   project,
   onBack,
@@ -46,10 +45,8 @@ export function ProjectDetail({
 }: {
   project: Project;
   onBack: () => void;
-  /** jalankan tool di jendela desktop; `from` = kotak tombol (asal animasi tumbuh) */
   onRun: (id: Runnable['id'], from: Rect) => void;
 }) {
-  // tool yang ada di folder Tools bisa dijalankan di sini walau tanpa demo web sendiri
   const runId = isRunnable(project.id) ? project.id : null;
   const [platform, setPlatform] = useState<Platform>(runId || project.demoUrl ? 'web' : 'unix');
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);

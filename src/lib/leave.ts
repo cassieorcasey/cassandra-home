@@ -1,8 +1,6 @@
-/** Seperti landing.js cutefish: halaman memudar dulu (body.page-is-exiting, 240 ms), pindah setelah 220 ms. */
 const EXIT_MS = 220;
 let leaving = false;
 
-/** Pindah halaman dengan fade-out ala cutefish (reduced motion: langsung). Dipakai Home → Tools dan sebaliknya. */
 export function leaveTo(url: string, reduced: boolean) {
   if (leaving) return;
   leaving = true;

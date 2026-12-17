@@ -1,9 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-/**
- * `true` setelah probe di main.tsx menandai perangkat lambat (`<html data-perf="lite">`).
- * Tanda itu dipasang ±1 detik setelah render pertama, jadi diamati, bukan dibaca sekali.
- */
+// data-perf="lite" dipasang ±1 dtk setelah render pertama, jadi harus diamati.
 const read = () => document.documentElement.dataset.perf === 'lite';
 function subscribe(onChange: () => void) {
   const mo = new MutationObserver(onChange);

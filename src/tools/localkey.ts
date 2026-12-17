@@ -1,8 +1,3 @@
-/*
- * LocalKey di Tools: aturan di sisi TypeScript. Password tetap dibuat oleh Python asli LocalKey
- * (random_password) lewat Pyodide di worker; berkas ini hanya meniru validasi bridge.js demo web.
- */
-
 import { toolStorageKey } from './storage';
 
 export interface Options {
@@ -29,13 +24,10 @@ export const LENGTH_MAX = 64;
 
 export const LANG_KEY = toolStorageKey('localkey', 'lang');
 
-/** Versi Pyodide yang sama dengan demo web LocalKey. */
 export const PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';
-/** Inti Python yang diterbitkan demo (satu origin dengan Tools). */
 export const CORE_URL = 'https://cassieorcasey.github.io/localkey/py/localkey/';
 export const CORE_FILES = ['__init__.py', 'entropy.py', 'generators.py'] as const;
 
-/** Sama dengan bridge.js: dicek di sini supaya pesan galat bisa ditulis tanpa membaca teks Python. */
 export function validate(o: Options): 'noClass' | 'lengthTooShort' | null {
   const classes = [o.lowercase, o.uppercase, o.digits, o.symbols].filter(Boolean).length;
   if (classes === 0) return 'noClass';
@@ -46,13 +38,10 @@ export function validate(o: Options): 'noClass' | 'lengthTooShort' | null {
 export const clampLength = (n: number) => (Number.isFinite(n) ? Math.min(LENGTH_MAX, Math.max(LENGTH_MIN, Math.trunc(n))) : DEFAULTS.length);
 
 const STRENGTH: Record<string, Strength> = { lemah: 'weak', cukup: 'fair', kuat: 'strong' };
-/** Label kekuatan dari entropy.strength_label (bahasa Indonesia) ke teks UI. */
 export const strengthEn = (label: string): Strength => STRENGTH[label] ?? 'weak';
 
-// ---- bahasa: EN/ID, teks Indonesia diambil dari web/i18n.js demo LocalKey ----
 export type Lang = 'en' | 'id';
 
-/** Sama dengan pickLanguage demo: browser berbahasa Indonesia → ID, selain itu EN. */
 export const pickLang = (navLang: string | undefined): Lang => (navLang?.toLowerCase().startsWith('id') ? 'id' : 'en');
 
 const EN = {

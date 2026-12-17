@@ -164,9 +164,8 @@ describe('crc32 and buildStoredZip', () => {
     const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
     const dec = new TextDecoder();
 
-    // First local header
     expect(view.getUint32(0, true)).toBe(0x04034b50);
-    expect(view.getUint16(8, true)).toBe(0); // STORE
+    expect(view.getUint16(8, true)).toBe(0);
     expect(view.getUint32(14, true)).toBe(crc32(a));
     expect(view.getUint32(18, true)).toBe(a.length);
     const name1Len = view.getUint16(26, true);
@@ -175,7 +174,6 @@ describe('crc32 and buildStoredZip', () => {
     const data1Start = 30 + name1Len;
     expect(dec.decode(zip.subarray(data1Start, data1Start + a.length))).toBe('RIFF-a');
 
-    // Second local header (deduplicated)
     const secondOffset = data1Start + a.length;
     expect(view.getUint32(secondOffset, true)).toBe(0x04034b50);
     expect(view.getUint32(secondOffset + 14, true)).toBe(crc32(b));
@@ -183,7 +181,6 @@ describe('crc32 and buildStoredZip', () => {
     const name2 = dec.decode(zip.subarray(secondOffset + 30, secondOffset + 30 + name2Len));
     expect(name2).toBe('PHOTO (1).webp');
 
-    // End of central directory
     const eocdOffset = zip.length - 22;
     expect(view.getUint32(eocdOffset, true)).toBe(0x06054b50);
     expect(view.getUint16(eocdOffset + 8, true)).toBe(2);

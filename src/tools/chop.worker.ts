@@ -1,8 +1,3 @@
-/*
- * Python asli Chop (processor.py) di Pyodide + Pillow, berjalan di Web Worker terpisah
- * supaya animasi jendela di thread utama tetap mulus. Memproses antrean per file di MemFS,
- * menghapus file sementara di blok finally, dan mengirim hasil WebP lewat Transferable ArrayBuffer.
- */
 import { outputWebpName, type WatermarkMode } from './chop';
 import fontUrl from './chop/PlusJakartaSans-SemiBold.ttf?url';
 import processorSource from './chop/processor.py?raw';

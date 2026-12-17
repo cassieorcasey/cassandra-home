@@ -6,13 +6,11 @@ import { absolutize } from './readme';
 
 type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; html: string };
 
-/** Batas waktu memuat README: koneksi yang macet berakhir di pesan galat, bukan kerangka selamanya. */
 const README_TIMEOUT_MS = 10000;
 
 function render(md: string, p: Project) {
   const html = new Marked({ gfm: true }).parse(md, { async: false });
-  // satu lintasan sanitasi: tautan/gambar relatif (markdown maupun HTML mentah) diarahkan ke GitHub,
-  // tautan keluar dibuka di tab baru; tanpa parse ulang setelah sanitasi
+  // Satu lintasan DOMPurify: absolutkan tautan relatif tanpa parse ulang.
   const hook = (node: Element) => {
     if (node.tagName === 'A' && node.hasAttribute('href')) {
       const href = absolutize(node.getAttribute('href')!, p, 'link');
@@ -32,8 +30,6 @@ function render(md: string, p: Project) {
   }
 }
 
-/** README project, diambil langsung dari GitHub setiap detail dibuka (selalu versi terbaru).
- *  Dipasang dengan `key={project.id}`, jadi ganti project = komponen baru (mulai dari loading). */
 export function Readme({ project }: { project: Project }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
 
@@ -47,7 +43,6 @@ export function Readme({ project }: { project: Project }) {
       })
       .then((md) => setState({ kind: 'ready', html: render(md, project) }))
       .catch(() => {
-        // dibatalkan karena panel ditutup: diam; karena batas waktu: tampilkan galat
         if (!ac.signal.aborted || ac.signal.reason === 'timeout') setState({ kind: 'error' });
       })
       .finally(() => window.clearTimeout(timeout));
@@ -77,6 +72,5 @@ export function Readme({ project }: { project: Project }) {
       </div>
     );
   }
-  // HTML sudah disanitasi DOMPurify
   return <article className="readme" dangerouslySetInnerHTML={{ __html: state.html }} />;
 }

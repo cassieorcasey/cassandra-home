@@ -101,7 +101,6 @@ describe('ideavault capture', () => {
 
   it('falls back to ts order when the index no longer fits', () => {
     const list = [idea('c', '2026-11-30T13:00'), idea('a', '2026-11-30T11:00')];
-    // indeks 0 akan menaruh ide yang lebih lama di depan yang lebih baru: diabaikan
     expect(restoreIdea(list, idea('b', '2026-11-30T12:00'), 0).map((i) => i.id)).toEqual(['c', 'b', 'a']);
     expect(restoreIdea(list, idea('b', '2026-11-30T12:00'), 99).map((i) => i.id)).toEqual(['c', 'b', 'a']);
   });
@@ -196,7 +195,6 @@ describe('ideavault tagSegments', () => {
       { text: '- x', tag: false },
     ]);
     expect(tagSegments('a#b')).toEqual([{ text: 'a#b', tag: false }]);
-    // \w Python mencakup huruf Unicode
     expect(tagSegments('#café')).toEqual([{ text: '#café', tag: true }]);
   });
 });
@@ -273,7 +271,6 @@ describe('ideavault conversion safety (review C1, minor 2)', () => {
 
   it('converts only ideas that are still in the inbox', () => {
     const batch = [idea('a', '2026-11-30T12:00'), idea('b', '2026-11-30T11:00')];
-    // b dihapus selagi Python bekerja; c dicatat selagi Python bekerja
     const inboxNow = [idea('c', '2026-11-30T13:00'), batch[0]];
     const r = applyConversion(inboxNow, [], batch, [n('a'), n('b')]);
     expect(r.inbox.map((i) => i.id)).toEqual(['c']);
@@ -314,12 +311,10 @@ describe('ideavault multi-tab merge (review I1)', () => {
   const y = idea('y', '2026-11-30T13:00');
 
   it('keeps an idea another tab saved meanwhile', () => {
-    // tab ini mengenal [a]; tab lain menyimpan x; tab ini menambah y
     expect(mergeLists([x, a], [y, a], [a]).map((i) => i.id)).toEqual(['y', 'x', 'a']);
   });
 
   it('honours a delete or convert made in another tab', () => {
-    // tab lain menghapus b; tab ini (yang masih mengenal b) menambah y
     expect(mergeLists([a], [y, b, a], [b, a]).map((i) => i.id)).toEqual(['y', 'a']);
   });
 
@@ -351,7 +346,6 @@ describe('ideavault escape routing (review minor 1)', () => {
   it('lets Esc through only when no sheet is mounted', () => {
     expect(escAction(null)).toBe('pass');
     expect(escAction({ closing: false })).toBe('close-sheet');
-    // sheet masih beranimasi keluar: Esc ditelan, jendela tidak ikut tertutup
     expect(escAction({ closing: true })).toBe('swallow');
   });
 
@@ -413,7 +407,6 @@ describe('ideavault branch hint', () => {
 });
 
 describe('ideavault parseMindmap', () => {
-  // keluaran asli render_note inti Python (commit ee9d409) dengan cabang bawaan
   const front = (title: string) => `---\ntitle: "${title}"\ncreated: 2026-11-30 13:58\ntags: []\n---\n\n`;
   const leaf = (text: string) => ({ text, children: [] });
 
@@ -474,7 +467,6 @@ describe('ideavault mind map flag', () => {
 });
 
 describe('ideavault notes with a source line', () => {
-  // frontmatter seperti buatan inti Python sejak ada `source` (teks asli ide, satu baris JSON)
   const front = '---\ntitle: "Ide"\ncreated: 2026-11-30 13:58\ntags: []\nsource: "Ide\\nt: x\\nl: a\\n  b"\n---\n';
   const markdown = `${front}\n# Ide\n\n## Tujuan\n\n- x\n\n## Langkah\n\n- a\n  - b\n`;
 
@@ -500,7 +492,6 @@ describe('ideavault notes with a source line', () => {
 });
 
 describe('ideavault noteSource', () => {
-  // keluaran render_note inti Python sejak ae40acf
   const md = '---\ntitle: "Ide"\ncreated: 2026-11-30 13:58\ntags: []\nsource: "Ide\\nt: x\\n  \\"kutip\\" \\u2028"\n---\n\n# Ide\n\n## Tujuan\n\n- x\n  - "kutip" \u2028\n';
   const expected = { created: '2026-11-30T13:58', source: 'Ide\nt: x\n  "kutip" \u2028' };
 

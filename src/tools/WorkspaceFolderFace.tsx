@@ -6,10 +6,8 @@ export function WorkspaceFolderFace({ kind }: { kind: WorkspaceFolder }) {
   return <span className="tools-folder-card" aria-hidden><FolderIcon kind={kind} /></span>;
 }
 
-// Kompleksitas: Waktu O(1), Ruang O(1)
 export function FolderIcon({ kind }: { kind: WorkspaceFolder }) {
   if (kind === 'projects') {
-    // duotone: dua bilah bertumpuk (aksen, makin sempit) di atas jendela padat (ink); titik dan </> dilubangi
     return (
       <Glyph
         kind="projects"
@@ -32,7 +30,6 @@ export function FolderIcon({ kind }: { kind: WorkspaceFolder }) {
       />
     );
   }
-  // folder Tools / Model Tools: grid 2×2 ikon mini isinya (termasuk subfolder), sisanya slot kosong (seperti folder cutefish)
   const entries = entriesForFolder(kind);
   return (
     <span className="folder-grid" aria-hidden>

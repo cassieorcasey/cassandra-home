@@ -18,11 +18,9 @@ export interface CommandPaletteProps {
   mode: 'home' | 'lab';
   reduced: boolean;
   onClose: () => void;
-  /** Di Home: buka dossier proyek tertentu atau catatan */
   onOpenProjectDossier?: (id: CatalogProjectId) => void;
   onOpenNote?: (slug: string) => void;
   onOpenAbout?: () => void;
-  /** Di Lab: langsung buka tool di desktop tanpa reload */
   onLaunchLabTool?: (id: LabOpenId, preset?: string) => void;
 }
 

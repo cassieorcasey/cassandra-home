@@ -2,10 +2,6 @@ import type { CalcErrorCode } from './calculator';
 import type { FromWorker, ToWorker } from './calculator.worker';
 import type { EngineStatus } from './localkeyEngine';
 
-/*
- * Satu worker Python Calculator untuk seluruh halaman Tools: dibuat saat jendela Calculator
- * pertama dibuka, dipakai ulang saat dibuka lagi (Python tidak dimuat dua kali).
- */
 export type CalcOutcome = { ok: true; value: number; display: string } | { ok: false; code: CalcErrorCode };
 
 let worker: Worker | null = null;
@@ -47,7 +43,6 @@ function start() {
   w.postMessage({ type: 'load' } satisfies ToWorker);
 }
 
-/** Pastikan worker berjalan (aman dipanggil berkali-kali). */
 export function ensureCalcEngine() {
   if (!worker) start();
 }
@@ -58,7 +53,6 @@ export const subscribeCalcEngine = (f: () => void) => {
 };
 export const calcEngineStatus = () => status;
 
-/** Hitung `text` dengan Python; galat apa pun dijawab sebagai kode, tidak pernah ditolak. */
 export function evaluateExpr(text: string, degrees: boolean, ans: number | null): Promise<CalcOutcome> {
   ensureCalcEngine();
   const id = ++seq;
@@ -68,7 +62,6 @@ export function evaluateExpr(text: string, degrees: boolean, ans: number | null)
   });
 }
 
-/** Gagal muat: buang worker lama dan mulai lagi dari awal. */
 export function retryCalcEngine() {
   worker?.terminate();
   worker = null;

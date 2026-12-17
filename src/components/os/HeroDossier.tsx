@@ -82,7 +82,6 @@ export function HeroDossier({ isDossierOpen, reduced, onOpenAbout, onExploreTool
         </aside>
       </div>
 
-      {/* Maksimal satu garis aksen SVG tipis 1px di dasar band hero */}
       <svg className="hero-rule-svg" viewBox="0 0 960 2" preserveAspectRatio="none" aria-hidden focusable="false">
         <line x1="0" y1="1" x2="960" y2="1" stroke="var(--paper-border-strong)" strokeWidth="1" />
       </svg>

@@ -37,7 +37,6 @@ export const DOSSIER_PROFILE = {
   ] as const,
 } as const;
 
-/** Pergeseran halus cahaya fluted glass (2px–4px) sesuai tool aktif; hanya dipakai pada transform. */
 const FLUTED_SHIFTS: Record<ProjectId, FlutedShift> = {
   localkey: { x: '0px', y: '0px' },
   ideavault: { x: '3px', y: '-2px' },

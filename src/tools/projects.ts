@@ -1,4 +1,3 @@
-/** Katalog project di Home & desktop Tools. Menambah project = menambah satu entri di `projects`. */
 export type ProjectId = 'localkey' | 'calculator' | 'ideavault' | 'chop';
 export type PillarId = 'focus' | 'system' | 'math';
 
@@ -14,31 +13,22 @@ export interface Project {
   id: ProjectId;
   name: string;
   pillar: PillarId;
-  /** Maksimal 1 per pillar (total 3–4) untuk ditampilkan pada Interactive Lab di Hero. */
   featuredInHero: boolean;
   tagline: string;
   year: string;
   domain: string;
-  /** Ditampilkan sebagai kartu editorial di Selected Projects pada Home. */
   featured?: boolean;
-  /** Judul berbasis masalah/hasil untuk kartu editorial. */
   outcomeTitle: string;
-  /** Ringkasan singkat: masalah -> keputusan desain/teknis -> hasil. */
   summary: string;
-  /** Dua bukti teknis/produk yang terukur dan jujur. */
   highlights: readonly [string, string];
-  /** Catatan keputusan arsitektur untuk halaman detail /tools/. */
   architectureNote: string;
-  /** Path relatif di `public/` (mis. `previews/localkey.webp`); null memakai mockup UI bawaan. */
   previewImage: string | null;
-  /** owner/nama repo di GitHub */
   repo: string;
   branch: string;
   version: string;
   language: string;
   format: string;
   demoUrl: string | null;
-  /** perintah instal, disalin dari README project */
   install: { windows: string; unix: string };
 }
 
@@ -103,7 +93,6 @@ export const projects: readonly Project[] = [
     version: 'Neuron 1.0',
     language: 'Python 3.9+',
     format: 'CLI + Web Tool',
-    // berjalan di folder Tools (Run it here), tanpa halaman demo sendiri
     demoUrl: null,
     install: {
       windows: ['git clone https://github.com/cassieorcasey/ideavault.git', 'cd ideavault', 'python idea.py add "first idea #test"'].join('\n'),
@@ -130,7 +119,6 @@ export const projects: readonly Project[] = [
     version: 'Sigma 0.1.0',
     language: 'Python 3.10+',
     format: 'Python library + Web Tool',
-    // berjalan di folder Tools (Run it here), tanpa halaman demo sendiri
     demoUrl: null,
     install: {
       windows: [
@@ -172,7 +160,6 @@ export const projects: readonly Project[] = [
     version: 'Slice 0.2.5',
     language: 'Python 3.10+',
     format: 'CLI + Web Tool',
-    // berjalan di folder Tools -> Media Tools (Run it here), tanpa halaman demo sendiri
     demoUrl: null,
     install: {
       windows: [

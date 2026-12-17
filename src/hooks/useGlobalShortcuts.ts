@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 
 interface GlobalShortcutOptions {
   onTogglePalette: () => void;
-  /** Di `/tools/`: shortcut angka 1–4 saat fokus bukan di input */
   onFocusSlot?: (slotIndex: number) => void;
 }
 

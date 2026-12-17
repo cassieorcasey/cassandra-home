@@ -29,10 +29,6 @@ function stdNormalPdf(z: number): number {
   return INV_SQRT_2PI * Math.exp(-0.5 * z * z);
 }
 
-/**
- * Generator acuan distribusi langsung (analitis) untuk pengujian §2.3:
- * Menghitung E[Π], Var(Π), dan J tanpa sampling Monte Carlo untuk pdf-continuous maupun whole-ticket.
- */
 function exactReferenceMetrics(
   input: ScenarioInput,
   decision: ScenarioDecision,
@@ -62,7 +58,6 @@ function exactReferenceMetrics(
     };
   }
 
-  // Hitung E[C | s] dan E[C^2 | s] untuk s = 0..Q dengan distribusi Binomial(s, theta)
   const table = buildBinomialTable(Q, theta);
   const costMean = new Float64Array(Q + 1);
   const costSecond = new Float64Array(Q + 1);
@@ -104,13 +99,11 @@ function exactReferenceMetrics(
     eProfit = rev - costMean[trials];
     eProfitSq = rev * rev - 2 * rev * costMean[trials] + costSecond[trials];
   } else {
-    // Massa permintaan <= 0 jatuh pada penjualan S = 0, percobaan 0
     const zZero = (0 - mu) / sigma;
     const probBelowZero = 1 - normalUpperTail(zZero);
     eProfit += -probBelowZero * costMean[0];
     eProfitSq += probBelowZero * costSecond[0];
 
-    // Interval [s, s + 1) untuk s = 0 .. Q - 1, di mana floor(S) === s
     for (let s = 0; s < Q; s += 1) {
       const a = (s - mu) / sigma;
       const bZ = (s + 1 - mu) / sigma;
@@ -122,9 +115,6 @@ function exactReferenceMetrics(
         eProfit += prob * rev - prob * costMean[s];
         eProfitSq += prob * rev * rev - 2 * rev * prob * costMean[s] + prob * costSecond[s];
       } else {
-        // Momen normal X = mu + sigma Z pada [s, s+1):
-        // int_a^b z phi(z) dz = phi(a) - phi(b)
-        // int_a^b z^2 phi(z) dz = prob + a phi(a) - b phi(b)
         const phiA = stdNormalPdf(a);
         const phiB = stdNormalPdf(bZ);
         const intZ = phiA - phiB;
@@ -137,7 +127,6 @@ function exactReferenceMetrics(
       }
     }
 
-    // Massa ekor atas D >= Q: penjualan terjepit di S = Q, percobaan Q
     const zQ = (Q - mu) / sigma;
     const probTail = normalUpperTail(zQ);
     const revQ = p * Q;
@@ -158,7 +147,6 @@ function exactReferenceMetrics(
 describe('validateScenario', () => {
   test('accepts default calibration and preset decision, as well as high-risk valid decisions', () => {
     expect(validateScenario(DEFAULT_SCENARIO, PRESET_DECISION)).toEqual([]);
-    // Keputusan berisiko tinggi (p rendah, Q maksimum) tetap valid untuk dieksplorasi
     expect(validateScenario(DEFAULT_SCENARIO, { price: 40, quota: 120 })).toEqual([]);
   });
 
@@ -182,7 +170,6 @@ describe('validateScenario', () => {
 
 describe('sales convention & deterministic edge cases', () => {
   test('distinguishes pdf-continuous revenue (9,924.25) from whole-ticket revenue (9,844) at S = 92.75 with 92 trials', () => {
-    // D = 200 - 1 * 107 = 93 pada beta=1; gunakan demandIntercept=199.75 agar D = 92.75 persis saat sigmaD = 0
     const fractionalScenario: ScenarioInput = {
       ...DEFAULT_SCENARIO,
       demandIntercept: 199.75,
@@ -204,7 +191,6 @@ describe('sales convention & deterministic edge cases', () => {
     expect(wholeEval.expectedSales).toBe(92);
     expect(wholeEval.expectedAttendanceTrials).toBe(92);
 
-    // Selisih pendapatan tepat 107 * 0.75 = 80.25
     const expectedPdfProfit = 9924.25 - 20 * 92 - 3000;
     const expectedWholeProfit = 9844 - 20 * 92 - 3000;
     expect(pdfEval.expectedProfit).toBeCloseTo(expectedPdfProfit, 10);
@@ -222,7 +208,6 @@ describe('sales convention & deterministic edge cases', () => {
     const samples = createSamples(7, 32);
     const ctx = prepareScenario(det, samples);
 
-    // Q = 0 selalu layak dengan E[Π] = J = -F = -3000
     const qZero = evaluateScenario(ctx, { price: 107, quota: 0 });
     expect(qZero.expectedProfit).toBe(-3000);
     expect(qZero.scoreJ).toBe(-3000);
@@ -230,7 +215,6 @@ describe('sales convention & deterministic edge cases', () => {
     expect(qZero.baseRisk).toBe(0);
     expect(qZero.verifiedBaseFeasible).toBe(true);
 
-    // p = 40 -> D = 160; pada Q = 100 (O = 0), Q = 101 (O = 1), Q = 104 (O = 4)
     const o0 = evaluateScenario(ctx, { price: 40, quota: 100 });
     expect(o0.expectedOverflow).toBe(0);
     expect(o0.baseRisk).toBe(0);
@@ -245,7 +229,6 @@ describe('sales convention & deterministic edge cases', () => {
     expect(o4.expectedOverflow).toBe(4);
     expect(o4.expectedProfit).toBe(40 * 104 - 20 * 104 - 3000 - 150 * 4 - 0.5 * 25 * 16);
 
-    // p = 180 -> D = 20 < K: bahkan pada Q = 120, risiko tetap 0
     const highPrice = evaluateScenario(ctx, { price: 180, quota: 120 });
     expect(highPrice.expectedSales).toBe(20);
     expect(highPrice.baseRisk).toBe(0);
@@ -263,7 +246,6 @@ describe('sales convention & deterministic edge cases', () => {
     expect(sAtOpt).toBeCloseTo(91.2, 10);
     expect(nAtOpt).toBeCloseTo(80.256, 10);
 
-    // Π(p) = (p - c*theta)(alpha - beta*p) - F = -beta p^2 + (alpha + beta*c*theta) p - (alpha*c*theta + F)
     const A = beta;
     const B = -(alpha + beta * c * theta);
     const C = alpha * c * theta + F;
@@ -322,10 +304,8 @@ describe('exact reference table (§2.3), binomial stability, and two-layer risk 
 
     expect(ctx1.baseTable).toBe(ctx2.baseTable);
     expect(ctx2.stressTable).toBe(ctx2.baseTable);
-    // Untuk Qmax = 120 terdapat tepat 7.381 elemen segitiga
     expect(ctx1.baseTable!.cdf.length).toBe(7381);
 
-    // CDF monoton tak-turun dengan ujung 1, dan kehadiran pada theta lebih tinggi >= theta lebih rendah
     const lowTable = buildBinomialTable(120, 0.88);
     const highTable = buildBinomialTable(120, 0.93);
     for (let n = 1; n <= 120; n += 17) {
@@ -343,12 +323,10 @@ describe('exact reference table (§2.3), binomial stability, and two-layer risk 
       }
     }
 
-    // stressShowUpRate === showUpRate menghasilkan risiko identik
     const sameRateEval = evaluateScenario(ctx2, PRESET_DECISION);
     expect(sameRateEval.stressRisk).toBe(sameRateEval.baseRisk);
     expect(sameRateEval.stressExactRisk).toBe(sameRateEval.baseExactRisk);
 
-    // Batas 5% pada M = 2.000: 100 insiden lolos (0.05 <= 0.05), 101 insiden gagal (0.0505 > 0.05)
     const craftedZ = new Float64Array(2000);
     const craftedU = new Float64Array(2000);
     craftedU.fill(0.001);
@@ -374,7 +352,6 @@ describe('exact reference table (§2.3), binomial stability, and two-layer risk 
   });
 
   test('rejects empirically lucky candidates whose exact verified model risk exceeds the limit', () => {
-    // Buat sampel u sangat rendah agar secara empiris tampak 0% risiko, padahal risiko eksak model > 5%
     const z = new Float64Array(100);
     const u = new Float64Array(100).fill(0.01);
     const ctx = prepareScenario(DEFAULT_SCENARIO, { seed: 99, count: 100, z, u });
@@ -402,7 +379,6 @@ describe('price curve, two-stage solver, and chunked job scheduling', () => {
     expect(e1.expectedProfit).toBe(e2.expectedProfit);
     expect(e1.scoreJ).toBe(e2.scoreJ);
 
-    // Kisi rapat (step 0.25 -> 561 harga): kurva harus dibatasi <= 141 titik, terurut, memuat ujung & activePrice
     const fineCtx = prepareScenario({ ...DEFAULT_SCENARIO, priceStep: 0.25 }, s1);
     const curve = buildPriceCurve(fineCtx, 112, 107.25);
     expect(curve.length).toBeLessThanOrEqual(141);
@@ -430,7 +406,6 @@ describe('price curve, two-stage solver, and chunked job scheduling', () => {
     const ctx = prepareScenario(smallScenario, samples);
     const opt = optimizeScenario(ctx, 'base');
 
-    // Bandingkan terhadap enumerasi penuh seluruh kisi pada sampel identik
     let enumMax = -Infinity;
     for (let q = 0; q <= ctx.maxQuota; q += 1) {
       for (const p of ctx.prices) {
@@ -444,7 +419,6 @@ describe('price curve, two-stage solver, and chunked job scheduling', () => {
     expect(opt.best.scoreJ).toBeGreaterThanOrEqual(opt.withoutOverbooking.scoreJ - 1e-9);
     expect(evaluateScenario(ctx, { price: opt.best.price, quota: opt.best.quota }).scoreJ).toBe(opt.best.scoreJ);
 
-    // Harga tunggal (minPrice === maxPrice) & biaya tetap sangat besar (semua profit negatif)
     const singlePriceNeg: ScenarioInput = {
       ...DEFAULT_SCENARIO,
       minPrice: 108,
@@ -457,9 +431,6 @@ describe('price curve, two-stage solver, and chunked job scheduling', () => {
     expect(singleOpt.status).toBe('negative-profit');
     expect(isDecisionFeasible(singleOpt.best, 'stress', 'verified')).toBe(true);
 
-    // Biaya variabel per peserta melebihi harga tiket: semua Q >= 1 merugi lebih besar dari -F,
-    // sedangkan untuk Q = 0 setiap p dalam [40, 60] menghasilkan scoreJ = -500 yang identik!
-    // Tie-break wajib memilih Q = 0 dan p terendah (40).
     const tieScenario: ScenarioInput = {
       ...DEFAULT_SCENARIO,
       demandIntercept: 200,
@@ -488,7 +459,6 @@ describe('price curve, two-stage solver, and chunked job scheduling', () => {
     const job = createOptimizationJob(ctxChunk, 'stress');
     let fakeClock = 0;
     let slices = 0;
-    // Simulasikan setiap panggilan .step hanya memiliki anggaran 6ms sementara jam maju 2ms per pemeriksaan
     while (!job.done) {
       slices += 1;
       job.step(6, () => {
@@ -503,7 +473,6 @@ describe('price curve, two-stage solver, and chunked job scheduling', () => {
     expect(job.result!.best.scoreJ).toBe(syncRes.best.scoreJ);
     expect(job.result!.evaluatedCount).toBe(syncRes.evaluatedCount);
 
-    // Pembatalan berbasis revision: berhenti memanggil step() meninggalkan job belum selesai tanpa efek samping
     const abortedJob = createOptimizationJob(prepareScenario(DEFAULT_SCENARIO, samples), 'base');
     let tick = 0;
     abortedJob.step(6, () => {
@@ -553,7 +522,6 @@ describe('price curve, two-stage solver, and chunked job scheduling', () => {
       const trueBase = cachedRef(baseOpt.best.price, baseOpt.best.quota);
       const trueStress = cachedRef(stressOpt.best.price, stressOpt.best.quota);
 
-      // Skor J sebenarnya dari kandidat terpilih harus berada sangat dekat dengan optimum acuan global
       expect(refOptBase.scoreJ - trueBase.scoreJ).toBeLessThan(15);
       expect(refOptStress.scoreJ - trueStress.scoreJ).toBeLessThan(15);
     }

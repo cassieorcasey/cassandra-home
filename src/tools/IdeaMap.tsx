@@ -1,9 +1,5 @@
 import { tagSegments, type MindNode, type MindSection } from './ideavault';
 
-/**
- * Mind map hanya-baca sebagai pohon vertikal: akar = ide, tiap cabang sebuah pil, isinya daftar
- * bersarang. Garis lengkungnya murni CSS (.iv-map), jadi teks panjang cukup turun baris.
- */
 export function IdeaMap({ title, sections }: { title: string; sections: MindSection[] }) {
   return (
     <div className="iv-map" tabIndex={0} role="group" aria-label="Peta ide">

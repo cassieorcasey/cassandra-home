@@ -1,8 +1,3 @@
-/**
- * Pure priority stack untuk urutan tombol Esc:
- * CommandPalette (90) → DossierDrawer (70) → FolderModal (50) → ToolWindow (20).
- */
-
 export const ESCAPE_PRIORITY = {
   window: 20,
   folder: 50,

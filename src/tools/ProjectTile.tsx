@@ -2,15 +2,9 @@ import { useId } from 'react';
 import type { Project } from './projects';
 import type { Runnable, SubfolderId } from './tools';
 
-/** Lingkaran sebagai path (untuk bentuk yang digabung dengan bagian lain). */
 const circle = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r} 0 1 1 ${2 * r} 0a${r} ${r} 0 1 1 ${-2 * r} 0Z`;
 
-/**
- * Glyph datar duotone (palet Mist segar): `body` terisi currentColor (`--glyph-ink`), `accent`
- * memakai warna kedua (`.glyph-accent` → `--glyph-accent`), `holes` dilubangi lewat mask (tembus ke
- * latar tile, jadi detail tetap terbaca di 16 px). Tanpa bayangan, kilap, gradasi, atau kedalaman. `kind` dipakai CSS untuk gerak saat hover/sentuh (lihat poke.ts):
- * grup `.glyph-move` bergerak bersama mask-nya, jadi lubang tidak bergeser dari bentuknya.
- */
+// `.glyph-move` bergerak bersama mask-nya agar lubang tidak bergeser saat animasi poke.
 export function Glyph({ kind, size = 32, body, accent, holes }: { kind: string; size?: number; body: React.ReactNode; accent?: React.ReactNode; holes?: React.ReactNode }) {
   const id = `ic${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
@@ -31,12 +25,10 @@ export function Glyph({ kind, size = 32, body, accent, holes }: { kind: string; 
   );
 }
 
-/** Tile kaca seperti AppTile (gaya .app-tile + swatch per project di globals.css), berisi glyph datar padat. */
 export function ProjectTile({ id, size = 56 }: { id: Project['id'] | Runnable['id'] | SubfolderId; size?: number }) {
   return (
     <span className="app-tile project-tile" data-app={id} style={{ '--tile': `${size}px` } as React.CSSProperties} aria-hidden>
       {id === 'ideavault' ? (
-        // bohlam: bola + leher (ink), dua cincin ulir (aksen); kilau kecil dilubangi
         <Glyph
           kind="ideavault"
           body={
@@ -54,7 +46,6 @@ export function ProjectTile({ id, size = 56 }: { id: Project['id'] | Runnable['i
           holes={<path d="M11.4 12a4.8 4.8 0 0 1 3.8-4.2" fill="none" strokeWidth="2.2" strokeLinecap="round" />}
         />
       ) : id === 'calculator' ? (
-        // kalkulator: badan (ink), layar (aksen), enam tombol dilubangi
         <Glyph
           kind="calculator"
           body={<rect x="6" y="3" width="20" height="26" rx="5.5" fill="currentColor" />}
@@ -66,7 +57,6 @@ export function ProjectTile({ id, size = 56 }: { id: Project['id'] | Runnable['i
           }
         />
       ) : id === 'media' ? (
-        // folder Media Tools: tab folder belakang (aksen) + bingkai gambar depan (ink), siluet gunung & matahari dilubangi
         <Glyph
           kind="media"
           body={<rect x="4" y="10.5" width="24" height="17.5" rx="4.5" fill="currentColor" />}
@@ -79,7 +69,6 @@ export function ProjectTile({ id, size = 56 }: { id: Project['id'] | Runnable['i
           }
         />
       ) : id === 'chop' ? (
-        // stempel segel (artist's chop): pegangan atas (aksen) + blok segel persegi (ink), tanda potong dilubangi
         <Glyph
           kind="chop"
           body={<rect x="6" y="13" width="20" height="15.5" rx="4.2" fill="currentColor" />}
@@ -97,7 +86,6 @@ export function ProjectTile({ id, size = 56 }: { id: Project['id'] | Runnable['i
           }
         />
       ) : id === 'vertex' ? (
-        // parabola cekung ke bawah: titik puncak berlubang + penanda sumbu (ink), dua lengan lengkung simetris (aksen)
         <Glyph
           kind="vertex"
           body={
@@ -115,7 +103,6 @@ export function ProjectTile({ id, size = 56 }: { id: Project['id'] | Runnable['i
           holes={<circle cx="16" cy="8.2" r="1.45" stroke="none" />}
         />
       ) : (
-        // kunci: kepala bulat berlubang (ink), batang dan dua gerigi (aksen)
         <Glyph
           kind="localkey"
           body={<path d={circle(10, 16, 7)} fill="currentColor" />}

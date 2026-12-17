@@ -1,7 +1,3 @@
-/**
- * Latar belakang minimal untuk Bab Hero: satu kurva parabola SVG tipis (1px)
- * yang melintas halus di bawah teks Hero tanpa menutupi atau memotong tipografi.
- */
 export function BackgroundCanvas() {
   return (
     <div className="bg-canvas" aria-hidden>

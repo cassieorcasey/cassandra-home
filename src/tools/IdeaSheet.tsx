@@ -6,11 +6,9 @@ import type { EngineStatus } from './localkeyEngine';
 interface FrameProps {
   closing: boolean;
   onClose(): void;
-  /** animasi keluar selesai: sheet boleh dilepas */
   onExited(): void;
 }
 
-/** Hasil menyimpan edit: tersimpan, atau gagal (pesan lewat snackbar). */
 export type SaveResult = 'saved' | 'failed';
 
 interface Props extends FrameProps {
@@ -18,13 +16,9 @@ interface Props extends FrameProps {
   onDelete(): void;
   onCopy(markdown: string): void;
   onDownload(name: string, markdown: string): void;
-  /** teks sudah dibersihkan dan berbeda dari yang lama */
   onSave(text: string): Promise<SaveResult>;
-  /** ada suntingan yang belum disimpan: sheet tidak boleh ditutup */
   onDirtyChange(dirty: boolean): void;
-  /** bertambah setiap kali menutup ditahan karena suntingan belum disimpan */
   held: number;
-  /** petunjuk cabang ##, sama dengan di kotak tulis */
   hint: string;
   engine: EngineStatus;
   onRetryEngine(): void;
@@ -32,11 +26,6 @@ interface Props extends FrameProps {
 
 const MOBILE = '(max-width: 767px)';
 
-/**
- * Kerangka sheet: sheet samping (desktop) atau bottom sheet (ponsel), hidup di dalam jendela
- * IdeaVault sehingga tidak menambah lapisan z-index di tumpukan Tools. Masuk 280 ms, keluar 220 ms
- * (CSS, kurva suite); reduced motion: pudar 120 ms.
- */
 export function SheetFrame({
   closing,
   onClose,
@@ -51,7 +40,6 @@ export function SheetFrame({
   const titleRef = useRef<HTMLHeadingElement>(null);
   const drag = useRef<{ y: number; t: number; dy: number; vy: number } | null>(null);
 
-  // fokus pindah ke judul saat sheet terbuka
   useEffect(() => titleRef.current?.focus({ preventScroll: true }), []);
 
   // cadangan bila animationend tidak datang (tab tersembunyi, animasi dimatikan)
@@ -61,7 +49,6 @@ export function SheetFrame({
     return () => window.clearTimeout(t);
   }, [closing, onExited]);
 
-  // seret ke bawah untuk menutup (hanya bottom sheet ponsel)
   const onPointerDown = (e: React.PointerEvent) => {
     // tombol di kepala sheet (Tutup) tetap menerima klik: seretan tidak dimulai dari tombol
     if (!window.matchMedia(MOBILE).matches || e.button !== 0 || (e.target as Element).closest('button')) return;
@@ -123,7 +110,6 @@ export function SheetFrame({
             <h2 ref={titleRef} className="iv-sheet-title" tabIndex={-1}>
               {title}
             </h2>
-            {/* Hapus: ikon tetap di pojok kanan atas, di samping Tutup (Urungkan lewat snackbar) */}
             {onDelete && (
               <button type="button" className="iv-icon-btn iv-delete iv-state" onClick={onDelete} aria-label={deleteLabel} title="Hapus">
                 <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
@@ -152,11 +138,9 @@ export function SheetFrame({
   );
 }
 
-/** Detail satu kartu, dengan mode edit untuk ide mentah dan catatan yang menyimpan teks aslinya. */
 export function IdeaSheet({ item, onDelete, onCopy, onDownload, onSave, onDirtyChange, held, hint, engine, onRetryEngine, ...frame }: Props) {
   const isNote = item.kind === 'note';
   const title = isNote ? item.note.title : 'Ide mentah';
-  // teks yang diedit: teks ide, atau teks asli catatan (null = catatan lama tanpa `source`)
   const original = isNote ? (noteSource(item.note.markdown)?.source ?? null) : item.idea.text;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -212,7 +196,6 @@ export function IdeaSheet({ item, onDelete, onCopy, onDownload, onSave, onDirtyC
             aria-describedby={`${ids}-hint`}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
-              // Ctrl/Cmd+Enter menyimpan; Enter biasa tetap baris baru
               if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 void save();
@@ -313,7 +296,6 @@ const VIEWS = [
   { id: 'md', label: 'Markdown' },
 ] as const;
 
-/** Catatan mind map bisa dilihat sebagai peta atau markdown; catatan lain hanya markdown. */
 function NoteBody({ note }: { note: Note }) {
   const [view, setView] = useState<'map' | 'md'>('map');
   const sections = note.mindmap ? parseMindmap(note.markdown) : null;
@@ -333,7 +315,6 @@ function NoteBody({ note }: { note: Note }) {
   );
 }
 
-/** Centang chip Material yang terpilih. */
 export function ChipCheck() {
   return (
     <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden>
@@ -342,7 +323,6 @@ export function ChipCheck() {
   );
 }
 
-/** Isi catatan tanpa frontmatter. Frontmatter (termasuk source untuk Edit) tetap tersimpan di browser. */
 function noteBody(markdown: string): string {
   return noteMarkdownParts(markdown).body.replace(/^\n+/, '');
 }

@@ -7,15 +7,10 @@ interface Props {
   closing: boolean;
   saving: boolean;
   onSave(): void;
-  /** Batal, Esc, atau klik latar: tidak ada yang disimpan */
   onCancel(): void;
   onExited(): void;
 }
 
-/**
- * Ringkasan unggah .md sebelum disimpan: jumlah per jenis, file yang dilewati beserta alasannya,
- * lalu Simpan atau Batal. Memakai kerangka sheet yang sama dengan detail kartu.
- */
 export function ImportSheet({ plan, closing, saving, onSave, onCancel, onExited }: Props) {
   // Esc menutup lembar ini saja, tidak diteruskan ke penutup jendela Tools
   useEffect(() => {

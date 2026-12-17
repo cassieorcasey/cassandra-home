@@ -7,7 +7,6 @@ describe('calculator keypad', () => {
     expect(insertKey('', 0, 0, 'root')).toEqual({ text: 'root(,)', caret: 5 });
     expect(insertKey('', 0, 0, 'frac')).toEqual({ text: '()/()', caret: 1 });
     expect(insertKey('', 0, 0, 'abs')).toEqual({ text: 'abs()', caret: 4 });
-    // eksponen dikurung: angka yang diketik sesudahnya tidak ikut menjadi pangkat
     expect(insertKey('2', 1, 1, 'square')).toEqual({ text: '2^(2)', caret: 5 });
     expect(insertKey('2', 1, 1, 'power')).toEqual({ text: '2^()', caret: 3 });
   });
@@ -35,9 +34,7 @@ describe('calculator keypad', () => {
     expect(deleteBack('(', 1, 1)).toEqual({ text: '', caret: 0 });
     expect(deleteBack('()/()', 1, 1)).toEqual({ text: '', caret: 0 });
     expect(deleteBack('2+()/()', 3, 3)).toEqual({ text: '2+', caret: 2 });
-    // pecahan yang sudah berisi: hanya kurung bukanya yang terhapus
     expect(deleteBack('(1)/(2)', 1, 1)).toEqual({ text: '1)/(2)', caret: 0 });
-    // fungsi yang sudah berisi: kurung tutupnya tetap
     expect(deleteBack('sin(30)', 4, 4)).toEqual({ text: '30)', caret: 0 });
   });
   it('deletes the selection', () => {

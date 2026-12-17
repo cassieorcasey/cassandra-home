@@ -78,7 +78,6 @@ interface RiskInterval {
   readonly x1: number;
 }
 
-/** Bentuk interval harga kontinu yang melampaui ambang risiko pada titik kurva terurut. */
 function computeInfeasibleIntervals(
   curve: readonly ScenarioEvaluation[],
   mode: RiskMode,
@@ -118,10 +117,6 @@ const PAD = { top: 18, right: 18, bottom: 34, left: 60 } as const;
 const PLOT_W = CHART_W - PAD.left - PAD.right;
 const PLOT_H = CHART_H - PAD.top - PAD.bottom;
 
-/**
- * Simulator harga dan risiko overbooking kuadratik Vertex di desktop /tools/.
- * Seluruh salinan internal berbahasa Inggris (`lang="en"`); fokus awal di `.vertex-price`.
- */
 export function VertexTool({ presetId }: { presetId?: string } = {}) {
   useReportWorkerStatus('vertex', 'ready');
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -142,7 +137,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
     quota: Number(initialPreset?.params.quota ?? PRESET_DECISION.quota),
   };
 
-  // State formulir dipisah dari keputusan numerik valid terakhir
   const [priceText, setPriceText] = useState<string>(() => String(initialDecision.price));
   const [quotaText, setQuotaText] = useState<string>(() => String(initialDecision.quota));
   const [validDecision, setValidDecision] = useState<ScenarioDecision>(() => ({ ...initialDecision }));
@@ -178,12 +172,10 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
   const scenarioRevRef = useRef(0);
   const curveRevRef = useRef(0);
 
-  // Fokus awal menuju input harga `.vertex-price`
   useEffect(() => {
     priceInputRef.current?.focus({ preventScroll: true });
   }, []);
 
-  // Bersihkan rAF slider kuota saat jendela ditutup
   useEffect(() => {
     return () => {
       if (quotaRafRef.current) {
@@ -193,7 +185,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
     };
   }, []);
 
-  // Esc berlapis: tutup tooltip grafik atau panel Model & Math lebih dulu sebelum menutup jendela
   useEffect(() => {
     const onKeyCapture = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -219,7 +210,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
   // validDecision.price dibaca tanpa me-reset kurva saat Q tetap pada kisi standar 141 titik
   const readCurrentPrice = useEffectEvent(() => validDecision.price);
 
-  // Penjadwalan kurva harga bertahap (~6 ms per frame) dengan curveRevision
   useEffect(() => {
     const rev = ++curveRevRef.current;
     let cancelled = false;
@@ -269,7 +259,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
     };
   }, [context, riskMode]);
 
-  // Validasi teks formulir saat ini
   const validation = useMemo(() => {
     const rawPrice = priceText.trim() === '' ? Number.NaN : Number(priceText);
     const rawQuota = quotaText.trim() === '' ? Number.NaN : Number(quotaText);
@@ -288,7 +277,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
   const commitValidDecision = (next: ScenarioDecision, throttleQuota: boolean) => {
     setValidDecision(next);
     if (next.quota === curveQuota && !quotaRafRef.current) {
-      // Harga berubah pada Q tetap: perbarui metrik titik aktif seketika (< 1 ms)
       setActiveEval(evaluateScenario(context, next));
       return;
     }
@@ -304,7 +292,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
       return;
     }
 
-    // Slider kuota digeser: satukan lewat requestAnimationFrame, prioritaskan metrik aktif lalu kurva baru
     pendingQuotaDecisionRef.current = next;
     if (!quotaRafRef.current) {
       quotaRafRef.current = requestAnimationFrame(() => {
@@ -403,7 +390,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
     );
   };
 
-  // ---- Derivasi risiko pengikat, selisih estimasi, dan metrik grafik ----
   const currentFeasible = isDecisionFeasible(activeEval, riskMode, 'verified');
   const empiricalFeasible = isDecisionFeasible(activeEval, riskMode, 'empirical');
   const exactFeasible = isDecisionFeasible(activeEval, riskMode, 'exact');
@@ -425,7 +411,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
 
   const curvePoints = curveState.points;
 
-  // Skala sumbu X dan Y grafik SVG
   const chartGeom = useMemo(() => {
     const xMin = input.minPrice;
     const xMax = input.maxPrice;
@@ -604,7 +589,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
           </div>
         )}
 
-        {/* Elemen 1: 3 KPI Utama */}
         <section className="vertex-kpis" aria-label="Policy key performance indicators">
           <article className="vertex-kpi">
             <div className="vertex-kpi-head">
@@ -650,7 +634,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
           </article>
         </section>
 
-        {/* Zona 2: Split Workspace (Grafik SVG di kiri + Panel Kontrol 280px di kanan pada >= 800px) */}
         <div className="vertex-workspace">
           <section className="vertex-chart-card" aria-labelledby={`vx-chart-title-${uid}`}>
             <div className="vertex-chart-head">
@@ -733,7 +716,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
                   </clipPath>
                 </defs>
 
-                {/* Garis kisi Y dan label satuan moneter */}
                 {chartGeom.yTicks.map((t, idx) => (
                   <g key={idx}>
                     <line
@@ -749,7 +731,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
                   </g>
                 ))}
 
-                {/* Garis bantu nol bila kurva melintasinya */}
                 {chartGeom.zeroY !== null && (
                   <g>
                     <line
@@ -765,7 +746,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
                   </g>
                 )}
 
-                {/* Pita risiko berarsir diagonal pada interval harga yang melewati batas risiko */}
                 <g clipPath={`url(#${clipId})`}>
                   {chartGeom.riskBands.map((band, idx) => (
                     <g key={idx}>
@@ -787,7 +767,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
                     </g>
                   ))}
 
-                  {/* Kurva Expected profit (putus-putus) dan Score J (solid) */}
                   {curvePoints.length > 1 ? (
                     <>
                       <path d={chartGeom.profitPath} fill="none" className="vertex-line-profit" />
@@ -797,7 +776,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
                     <circle cx={activeMarkerX} cy={activeScoreY} r="5.5" className="vertex-dot-score" />
                   )}
 
-                  {/* Penanda Best found pada kurva hanya bila kuota kandidat sama dengan kuota grafik */}
                   {bestOnSameQuota && optResult && (
                     <g className="vertex-best-marker">
                       <circle
@@ -815,7 +793,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
                     </g>
                   )}
 
-                  {/* Penanda vertikal harga aktif */}
                   <line
                     x1={activeMarkerX}
                     y1={PAD.top}
@@ -827,7 +804,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
                   <circle cx={activeMarkerX} cy={activeScoreY} r="5" className="vertex-dot-score" />
                 </g>
 
-                {/* Label sumbu X */}
                 {chartGeom.xTicks.map((t, idx) => (
                   <text key={idx} x={t.x} y={CHART_H - 10} textAnchor="middle" className="vertex-axis-text">
                     ${t.val}
@@ -835,7 +811,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
                 ))}
               </svg>
 
-              {/* Readout titik aktif: ringkas dan langsung terbaca */}
               <div className={tooltipPinned ? 'vertex-readout is-pinned' : 'vertex-readout'}>
                 <span>
                   Price <b>${validDecision.price}</b>
@@ -867,7 +842,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
             </p>
           </section>
 
-          {/* Elemen 3: Kontrol Simpel */}
           <aside className="vertex-controls" aria-label="Pricing and overbooking controls">
             <div className="vertex-fields-grid">
               <div className="vertex-field">
@@ -1003,7 +977,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
           </aside>
         </div>
 
-        {/* 1 Panel Detail Tertutup: Model & Math (untuk Applied Scientist & verifikasi mendalam) */}
         <section className="vertex-accordions" aria-label="Model and math details">
           <div className="vertex-acc">
             <button

@@ -1,13 +1,6 @@
-/*
- * IdeaVault di Tools: logika murni di sisi TypeScript. Aturan konversi ide ke markdown tetap
- * milik inti Python repo ideavault (render_note, unique_name) yang dijalankan lewat Pyodide di
- * worker; berkas ini hanya mengurus inbox, penyimpanan dan bantuan tampilan.
- */
-
 import type { EngineStatus } from './localkeyEngine';
 import { toolStorageKey } from './storage';
 
-/** Inti Python yang diterbitkan GitHub Pages repo ideavault. */
 export const CORE_URL = 'https://cassieorcasey.github.io/ideavault/py/ideavault/';
 export const CORE_FILES = ['__init__.py', 'core.py'] as const;
 
@@ -16,7 +9,6 @@ export const VAULT_KEY = toolStorageKey('ideavault', 'vault');
 export const DRAFT_KEY = toolStorageKey('ideavault', 'draft');
 export const MAX_IDEA = 5000;
 
-/** `ts` = YYYY-MM-DDTHH:MM waktu lokal, sama dengan CLI. */
 export interface Idea {
   id: string;
   ts: string;
@@ -29,7 +21,6 @@ export interface Note {
   markdown: string;
   title: string;
   tags: string[];
-  /** diisi inti Python saat mengubah; catatan lama tidak punya dan tampil sebagai markdown */
   mindmap?: boolean;
 }
 
@@ -38,7 +29,6 @@ export const localStamp = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 
 
 export const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
 
-/** Tambah ide di depan; teks kosong atau melebihi MAX_IDEA mengembalikan `list` yang sama. */
 export function addIdea(list: Idea[], text: string, now: Date): Idea[] {
   const t = text.trim();
   if (!t || t.length > MAX_IDEA) return list;
@@ -50,11 +40,6 @@ export function removeIdea(list: Idea[], id: string): { list: Idea[]; removed: I
   return removed ? { list: list.filter((i) => i !== removed), removed } : { list, removed: null };
 }
 
-/**
- * Kembalikan ide (atau catatan) yang dihapus ke posisinya: di indeks asal `index` bila urutan `ts`
- * (terbaru di depan) tetap terjaga di sana (penting saat beberapa ide tercatat di menit yang sama),
- * selain itu menurut `ts`.
- */
 export function restoreIdea<T extends { id: string; ts: string }>(list: T[], idea: T, index?: number): T[] {
   if (list.some((i) => i.id === idea.id)) return list;
   if (index !== undefined && index >= 0 && index <= list.length) {
@@ -65,8 +50,6 @@ export function restoreIdea<T extends { id: string; ts: string }>(list: T[], ide
   const at = list.findIndex((i) => i.ts < idea.ts);
   return at < 0 ? [...list, idea] : [...list.slice(0, at), idea, ...list.slice(at)];
 }
-
-// ---- penyimpanan: tidak pernah melempar (Safari privat, kuota penuh, JSON rusak) ----
 
 export function readKey<T>(storage: Pick<Storage, 'getItem'>, key: string, guard: (v: unknown) => v is T): T[] {
   try {
@@ -86,7 +69,6 @@ export function writeKey(storage: Pick<Storage, 'setItem'>, key: string, value: 
   }
 }
 
-/** Draft composer yang tersimpan (string JSON); rusak atau bukan string menjadi kosong. */
 export function parseDraft(raw: string | null): string {
   try {
     const v: unknown = JSON.parse(raw ?? '""');
@@ -123,11 +105,7 @@ export function tryReadKey<T>(storage: Pick<Storage, 'getItem'>, key: string, gu
 type Stamped = { id: string; ts: string };
 const byTsDesc = <T extends Stamped>(list: T[]) => [...list].sort((a, b) => (a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0));
 
-/**
- * Penggabungan tiga arah untuk dua tab yang membuka IdeaVault (review I1). `prev` = isi
- * penyimpanan yang terakhir dikenal tab ini, `next` = keinginan tab ini, `stored` = isi sekarang.
- * Yang ditambahkan tab lain ikut dipertahankan; yang dihapus (atau diubah) tab lain ikut hilang.
- */
+// 3-way merge lintas tab: pertahankan tambahan & penghapusan dari tab lain.
 export function mergeLists<T extends Stamped>(stored: T[], next: T[], prev: T[]): T[] {
   const prevIds = new Set(prev.map((i) => i.id));
   const storedIds = new Set(stored.map((i) => i.id));
@@ -137,10 +115,7 @@ export function mergeLists<T extends Stamped>(stored: T[], next: T[], prev: T[])
   return byTsDesc([...kept, ...addedElsewhere]);
 }
 
-/**
- * Hasil Python diterapkan hanya pada ide yang masih ada di inbox: ide yang dihapus selagi Python
- * bekerja tidak hidup lagi sebagai catatan, ide yang dicatat selagi itu tetap di inbox.
- */
+// Terapkan hanya pada ide yang masih ada di inbox (bisa dihapus selagi worker berjalan).
 export function applyConversion(
   inbox: Idea[],
   vault: Note[],
@@ -156,28 +131,17 @@ export function applyConversion(
   return { inbox: inbox.filter((i) => !done.has(i.id)), vault: byTsDesc([...made, ...vault]), converted: made.length };
 }
 
-/**
- * Simpan hasil konversi: vault dulu, inbox hanya bila vault tersimpan (review C1). Gagal di vault
- * = penyimpanan tidak berubah sama sekali; gagal di inbox = ide sempat dobel, tidak pernah hilang.
- */
+// Tulis vault dulu baru inbox: gagal tengah jalan tidak menghilangkan ide.
 export function persistConversion(storage: Pick<Storage, 'setItem'>, inbox: Idea[], vault: Note[]): 'ok' | 'vault-failed' | 'inbox-failed' {
   if (!writeKey(storage, VAULT_KEY, vault)) return 'vault-failed';
   return writeKey(storage, INBOX_KEY, inbox) ? 'ok' : 'inbox-failed';
 }
 
-/** Esc: tutup sheet bila terbuka, telan selama sheet beranimasi keluar, selain itu teruskan. */
 export const escAction = (sheet: { closing: boolean; dirty?: boolean } | null): 'pass' | 'close-sheet' | 'swallow' | 'hold' =>
   !sheet ? 'pass' : sheet.closing ? 'swallow' : sheet.dirty ? 'hold' : 'close-sheet';
 
-// ---- edit ----
-
 const CREATED_RE = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})$/;
 
-/**
- * Teks asli dan waktu dibuat dari frontmatter catatan, meniru read_meta inti Python: hanya blok
- * `---` pembuka yang dibaca, nilai pertama tiap kunci menang. Null untuk catatan tanpa `source`
- * (dibuat sebelum fitur edit) atau JSON yang rusak.
- */
 export function noteSource(markdown: string): { created: string; source: string } | null {
   const lines = markdown.replace(/^﻿/, '').replace(/\r\n|\r/g, '\n').split('\n');
   const end = lines.indexOf('---', 1);
@@ -200,27 +164,21 @@ export function noteSource(markdown: string): { created: string; source: string 
   }
 }
 
-/** Teks hasil edit: akhir baris jadi \n, spasi di ujung dibuang (sama dengan CLI). */
 export const cleanEdit = (text: string) => text.replace(/\r\n|\r/g, '\n').trim();
 
-/** Ganti teks satu ide; `id` dan `ts` tetap. Id tak dikenal mengembalikan `list` yang sama. */
 export function replaceIdea(list: Idea[], id: string, text: string): Idea[] {
   return list.some((i) => i.id === id) ? list.map((i) => (i.id === id ? { ...i, text } : i)) : list;
 }
 
-/** Ganti isi satu catatan hasil render ulang; `id`, `ts` dan nama berkas tetap. */
 export function replaceNote(list: Note[], id: string, rendered: Pick<Note, 'markdown' | 'title' | 'tags' | 'mindmap'>): Note[] {
   return list.some((n) => n.id === id) ? list.map((n) => (n.id === id ? { ...n, ...rendered } : n)) : list;
 }
-
-// ---- papan gaya Keep ----
 
 export type Filter = 'all' | 'pending' | 'md';
 export type BoardItem = { kind: 'idea'; idea: Idea } | { kind: 'note'; note: Note };
 
 const itemTs = (b: BoardItem) => (b.kind === 'idea' ? b.idea.ts : b.note.ts);
 
-/** Kartu di papan, terbaru di depan; `ts` sama mempertahankan urutan masuk (sort stabil). */
 export function boardItems(inbox: Idea[], vault: Note[], filter: Filter): BoardItem[] {
   const items: BoardItem[] = [
     ...(filter === 'md' ? [] : inbox.map((idea) => ({ kind: 'idea' as const, idea }))),
@@ -233,15 +191,11 @@ export const pendingCount = (inbox: Idea[]) => inbox.length;
 
 const FRONT_RE = /^---\n[\s\S]*?\n---\n/;
 
-/** Pisahkan blok frontmatter `---…---` di awal teks; `---` di tengah isi tidak dianggap frontmatter. */
 export function noteMarkdownParts(markdown: string): { front: string; body: string } {
   const m = FRONT_RE.exec(markdown);
   return m ? { front: m[0], body: markdown.slice(m[0].length) } : { front: '', body: markdown };
 }
 
-// ---- mind map ----
-
-/** Cabang mind map ditulis di teks ide sendiri (aturan di inti Python, parse_branches). */
 export const BRANCH_HINT = '## Nama = cabang baru · baris di bawahnya = isinya · 2 spasi = anak';
 
 export interface MindNode {
@@ -256,15 +210,11 @@ export interface MindSection {
 const HEADING_RE = /^## (.+)$/;
 const ITEM_RE = /^((?: {2})*)- (.+)$/;
 
-/**
- * Baca badan markdown mind map buatan inti Python ("# ide", lalu "## Cabang" berisi daftar "-"
- * menjorok 2 spasi per tingkat) menjadi pohon. Ketat: bentuk lain mengembalikan null.
- */
 export function parseMindmap(markdown: string): MindSection[] | null {
   const [title, ...lines] = noteMarkdownParts(markdown).body.split('\n').filter(Boolean);
   if (!title?.startsWith('# ')) return null;
   const sections: MindSection[] = [];
-  let path: MindNode[] = []; // simpul terakhir di tiap tingkat
+  let path: MindNode[] = [];
   for (const line of lines) {
     const heading = HEADING_RE.exec(line);
     if (heading) {
@@ -282,16 +232,12 @@ export function parseMindmap(markdown: string): MindSection[] | null {
     (depth ? path[depth - 1].children : section.nodes).push(node);
     path.push(node);
   }
-  // cabang kosong tetap sah: tampil di peta sebagai simpul tanpa anak
   return sections.length ? sections : null;
 }
-
-// ---- tampilan ----
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const STAMP_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 
-/** "baru saja", "5 mnt lalu", "2 jam lalu", "kemarin", "30 Nov" (tahun lain: "31 Des 2025"). */
 export function relativeTime(ts: string, now: Date): string {
   const m = STAMP_RE.exec(ts);
   if (!m) return '';
@@ -306,7 +252,6 @@ export function relativeTime(ts: string, now: Date): string {
   return d.getFullYear() === now.getFullYear() ? day : `${day} ${d.getFullYear()}`;
 }
 
-/** Sama dengan TAG_RE inti Python. Hanya untuk menyorot #tag di kartu; tag sebenarnya dari Python. */
 const TAG_RE = /(?<!\S)#[\p{L}\p{M}\p{N}_]+(?:-[\p{L}\p{M}\p{N}_]+)*/gu;
 
 export function tagSegments(text: string): { text: string; tag: boolean }[] {
@@ -321,44 +266,35 @@ export function tagSegments(text: string): { text: string; tag: boolean }[] {
   return out;
 }
 
-/**
- * Enter menyimpan hanya dengan pointer halus, tanpa Shift, dan tidak saat IME menyusun. Safari
- * mengirim Enter penutup susunan IME dengan isComposing false tetapi keyCode 229.
- */
+// Safari mengirim Enter akhir IME dengan isComposing=false dan keyCode=229.
 export const shouldSubmit = (e: { key: string; shiftKey: boolean; isComposing: boolean; keyCode?: number }, finePointer: boolean) =>
   finePointer && e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229;
 
 export const counterVisible = (length: number) => length >= MAX_IDEA * 0.8;
 
-/** Keadaan extended FAB menurut status Python dan jumlah ide yang belum diubah. */
 export function fabState(engine: EngineStatus, pending: number): { visible: boolean; kind: EngineStatus; label: string } {
   const label = engine === 'loading' ? 'Menyiapkan…' : engine === 'failed' ? 'Gagal dimuat · Coba lagi' : `Ubah ${pending} ide`;
   return { visible: pending > 0, kind: engine, label };
 }
 
-/** Bottom sheet ponsel menutup bila diseret jauh (≥ 80 px) atau cepat (≥ 24 px dan ≥ 0.6 px/ms). */
 export const shouldDismiss = (dy: number, vy: number) => dy >= 80 || (dy >= 24 && vy >= 0.6);
 
-/** Satu file .md yang dipilih pengguna; `modified` = YYYY-MM-DDTHH:MM waktu lokal. */
 export interface ImportFile {
   name: string;
   text: string;
   modified: string;
 }
 
-/** Hasil `import_markdown` Python untuk satu file. */
 export type ImportResult =
   | { kind: 'ideavault' | 'converted'; name: string; markdown: string; title: string; tags: string[]; created: string; mindmap: boolean }
   | { kind: 'skipped'; reason: string };
 
 export interface ImportPlan {
-  /** yang akan ditambahkan, urutan masukan, id unik, ts = created */
   notes: Note[];
   skipped: { file: string; reason: string }[];
   counts: { ideavault: number; converted: number; skipped: number };
 }
 
-/** Satukan hasil Python dengan vault: nama sudah ada di vault atau di batch lebih dulu → duplikat. */
 export function planImport(vault: Note[], files: ImportFile[], results: ImportResult[], makeId: () => string): ImportPlan {
   const taken = new Set(vault.map((x) => x.name));
   const plan: ImportPlan = { notes: [], skipped: [], counts: { ideavault: 0, converted: 0, skipped: 0 } };
@@ -378,7 +314,6 @@ export function planImport(vault: Note[], files: ImportFile[], results: ImportRe
   return plan;
 }
 
-/** Tambahkan catatan hasil rencana ke vault, terbaru di depan (byTsDesc). */
 export const applyImport = (vault: Note[], plan: ImportPlan): Note[] => byTsDesc([...vault, ...plan.notes]);
 
 export const importSummary = (plan: ImportPlan): string => {
@@ -393,14 +328,8 @@ export const importSummary = (plan: ImportPlan): string => {
   return `${total} file: ${parts.join(', ')}`;
 };
 
-/** Batas panjang nama file unduhan (tanpa `.md`). */
 const DOWNLOAD_MAX = 80;
 
-/**
- * Nama file saat catatan diunduh: judul catatan, bukan `name` bercap tanggal dari inti Python.
- * Karakter yang dilarang sistem file dibuang, spasi dirapikan, titik di ujung dibuang. Judul kosong →
- * `name` tanpa cap tanggal, atau `catatan.md`.
- */
 export function downloadName(note: Pick<Note, 'title' | 'name'>): string {
   const clean = (s: string) =>
     s

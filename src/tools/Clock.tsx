@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { formatClock, msToNextMinute, nextZone, readZone, ZONE_KEY } from './clock';
 
-/** Jam besar desktop Tools. Berganti tepat di pergantian menit; klik tanggal untuk ganti zona. */
 export function Clock() {
   const [now, setNow] = useState(() => new Date());
   const [zone, setZone] = useState(readZone);
@@ -36,7 +35,6 @@ export function Clock() {
     try {
       localStorage.setItem(ZONE_KEY, z);
     } catch {
-      /* abaikan */
     }
   };
 

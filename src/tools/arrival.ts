@@ -1,9 +1,4 @@
-/**
- * Koreografi "Kabut terangkat" saat desktop Projects dimuat: tirai lavender luruh menjadi mist,
- * bukit naik bergiliran dari belakang ke depan, lalu matahari, jam, dan folder.
- * Wallpaper.tsx menjalankan veil/bukit/matahari (WAAPI); jeda jam & folder dipasang ToolsDesktop
- * sebagai variabel CSS untuk keyframes `tools-in` di tools.css.
- */
+// Sinkron dengan keyframes `tools-in` di tools.css.
 export const ARRIVAL = {
   veilMs: 560,
   hillMs: 640,
@@ -13,16 +8,13 @@ export const ARRIVAL = {
   clockDelay: 260,
   folderDelay: 380,
   folderStagger: 60,
-  /** durasi `tools-in` (jam & folder) di tools.css */
   riseMs: 520,
-  /** jarak naik bukit (satuan viewBox wallpaper) */
   hillLift: 48,
 } as const;
 
 export type ArrivalTarget = 'veil' | 'hill3' | 'hill2' | 'hill1' | 'sun' | 'clock' | 'folder1' | 'folder2' | 'folder3';
 export type ArrivalStep = { target: ArrivalTarget; delay: number; duration: number };
 
-/** Jadwal lengkap, urut menurut waktu mulai. */
 export function arrivalSchedule(): ArrivalStep[] {
   const a = ARRIVAL;
   return [

@@ -1,9 +1,5 @@
 import type { ChopWorkerFile, ChopWorkerOptions, FromChopWorker, ToChopWorker } from './chop.worker';
 
-/*
- * Satu worker Python + Pillow untuk seluruh halaman Tools: dibuat saat jendela Chop pertama dibuka,
- * dipakai ulang saat jendela dibuka lagi sehingga Pyodide dan Pillow tidak dimuat dua kali.
- */
 export type ChopEngineStatus = 'loading' | 'ready' | 'failed';
 
 export type ChopFileEvent =
@@ -95,7 +91,6 @@ function start() {
   w.postMessage({ type: 'load' } satisfies ToChopWorker);
 }
 
-/** Pastikan worker Chop berjalan (aman dipanggil berkali-kali). */
 export function ensureChopEngine() {
   if (!worker) start();
 }
@@ -107,7 +102,6 @@ export const subscribeChopEngine = (f: () => void) => {
 
 export const chopEngineStatus = () => status;
 
-/** Kirim satu antrean gambar ke worker; hasil tiap file dilaporkan segera lewat `onFile`. */
 export function processChopBatch(
   files: readonly ChopWorkerFile[],
   opts: ChopWorkerOptions,
@@ -135,7 +129,6 @@ export function processChopBatch(
   });
 }
 
-/** Gagal muat: hentikan worker lama dan muat ulang dari awal. */
 export function retryChopEngine() {
   worker?.terminate();
   worker = null;

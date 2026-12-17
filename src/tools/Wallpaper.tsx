@@ -2,14 +2,6 @@ import { useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { EASE } from '../config/motion';
 import { ARRIVAL, arrivalSchedule, type ArrivalTarget } from './arrival';
 
-/**
- * Wallpaper desktop Tools: matahari + tiga lapis bukit, bentuk meniru desktop cutefish,
- * warna dari palet Mist segar (variabel di tools.css).
- *
- * Saat dimuat ("Kabut terangkat", jadwal di arrival.ts): tirai `.tools-veil` lavender → mist
- * memudar, bukit naik bergiliran dari belakang ke depan, lalu matahari muncul. Hanya transform +
- * opacity (WAAPI). Reduced motion: tanpa tirai dan tanpa gerak. Lite: tirai saja, bukit diam.
- */
 export function Wallpaper({ reduced, lite }: { reduced: boolean; lite: boolean }) {
   const veil = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
@@ -55,7 +47,6 @@ export function Wallpaper({ reduced, lite }: { reduced: boolean; lite: boolean }
           <path className="tw-hill-1" d="M0 760 C 300 700 560 720 820 770 S 1220 820 1440 740 V 900 H 0 Z" />
         </svg>
       </div>
-      {/* tirai kedatangan: di atas wallpaper, di bawah jam & folder (z 5); diam = opacity 0 */}
       <div ref={veil} className="tools-veil" aria-hidden />
     </>
   );

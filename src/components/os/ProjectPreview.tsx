@@ -6,11 +6,6 @@ interface Props {
   compact?: boolean;
 }
 
-/**
- * Pratinjau UI di dalam bingkai jendela untuk kartu Selected Projects & katalog /tools/.
- * Jika `project.previewImage` diisi (file di `public/previews/`), gambar tersebut dirender;
- * jika null, komponen menampilkan mockup antarmuka asli yang adaptif terhadap Light & Dark mode.
- */
 export function ProjectPreview({ project, compact = false }: Props) {
   const frameClass = compact ? 'proj-preview is-compact' : 'proj-preview';
 

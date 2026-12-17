@@ -1,8 +1,3 @@
-/*
- * Inti Python Calculator di Pyodide, di module worker: memuat ~10 MB Python tidak boleh
- * mematahkan animasi jendela di thread utama. Terpisah dari worker LocalKey supaya LocalKey
- * tidak berubah.
- */
 import { CORE_FILES, CORE_URL, type CalcErrorCode } from './calculator';
 import { PYODIDE_URL } from './localkey';
 
@@ -26,7 +21,6 @@ const ctx = self as unknown as { postMessage(m: FromWorker): void; onmessage: ((
 const ROOT = '/calculator_core';
 const CODES = new Set<string>(['syntax', 'domain', 'too_big', 'no_ans']);
 
-// galat CalcError menjadi kode; galat Python lain dijawab 'other' di sisi JS
 const RUNNER = `
 import sys
 sys.path.insert(0, "${ROOT}")
@@ -50,8 +44,7 @@ async function load() {
     import(/* @vite-ignore */ `${PYODIDE_URL}pyodide.mjs`) as Promise<{ loadPyodide(o: { indexURL: string }): Promise<Pyodide> }>,
     Promise.all(
       CORE_FILES.map(async (name) => {
-        // selalu periksa ulang ke server (Pages memberi max-age=600): inti yang baru terbit
-        // langsung terpakai, dan ketiga berkas tidak tercampur antarversi; tak berubah = 304
+        // Revalidasi ke server (Pages max-age=600) agar berkas antarversi tidak tercampur (304 bila tetap).
         const res = await fetch(CORE_URL + name, { cache: 'no-cache' });
         if (!res.ok) throw new Error(`missing ${name}`);
         return [name, await res.text()] as const;

@@ -70,11 +70,6 @@ function triggerDownload(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/**
- * Chop Slice 0.2.5 sebagai tool native di jendela /tools/: menjalankan processor.py asli lewat
- * Pyodide + Pillow di Web Worker terpisah, dengan Editorial Seal watermark, perencana batch
- * (dry run, deteksi benturan nama, dan kebijakan file yang sudah ada). Tanpa localStorage.
- */
 export function ChopTool() {
   const status = useSyncExternalStore(subscribeChopEngine, chopEngineStatus);
   useReportWorkerStatus('chop', status, retryChopEngine);

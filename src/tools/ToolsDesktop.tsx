@@ -69,14 +69,8 @@ const rectOf = (el: Element | null): Rect | null => {
   return { x: r.left, y: r.top, w: r.width, h: r.height };
 };
 
-/** Kotak yang terlihat (ikut transform animasi yang sedang berjalan, jadi interupsi tidak melompat). */
 const boxOf = (el: Element): Box => rectToBox(rectOf(el)!);
 
-/**
- * Folder desktop ↔ dock seperti cutefish: jendela pertama dibuka → kartu folder terbang mengecil ke
- * slotnya di dock; jendela terakhir ditutup → ikon dock terbang membesar kembali ke grid. Yang
- * dianimasikan selalu elemen tujuan (FLIP), dari kotak asal yang sedang terlihat.
- */
 function flyFolders(desk: HTMLElement, dock: HTMLElement, toDock: boolean, reduced: boolean) {
   const deskCard = (k: Folder) => desk.querySelector<HTMLElement>(`.tools-folder[data-folder="${k}"] .tools-folder-card`);
   const dockCard = (k: Folder) => dock.querySelector<HTMLElement>(`.dock-item[data-folder="${k}"] .tools-folder-card`);
@@ -89,7 +83,6 @@ function flyFolders(desk: HTMLElement, dock: HTMLElement, toDock: boolean, reduc
   for (const el of [...pairs.flatMap((p) => [p.from, p.to]), ...labels, folders, bg, dock]) if (el) cancelAnimations(el);
 
   if (reduced) {
-    // tanpa terbang: dock dan folder cukup crossfade
     if (toDock) dock.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS });
     else if (folders) folders.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS });
     return;
@@ -109,10 +102,8 @@ function flyFolders(desk: HTMLElement, dock: HTMLElement, toDock: boolean, reduc
     };
   });
   if (toDock) {
-    // pil dock muncul di bawah ikon yang sedang mendarat
     bg?.animate([{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay: 120, easing: DOCK_EASE, fill: 'backwards' });
   } else {
-    // pil dock (sudah tersembunyi) memudar keluar di tempat; ikonnya sudah menjadi kartu desktop
     bg?.animate(
       [
         { visibility: 'visible', opacity: 1 },
@@ -124,7 +115,6 @@ function flyFolders(desk: HTMLElement, dock: HTMLElement, toDock: boolean, reduc
   }
 }
 
-/** Ukuran layar + safe area iPhone (dibaca dari elemen probe ber-padding env(safe-area-inset-*)). */
 function readViewport() {
   const probe = document.getElementById('tools-safe');
   const cs = probe ? getComputedStyle(probe) : null;
@@ -145,7 +135,6 @@ function useViewport() {
   return vp;
 }
 
-/** Jendela terpasang. `frozen` = kotak yang dibekukan saat mulai menutup (tidak ikut tata letak baru). */
 interface PlacedWin {
   key: number;
   win: Win;
@@ -155,20 +144,16 @@ interface PlacedWin {
   presetId?: string;
   resetKey: number;
   z: number;
-  /** hasil seret/resize (desktop) */
   custom: Rect | null;
-  /** zona (layar) jendela ini; jendela melebihi kapasitas pindah ke zona di kanan seperti cutefish */
   zone: number;
   frozen?: Rect;
 }
 type Layout = { vp: { w: number; h: number; insets: Insets }; mobile: boolean };
-/** jendela terpasang + zona yang sedang dilihat, diubah bersama supaya selalu konsisten */
 interface Desk {
   ws: PlacedWin[];
   cur: number;
 }
 
-/** Zona jendela yang masih terlihat dirapatkan (compactZones cutefish) dan ditulis kembali ke datanya. */
 function normalize(d: Desk, mobile: boolean, follow?: number): Desk {
   const visible = d.ws.filter((w) => !w.closing && !w.minimized);
   const followIdx = follow === undefined ? undefined : visible.findIndex((w) => w.key === follow);
@@ -179,31 +164,23 @@ function normalize(d: Desk, mobile: boolean, follow?: number): Desk {
 
 const sizeOf = (w: Win) => (w.kind === 'app' ? runnableById(w.id).size : PROJECTS_SIZE);
 
-/**
- * Kotak setiap jendela, murni dari data: yang menutup memakai kotak bekunya; yang terlihat memakai
- * hasil seret/resize (desktop) atau tata letak otomatis cutefish menurut urutan buka.
- */
 function placeWins(ws: PlacedWin[], { vp, mobile }: Layout): { rects: Map<number, Rect>; shift: number } {
   const open = ws.filter((w) => !w.closing && !w.minimized);
   const zones = compactZones(open.map((w) => w.zone), 0, mobile).zones;
   const { rects: auto, shift } = layoutZones(vp, open.map((w) => sizeOf(w.win)), zones, mobile, vp.insets);
   const out = new Map<number, Rect>();
-  // hasil seret/resize hanya berlaku selama semuanya muat di satu zona (cutefish melepas customBounds lainnya)
   open.forEach((w, i) => out.set(w.key, (!mobile && shift === 0 && w.custom) || auto[i]));
-  // cadangan untuk jendela menutup atau diminimalkan: kotak beku atau kotak tunggalnya sendiri
   for (const w of ws) {
     if (w.closing || w.minimized) out.set(w.key, w.frozen ?? windowRect(vp, sizeOf(w.win), mobile, vp.insets));
   }
   return { rects: out, shift };
 }
 
-/** Jendela `key` mulai menutup: kotaknya dibekukan di posisi terakhir supaya tidak ikut bergeser. */
 function shut(ws: PlacedWin[], key: number, layout: Layout): PlacedWin[] {
   const { rects } = placeWins(ws, layout);
   return ws.map((w) => (w.key === key && !w.closing ? { ...w, closing: true, frozen: rects.get(w.key) } : w));
 }
 
-/** Jeda `tools-in` jam & folder dari jadwal kedatangan (arrival.ts), dibaca tools.css. */
 const ARRIVE_VARS = {
   '--arrive-clock': `${ARRIVAL.clockDelay}ms`,
   '--arrive-folder': `${ARRIVAL.folderDelay}ms`,
@@ -212,22 +189,19 @@ const ARRIVE_VARS = {
   '--arrive-rise': `${ARRIVAL.riseMs}ms`,
 } as React.CSSProperties;
 
-/** Desktop Tools: jam, folder Projects (perkenalan), Python Tools, dan Model Tools, jendela, dock. */
 export function ToolsDesktop() {
   const reduced = !!useReducedMotion();
   const lite = usePerfLite();
   const raw = useViewport();
   const mobile = raw.w <= MOBILE_MAX;
-  // ruang pulau sistem di atas (sama dengan stageRect Home: 56 desktop, 48 + safe area ponsel),
-  // lewat insets.top supaya windowRect/layoutZones (yang menambah EDGE / PHONE_EDGE) menaruh jendela di bawahnya
+  // Sisakan ruang .island lewat insets.top karena windowRect/layoutZones menambahkan EDGE.
   const vp = useMemo(
     () => ({ ...raw, insets: { ...raw.insets, top: raw.insets.top + islandReserve(mobile) - (mobile ? PHONE_EDGE : EDGE) } }),
     [raw, mobile],
   );
   const [initialTarget] = useState(() => parseLabTarget(window.location.search));
 
-  // jendela terpasang, urut buka (urutan DOM tetap: seretan tidak putus saat urutan tumpuk berubah);
-  // `z` = urutan tumpuk, `custom` = kotak hasil seret/resize, yang menutup tetap terpasang sampai onExited
+  // Urutan DOM tetap berdasarkan urutan buka agar pointer capture seretan tidak putus saat z berubah.
   const [desk, setDesk] = useState<Desk>(() => {
     const target = initialTarget.open;
     if (target) {
@@ -271,7 +245,6 @@ export function ToolsDesktop() {
   const win = front?.win ?? null;
   const hasAnyLive = live.length > 0;
 
-  // modal folder tetap terpasang selama animasi tutupnya (closing) lalu dilepas lewat onExited
   const [folder, setFolder] = useState<{
     kind: RunnableFolder;
     sub: SubfolderId | null;
@@ -280,7 +253,6 @@ export function ToolsDesktop() {
     below?: boolean;
   } | null>(null);
 
-  // CommandPalette global (⌘K / Ctrl+K)
   const [paletteOpen, setPaletteOpen] = useState(false);
   const paletteTriggerRef = useRef<HTMLElement | null>(null);
 
@@ -302,13 +274,11 @@ export function ToolsDesktop() {
     });
   }, []);
 
-  // Sekali saat mount: bersihkan query string URL dan buka modal folder bila URL meminta ?folder=tools|models|media
   useEffect(() => {
     if (initialTarget.open || initialTarget.folder || initialTarget.preset) {
       try {
         window.history.replaceState(null, '', window.location.pathname);
       } catch {
-        /* history diblokir */
       }
     }
     const f = initialTarget.folder;
@@ -324,15 +294,11 @@ export function ToolsDesktop() {
     return () => window.cancelAnimationFrame(frame);
   }, [initialTarget]);
 
-  // folder/ikon dock yang membuka lapisan: fokus kembali ke sini saat semua ditutup
   const returnTo = useRef<Folder | null>(null);
-  // folder modal terakhir yang dibuka, untuk memulihkan fokus ke tombol dock asal saat dibatalkan
   const lastModalKind = useRef<RunnableFolder>('tools');
-  // tool yang dipilih dari modal (null = modal ditutup tanpa memilih)
   const picked = useRef<Runnable['id'] | null>(null);
 
   const sameWin = (a: Win, b: Win) => a.kind === b.kind && (a.kind === 'projects' || (b.kind === 'app' && a.id === b.id));
-  // tombol Back ponsel menutup jendela terdepan (ensureHistoryGuard + popstate cutefish)
   const historyGuard = useRef(false);
   const ignorePop = useRef(false);
   const fromPop = useRef(false);
@@ -343,7 +309,6 @@ export function ToolsDesktop() {
       window.history.pushState({ toolsWindow: true }, '');
       historyGuard.current = true;
     } catch {
-      /* history diblokir: Back tetap meninggalkan halaman */
     }
   }, [mobile]);
 
@@ -352,7 +317,6 @@ export function ToolsDesktop() {
       setDesk((d0) => {
         const z = ++zSeq.current;
         const same = d0.ws.find((w) => !w.closing && sameWin(w.win, next));
-        // sudah terbuka atau diminimalkan: pulihkan, maju ke depan, dan pindah ke zonanya
         if (same) {
           const restored = d0.ws.map((w) => {
             if (w.key !== same.key) return w;
@@ -368,8 +332,6 @@ export function ToolsDesktop() {
           const d = normalize({ ...d0, ws: restored }, mobile, same.key);
           return d;
         }
-        // multitask seperti cutefish: zona yang penuh (4 desktop, 2 ponsel) diteruskan ke zona di kanan;
-        // tampilan tetap di zona sekarang, jendela baru mengintip di tepi
         const d = normalize(d0, mobile);
         const vis = d.ws.filter((w) => !w.closing && !w.minimized);
         const zone = zoneForNew(vis.map((w) => w.zone), d.cur, mobile);
@@ -437,7 +399,6 @@ export function ToolsDesktop() {
 
   const closeWin = useCallback(
     (key: number) => {
-      // jendela terakhir ditutup bukan lewat Back: buang entri history penjaganya
       const remaining = live.filter((w) => w.key !== key).length;
       if (remaining === 0 && historyGuard.current && !fromPop.current) {
         historyGuard.current = false;
@@ -454,7 +415,6 @@ export function ToolsDesktop() {
   const toFront = useCallback(
     (key: number) =>
       setDesk((d0) => {
-        // ketuk jendela di zona lain: pindah ke zonanya (pointerdown cutefish)
         const d = normalize(d0, mobile, key);
         const top = Math.max(0, ...d.ws.map((w) => w.z));
         const me = d.ws.find((w) => w.key === key);
@@ -466,7 +426,6 @@ export function ToolsDesktop() {
     [mobile],
   );
 
-  // Shortcut angka 1–4 untuk memfokuskan slot jendela 1 sampai 4
   const focusSlot = useCallback(
     (slotIndex: number) => {
       const target = visible[slotIndex];
@@ -489,7 +448,7 @@ export function ToolsDesktop() {
     if (!live.length) return;
     historyGuard.current = false;
     fromPop.current = true;
-    closeWin(live[live.length - 1].key); // jendela yang terakhir dibuka
+    closeWin(live[live.length - 1].key);
     fromPop.current = false;
     if (live.length > 1) ensureHistoryGuard();
   });
@@ -508,7 +467,6 @@ export function ToolsDesktop() {
   const enterSubfolder = useCallback((sub: SubfolderId) => setFolder((f) => (f && !f.closing ? { ...f, sub } : f)), []);
   const leaveSubfolder = useCallback(() => setFolder((f) => (f && !f.closing ? { ...f, sub: null } : f)), []);
   const folderExited = useCallback(() => setFolder(null), []);
-  // folder yang sedang menutup tidak lagi menghalangi jendela dan dock
   const folderBlocking = !!folder && !folder.closing;
 
   const openFolder = (kind: Folder, el: HTMLElement) => {
@@ -522,16 +480,13 @@ export function ToolsDesktop() {
 
   const pick = (id: Runnable['id'], from: Rect) => {
     picked.current = id;
-    // seperti cutefish: folder turun ke bawah jendela lalu menutup biasa (mengalir ke kartu) di belakangnya
     setFolder((f) => (f && !f.closing ? { ...f, closing: 'card', below: true } : f));
     openWin({ kind: 'app', id }, from);
   };
 
   useEffect(() => clearExitOnRestore(), []);
-  // ikon bergerak saat hover/disentuh (satu listener terdelegasi, tanpa state React)
   useEffect(() => installPoke(), []);
 
-  // Urutan Esc via EscapeLayer: CommandPalette (90) → FolderModal (50) → minimize jendela aktif (20)
   useEscapeLayer(
     'tools-folder',
     ESCAPE_PRIORITY.folder,
@@ -562,8 +517,6 @@ export function ToolsDesktop() {
     wasOpen.current = anyOpen;
   }, [anyOpen]);
 
-  // modal ditutup sementara jendela masih terbuka: fokus kembali ke tombol folder asal di dock, atau ke jendela
-  // yang sama bila tool yang dipilih memang sudah terbuka (jendela baru memfokus dirinya sendiri)
   const winId = win?.kind === 'app' ? win.id : win ? 'projects' : null;
   const wasFolder = useRef(false);
   useEffect(() => {
@@ -571,7 +524,6 @@ export function ToolsDesktop() {
       if (picked.current === null) {
         document.querySelector<HTMLElement>(`.dock-item[data-folder="${lastModalKind.current}"]`)?.focus({ preventScroll: true });
       } else if (picked.current === winId) {
-        // Calculator, IdeaVault, dan Vertex: kembali ke kolom masukannya; tool lain: tombol tutup
         const target =
           winId === 'calculator'
             ? '.calc-input'
@@ -582,7 +534,6 @@ export function ToolsDesktop() {
                 : '.tw-close';
         const el = document.querySelector<HTMLElement>(`.tool-window[data-win="${winId}"] ${target}`);
         el?.focus({ preventScroll: true });
-        // draft IdeaVault yang dipulihkan: kursor di akhir teks
         if (el instanceof HTMLTextAreaElement) el.setSelectionRange(el.value.length, el.value.length);
       }
     }
@@ -591,11 +542,9 @@ export function ToolsDesktop() {
   }, [folder, winId]);
 
   const { rects, shift } = placeWins(wins, { vp, mobile });
-  // zona yang dilihat dihitung ulang setiap render: kapasitas berubah saat layar diputar/diubah ukurannya
   const zoneView = compactZones(visible.map((w) => w.zone), desk.cur, mobile);
   const stageX = zoneView.current * shift;
 
-  // jam turun ke tengah ruang di atas dock selama ada jendela (setClockCentered cutefish)
   const desktopRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const el = desktopRef.current?.querySelector<HTMLElement>('.tools-clock');
@@ -606,7 +555,6 @@ export function ToolsDesktop() {
     el.style.setProperty('--clock-dy', `${Math.round(dy)}px`);
   }, [hasAnyLive, vp]);
 
-  // folder desktop ↔ dock: terbang setiap kali ada/tidaknya jendela berganti (sebelum paint)
   const dockRef = useRef<HTMLElement>(null);
   const hadWin = useRef(hasAnyLive);
   useLayoutEffect(() => {
@@ -626,7 +574,6 @@ export function ToolsDesktop() {
       : workspaceFolders[folder.kind]
     : workspaceFolders.tools;
   const folderW = Math.min(420, vp.w - 32);
-  // modal folder tidak naik ke bawah pulau dan menyisakan area dock bila jendela terbuka
   const folderTop = raw.insets.top + islandReserve(mobile);
   const nominalFolderH = 72 + modalEntries.length * 80 + 16;
   const safeMaxFolderH = Math.max(152, vp.h - folderTop - (hasAnyLive ? DOCK_SPACE : 16) - raw.insets.bottom);
@@ -662,7 +609,6 @@ export function ToolsDesktop() {
     <>
       <Wallpaper reduced={reduced} lite={lite} />
       <div id="tools-safe" aria-hidden />
-      {/* pulau sistem yang sama dengan Home: Index kembali ke Home, Lab aktif */}
       <Island
         space="projects"
         reduced={reduced}
@@ -676,7 +622,6 @@ export function ToolsDesktop() {
         </div>
       </main>
 
-      {/* lapisan jendela z 30: urutan tumpuk antarjendela tinggal di dalamnya, di atas folder yang turun (z 25) */}
       <div
         className="tools-stage"
         style={{ transform: `translateX(${-stageX}px)`, transition: reduced ? 'none' : 'transform 420ms cubic-bezier(0.16, 1, 0.3, 1)' }}
@@ -710,7 +655,6 @@ export function ToolsDesktop() {
         ))}
       </div>
 
-      {/* tombol panah ponsel untuk berpindah zona (stage-nav-btn cutefish), di atas jendela, di bawah dock */}
       {mobile && zoneView.max > 0 && (
         <div className="tools-zone-nav" inert={folderBlocking}>
           {zoneView.current > 0 && (
@@ -863,7 +807,6 @@ function ToolWindowFor({
   const instanceKey = `${tool.id}-${presetId ?? 'default'}-${resetKey}`;
 
   return (
-    // Calculator, IdeaVault, dan Vertex memfokus kolom masukannya sendiri, bukan tombol tutup
     <ToolWindow
       id={tool.id}
       title={tool.name}

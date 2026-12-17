@@ -1,10 +1,6 @@
 import type { KeyResult, Options } from './localkey';
 import type { FromWorker, ToWorker } from './localkey.worker';
 
-/*
- * Satu worker Python untuk seluruh halaman Tools: dibuat saat jendela LocalKey pertama dibuka,
- * dipakai ulang saat jendela dibuka lagi (Python tidak dimuat dua kali).
- */
 export type EngineStatus = 'loading' | 'ready' | 'failed';
 
 let worker: Worker | null = null;
@@ -46,7 +42,6 @@ function start() {
   w.postMessage({ type: 'load' } satisfies ToWorker);
 }
 
-/** Pastikan worker berjalan (aman dipanggil berkali-kali). */
 export function ensureEngine() {
   if (!worker) start();
 }
@@ -57,7 +52,6 @@ export const subscribeEngine = (f: () => void) => {
 };
 export const engineStatus = () => status;
 
-/** Password dari random_password Python; null bila Python gagal atau mengangkat galat. */
 export function generateKey(opts: Options): Promise<KeyResult | null> {
   ensureEngine();
   const id = ++seq;
@@ -67,7 +61,6 @@ export function generateKey(opts: Options): Promise<KeyResult | null> {
   });
 }
 
-/** Gagal muat: buang worker lama dan mulai lagi dari awal. */
 export function retryEngine() {
   worker?.terminate();
   worker = null;

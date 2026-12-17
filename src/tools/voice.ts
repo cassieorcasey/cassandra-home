@@ -65,7 +65,7 @@ export function dictate(
     clearTimeout(timer);
     engine.onstart = engine.onresult = engine.onerror = engine.onend = null;
     if (cancel || error) {
-      try { engine.abort(); } catch { /* mesin sudah berhenti */ }
+      try { engine.abort(); } catch {}
     }
     if (!cancel) finish(final, error ? messages[error] ?? 'Dikte gagal. Coba lagi.' : final ? '' : messages['no-speech']);
   }

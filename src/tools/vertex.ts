@@ -1,10 +1,3 @@
-/**
- * Mesin simulasi harga dan risiko overbooking kuadratik Vertex (TypeScript murni, tanpa React/DOM).
- * Mengimplementasikan Common Random Numbers (CRN), tabel CDF & ekor atas binomial, pemeriksaan
- * risiko eksak dua lapis (`verifyRisk`), kurva harga, dan solver dua tahap (25×25 + lokal 3×3)
- * yang dapat diproses dalam potongan ~6 ms per frame.
- */
-
 export const VERTEX_ENGINE_VERSION = '1.0.0-crn2' as const;
 export const PRNG_ALGORITHM = 'mulberry32-box-muller-v1' as const;
 export const DEFAULT_SAMPLE_COUNT = 2000;
@@ -101,12 +94,10 @@ export interface CrnSamples {
   readonly u: Float64Array;
 }
 
-/** Tabel segitiga binomial untuk n = 0..maxQuota pada tingkat hadir theta tertentu. */
 export interface BinomialTable {
   readonly maxQuota: number;
   readonly theta: number;
   readonly offsets: Int32Array;
-  /** P(Bin(n, theta) <= k) untuk kuantil inverseBinomialCDF */
   readonly cdf: Float64Array;
   /** P(Bin(n, theta) >= k), dijumlahkan dari ekor kanan agar bebas kehilangan presisi */
   readonly upperTail: Float64Array;
@@ -124,9 +115,7 @@ export interface ScenarioContext {
   readonly prices: Float64Array;
   readonly baseTable: BinomialTable | null;
   readonly stressTable: BinomialTable | null;
-  /** Cache evaluasi titik pada sesi konteks ini, dikunci oleh `${priceKey}:${quota}` */
   readonly evalCache: Map<string, ScenarioEvaluation>;
-  /** Cache verifikasi risiko eksak pada sesi konteks ini */
   readonly riskCache: Map<string, VerifiedRiskResult>;
 }
 
@@ -143,11 +132,8 @@ export interface ScenarioEvaluation {
   readonly price: number;
   readonly quota: number;
   readonly salesConvention: SalesConvention;
-  /** E[S] untuk pdf-continuous, atau E[floor(S)] untuk whole-ticket */
   readonly expectedSales: number;
-  /** E[floor(S)] */
   readonly expectedAttendanceTrials: number;
-  /** E[N] pada skenario dasar */
   readonly expectedAttendance: number;
   readonly expectedProfit: number;
   readonly profitVariance: number;
@@ -203,7 +189,6 @@ export interface PriceCurveJob {
 const SCALE_CANDIDATES = [1, 10, 100, 1000, 10000, 100000, 1000000] as const;
 const ALIGN_EPS = 1e-8;
 
-/** Cari skala integer 10^d terkecil yang merepresentasikan a, b, c secara tepat. */
 function detectDecimalScale(a: number, b: number, c: number): number | null {
   for (const s of SCALE_CANDIDATES) {
     if (
@@ -221,10 +206,6 @@ export function maxAllowedQuota(capacity: number, maxOverbookingRate: number): n
   return Math.floor(capacity * (1 + maxOverbookingRate) + 1e-12);
 }
 
-/**
- * Validasi parameter model dan (opsional) pasangan keputusan manual.
- * Keputusan valid yang melampaui ambang risiko TIDAK dianggap kesalahan input.
- */
 export function validateScenario(input: ScenarioInput, decision?: ScenarioDecision): ScenarioValidationError[] {
   const errors: ScenarioValidationError[] = [];
   const push = (code: ValidationErrorCode, field: ScenarioField, message: string) => {
@@ -266,7 +247,6 @@ export function validateScenario(input: ScenarioInput, decision?: ScenarioDecisi
     }
   }
 
-  // Hentikan pemeriksaan relasional bila parameter dasar ada yang NaN/Infinity
   if (errors.some((e) => e.field !== 'price' && e.field !== 'quota')) {
     return errors;
   }
@@ -372,10 +352,6 @@ export function validateScenario(input: ScenarioInput, decision?: ScenarioDecisi
   return errors;
 }
 
-/**
- * Bangkitkan sampel CRN ber-seed: `z` normal baku (Box-Muller dari uniform terbuka)
- * dan `u` uniform terbuka independen dalam (0, 1).
- */
 export function createSamples(seed = DEFAULT_SESSION_SEED, count = DEFAULT_SAMPLE_COUNT): CrnSamples {
   if (!Number.isFinite(seed)) throw new RangeError('Sample seed must be a finite number.');
   if (!Number.isInteger(count) || count < 1) {
@@ -411,11 +387,7 @@ export function createSamples(seed = DEFAULT_SESSION_SEED, count = DEFAULT_SAMPL
   return { seed: seed >>> 0, count, z, u };
 }
 
-/**
- * Bangun tabel segitiga CDF dan ekor atas binomial untuk n = 0..maxQuota dan 0 < theta < 1.
- * Bobot dihitung relatif terhadap modus agar bebas underflow, dinormalisasi, dipastikan monoton,
- * dan elemen CDF terakhir ditetapkan 1.
- */
+// Hitung bobot binomial relatif terhadap modus agar bebas underflow.
 export function buildBinomialTable(maxQuota: number, theta: number): BinomialTable {
   const totalEntries = ((maxQuota + 1) * (maxQuota + 2)) / 2;
   const offsets = new Int32Array(maxQuota + 1);
@@ -484,7 +456,6 @@ function getOrBuildTable(maxQuota: number, theta: number, cache?: BinomialTableC
   return built;
 }
 
-/** Cari jumlah hadir terkecil k dalam 0..trials dengan CDF(k; trials, theta) >= u. */
 export function inverseBinomialCDF(u: number, trials: number, theta: number, table: BinomialTable | null): number {
   if (trials <= 0) return 0;
   if (theta >= 1 || !table) return trials;
@@ -500,7 +471,6 @@ export function inverseBinomialCDF(u: number, trials: number, theta: number, tab
   return lo;
 }
 
-/** Siapkan konteks simulasi immutable berisi kisi harga, batas kuota, dan tabel CDF binomial. */
 export function prepareScenario(
   input: ScenarioInput,
   samples: CrnSamples,
@@ -558,8 +528,6 @@ export function prepareScenario(
     riskCache: new Map(),
   };
 }
-
-// ---- Aproksimasi rasional Chebyshev Cody (1969) untuk erf / erfc & ekor normal baku ----
 
 const CODY_THRESH = 0.46875;
 const SQRT_PI = Math.sqrt(Math.PI);
@@ -652,7 +620,6 @@ function erfcPositive(ax: number): number {
   return Math.exp(-xInt * xInt) * Math.exp(-del) * result;
 }
 
-/** Peluang ekor atas normal baku P(Z >= z) = 0.5 * erfc(z / sqrt(2)). */
 export function normalUpperTail(z: number): number {
   if (z <= -38) return 1;
   if (z >= 38) return 0;
@@ -660,7 +627,6 @@ export function normalUpperTail(z: number): number {
   return 1 - 0.5 * erfcPositive(-z * INV_SQRT_2);
 }
 
-/** Peluang interval normal baku P(zLow <= Z < zHigh) tanpa pengurangan dekat 1. */
 function normalIntervalProb(zLow: number, zHigh: number): number {
   if (zHigh <= zLow) return 0;
   if (zLow >= 0) {
@@ -684,10 +650,6 @@ function decisionCacheKey(context: ScenarioContext, price: number, quota: number
   return `${priceToken}:${quota}`;
 }
 
-/**
- * Hitung peluang risiko kelebihan kapasitas eksak berdasarkan distribusi model:
- * riskExact = sum_{s=0..Q} w(s) * P(Binomial(s, theta) > K).
- */
 export function verifyRisk(context: ScenarioContext, decision: ScenarioDecision): VerifiedRiskResult {
   const errors = validateScenario(context.input, decision);
   if (errors.length > 0) {
@@ -729,7 +691,6 @@ export function verifyRisk(context: ScenarioContext, decision: ScenarioDecision)
       stressExactRisk = binomialOverflowProb(trials, K, input.stressShowUpRate!, stressTable);
     }
   } else {
-    // Hanya s >= K + 1 yang memiliki P(Binomial(s, theta) > K) > 0
     for (let s = K + 1; s <= Q; s += 1) {
       const zLow = (s - mu) / sigma;
       const weight = s < Q ? normalIntervalProb(zLow, (s + 1 - mu) / sigma) : normalUpperTail(zLow);
@@ -756,7 +717,6 @@ export function verifyRisk(context: ScenarioContext, decision: ScenarioDecision)
   return res;
 }
 
-/** Satu aturan kelayakan terpadu untuk kartu ringkasan, arsiran grafik, tabel, dan Snap to Optimal. */
 export function isDecisionFeasible(
   evaluation: ScenarioEvaluation,
   mode: RiskMode,
@@ -777,7 +737,6 @@ export function isDecisionFeasible(
     : evaluation.verifiedBaseFeasible;
 }
 
-/** Evaluasi satu pasangan keputusan (price, quota) menggunakan CRN + Welford + verifikasi risiko eksak. */
 export function evaluateScenario(context: ScenarioContext, decision: ScenarioDecision): ScenarioEvaluation {
   const errors = validateScenario(context.input, decision);
   if (errors.length > 0) {
@@ -944,7 +903,6 @@ export function evaluateScenario(context: ScenarioContext, decision: ScenarioDec
   return evaluation;
 }
 
-/** Pilih maksimal `maxPoints` harga terurut termasuk kedua batas kisi dan `activePrice` bila valid. */
 export function selectCurvePrices(
   context: ScenarioContext,
   activePrice?: number,
@@ -984,7 +942,6 @@ export function selectCurvePrices(
           chosen.push(exactPrice);
           chosen.sort((a, b) => a - b);
         } else {
-          // Ganti titik interior terdekat agar batas bawah & atas tetap terjaga
           let bestPos = 1;
           let bestDist = Infinity;
           for (let i = 1; i < chosen.length - 1; i += 1) {
@@ -1004,7 +961,6 @@ export function selectCurvePrices(
   return chosen;
 }
 
-/** Iterator evaluasi kurva harga bertahap (~6 ms per frame) untuk menjaga kelancaran slider kuota. */
 export function createPriceCurveJob(
   context: ScenarioContext,
   quota: number,
@@ -1040,7 +996,6 @@ export function createPriceCurveJob(
   return job;
 }
 
-/** Bangun kurva metrik terurut menurut harga pada kuota tertentu (maks. 141 titik). */
 export function buildPriceCurve(
   context: ScenarioContext,
   quota: number,
@@ -1051,8 +1006,6 @@ export function buildPriceCurve(
   while (!job.done) job.step(Infinity);
   return job.points!;
 }
-
-// ---- Solver dua tahap (25×25 kasar + lingkungan lokal 3×3) dengan filter risiko dua lapis ----
 
 function coarseAxisIndices(length: number, slots = 25): number[] {
   if (length <= 0) return [];
@@ -1094,12 +1047,7 @@ interface IndexedCandidate {
   readonly evaluation: ScenarioEvaluation;
 }
 
-/**
- * Pemilihan kandidat layak terbaik secara non-akumulatif:
- * 1) Saring dengan kelayakan terverifikasi (empiris <= batas DAN eksak <= batas).
- * 2) Cari maxScore global sejati dari seluruh kandidat layak yang telah dinilai.
- * 3) Dalam pita `maxScore - c.scoreJ <= 1e-9`, pilih kuota terendah lalu harga terendah.
- */
+// Tie-break non-akumulatif: global maxScore dalam pita 1e-9, pilih Q lalu p terendah.
 function pickBestCandidate(candidates: readonly IndexedCandidate[], mode: RiskMode): IndexedCandidate | null {
   let maxScore = -Infinity;
   const feasible: IndexedCandidate[] = [];
@@ -1146,7 +1094,6 @@ interface DomainSearchMachine {
 function createDomainMachine(priceCount: number, quotaMax: number, quotaStride: number): DomainSearchMachine {
   const coarseP = coarseAxisIndices(priceCount, 25);
   const coarseQ = coarseAxisIndices(quotaMax + 1, 25);
-  // Pastikan Q = 0 dan Q = quotaMax selalu disertakan
   if (coarseQ.length > 0 && coarseQ[0] !== 0) coarseQ.unshift(0);
   if (coarseQ.length > 0 && coarseQ[coarseQ.length - 1] !== quotaMax) coarseQ.push(quotaMax);
 
@@ -1191,9 +1138,6 @@ function enqueueNeighborhood(machine: DomainSearchMachine, priceCount: number, q
   }
 }
 
-/**
- * Buat iterator pekerjaan solver dua tahap yang membagi evaluasi dalam potongan `~6 ms` per langkah.
- */
 export function createOptimizationJob(context: ScenarioContext, mode: RiskMode = 'base'): OptimizationJob {
   const priceCount = context.prices.length;
   const maxQuota = context.maxQuota;
@@ -1224,7 +1168,6 @@ export function createOptimizationJob(context: ScenarioContext, mode: RiskMode =
   const advanceMachineOneUnit = (machine: DomainSearchMachine): void => {
     if (machine.done) return;
 
-    // Tahap 1: kisi kasar 25×25
     if (machine.coarseCursor < machine.coarsePairs.length) {
       const [pIdx, q] = machine.coarsePairs[machine.coarseCursor];
       machine.coarseCursor += 1;
@@ -1240,7 +1183,6 @@ export function createOptimizationJob(context: ScenarioContext, mode: RiskMode =
       return;
     }
 
-    // Tahap 2: lingkungan lokal 3×3
     while (machine.localCursor < machine.pendingLocal.length) {
       const [np, nq] = machine.pendingLocal[machine.localCursor];
       machine.localCursor += 1;
@@ -1251,7 +1193,6 @@ export function createOptimizationJob(context: ScenarioContext, mode: RiskMode =
       }
     }
 
-    // Semua titik lingkungan saat ini selesai dinilai: periksa perbaikan pusat
     const prevCenter = machine.center;
     const nextBest = pickBestCandidate(machine.evaluated, mode);
     if (!nextBest) {
@@ -1350,14 +1291,11 @@ export function createOptimizationJob(context: ScenarioContext, mode: RiskMode =
   return job;
 }
 
-/** Jalankan solver dua tahap secara penuh dan kembalikan kandidat terbaik beserta pembanding tanpa overbooking. */
 export function optimizeScenario(context: ScenarioContext, mode: RiskMode = 'base'): OptimizationResult {
   const job = createOptimizationJob(context, mode);
   while (!job.done) job.step(Infinity);
   return job.result!;
 }
-
-// ---- Pembangun ringkasan "Decision insight" dinamis dari data mentah ----
 
 function formatSignedNumber(value: number, decimals = 2): string {
   const abs = Math.abs(value).toLocaleString('en-US', {
@@ -1378,7 +1316,6 @@ function formatRiskForComparison(
 ): [string, string] {
   const pctA2 = (probA * 100).toFixed(2);
   const pctB2 = (probB * 100).toFixed(2);
-  // Bila dua peluang tampak sama setelah pembulatan 2 desimal namun statusnya berbeda, tambah desimal & insiden
   const expand = pctA2 === pctB2 && feasibleA !== feasibleB;
   const digits = expand ? 3 : 2;
   const fmt = (p: number, inc: number | null) => {
@@ -1388,10 +1325,6 @@ function formatRiskForComparison(
   return [fmt(probA, incidentsA), fmt(probB, incidentsB)];
 }
 
-/**
- * Rangkum perubahan kuota, harga, profit, dan risiko antara dua kebijakan eksplisit secara dinamis
- * tanpa menanam angka tetap.
- */
 export function buildDecisionInsight(
   fromPolicy: ScenarioEvaluation,
   toPolicy: ScenarioEvaluation,

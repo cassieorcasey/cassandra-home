@@ -10,7 +10,6 @@ describe('ideavault theme', () => {
   it('measures WCAG contrast', () => {
     expect(contrastRatio('#000000', '#FFFFFF')).toBeCloseTo(21, 5);
     expect(contrastRatio('#FFFFFF', '#FFFFFF')).toBeCloseTo(1, 5);
-    // urutan masukan tidak berpengaruh
     expect(contrastRatio('#FFFFFF', '#3D5F90')).toBeCloseTo(contrastRatio('#3D5F90', '#FFFFFF'), 10);
   });
 

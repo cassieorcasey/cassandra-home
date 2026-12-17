@@ -17,7 +17,6 @@ import type { Rect } from './windows';
 
 const SLIDE = { duration: 0.24, ease: [0.22, 1, 0.36, 1] } as const;
 
-/** Isi jendela Projects: katalog (cari, filter pillar, unggulan, daftar) ↔ detail, bergeser seperti halaman. */
 export function ProjectsContent({ reduced, onRun }: { reduced: boolean; onRun: (id: Runnable['id'], from: Rect) => void }) {
   const [q, setQ] = useState('');
   const [pillar, setPillar] = useState<PillarId | 'all'>('all');
@@ -26,12 +25,10 @@ export function ProjectsContent({ reduced, onRun }: { reduced: boolean; onRun: (
   const found = filterProjectsByPillar(searchProjects(projects, q), pillar);
   const featured = projects[0];
 
-  // katalog tampil (buka pertama / kembali dari detail): fokus ke kolom cari
   useEffect(() => {
     if (!current) searchRef.current?.focus({ preventScroll: true });
   }, [current]);
 
-  // detail masuk dari kanan, katalog kembali dari kiri
   const dir = current ? 1 : -1;
   const page = {
     initial: reduced ? { opacity: 0 } : { opacity: 0, x: 28 * dir },

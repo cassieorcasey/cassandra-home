@@ -16,7 +16,6 @@ test('narrow desktop viewport shrinks the width with 16 px sides', () => {
   expect(windowRect({ w: 400, h: 900 }, LK, false)).toEqual({ x: 16, y: 66, w: 368, h: 680 });
 });
 
-// ponsel memakai angka calculateLayout cutefish: tepi 10, sisa 8 di atas dock
 test('phone window fills the screen with 10 px edges, 8 px above the dock', () => {
   expect(windowRect({ w: 390, h: 844 }, LK, true)).toEqual({ x: 10, y: 10, w: 370, h: 738 });
 });
@@ -29,7 +28,6 @@ test('desktop window keeps clear of a bottom inset too', () => {
   expect(windowRect({ w: 1440, h: 900 }, LK, false, { top: 0, bottom: 20 }).y + 680).toBeLessThanOrEqual(900 - 88 - 20);
 });
 
-// ---- multitask (cutefish calculateLayout, desktop margin 16 / gap 16; dockTop = vh − 88) ----
 import { capacity, clampDrag, clockShift, compactZones, layoutWindows, layoutZones, resizeBounds, zoneForNew } from './windows';
 
 const VP = { w: 1440, h: 900 };
@@ -72,7 +70,6 @@ test('phone: two windows stack top / bottom (cutefish gap 10, equal halves)', ()
 test('phone stack respects the notch and home indicator', () => {
   const [a, b] = layoutWindows(PH, [S, S], true, { top: 47, bottom: 34 });
   expect(a.y).toBe(57);
-  // cutefish membulatkan kedua separuh (Math.round((657 − 10) / 2) = 324): tinggi ganjil memakan 1 px dari sisa 8
   expect(b.y + b.h).toBe(844 - 88 - 34 - 7);
 });
 
@@ -93,7 +90,6 @@ test('dragging never lifts the header under the system island', () => {
 });
 
 test('island room in the top inset puts windows below the island', () => {
-  // ruang pulau Home: 56 desktop (16 + 40), 48 ponsel (10 + 38)
   expect(layoutWindows(VP, [S, S], false, { top: 40, bottom: 0 })[0].y).toBe(56);
   expect(layoutWindows(PH, [S], true, { top: 38, bottom: 0 })[0].y).toBe(48);
 });
@@ -113,8 +109,6 @@ test('clock moves down to the middle of the space above the dock, never up', () 
   expect(clockShift(300, 200, 160)).toBe(0);
 });
 
-// ---- zona (getZoneCapacity / openApp / compactZones / calculateLayout multi-zona cutefish) ----
-
 test('a new window joins the zone in view, or the next one with room', () => {
   expect(zoneForNew([], 0, true)).toBe(0);
   expect(zoneForNew([0], 0, true)).toBe(0);
@@ -126,9 +120,7 @@ test('a new window joins the zone in view, or the next one with room', () => {
 
 test('compacting renumbers zones and keeps the view on a remaining zone', () => {
   expect(compactZones([], 3, true)).toEqual({ zones: [], current: 0, max: 0 });
-  // celah zona dirapatkan; zona yang dilihat ikut nomor barunya
   expect(compactZones([0, 2], 2, true)).toEqual({ zones: [0, 1], current: 1, max: 1 });
-  // zona yang dilihat kosong: pindah ke zona terdekat di kirinya
   expect(compactZones([0], 1, true)).toEqual({ zones: [0], current: 0, max: 0 });
   expect(compactZones([1, 2], 0, true)).toEqual({ zones: [0, 1], current: 0, max: 1 });
 });
@@ -148,7 +140,6 @@ test('one zone: same layout as before, no stage shift', () => {
 });
 
 test('phone zones chain to the right with a 24 px peek', () => {
-  // availW 390, dockTop 756: shift = 390 − 2·24 − 10; zona 0 lebar 390 − 24 − 10 − 10, zona 1 mulai di 390 − 24
   expect(layoutZones(PH, [S, S, S], [0, 0, 1], true)).toEqual({
     rects: [
       { x: 10, y: 10, w: 346, h: 364 },

@@ -4,28 +4,17 @@ import { ProjectTile } from './ProjectTile';
 import type { FolderEntry, Runnable, SubfolderId } from './tools';
 import type { Rect } from './windows';
 
-/*
- * Modal folder meniru folder-modal.js di desktop cutefish:
- * - scrim pucat (warna halaman, 84 %) memudar masuk 240 ms / keluar 270 ms;
- * - kartu folder disembunyikan dan permukaan modal tumbuh dari kotaknya (termasuk sudutnya);
- * - judul terbang dari label folder, tombol × muncul belakangan;
- * - tiap baris tool keluar dari ikon mini di kartu (ikon bergeser, kartu baris membesar, teks memudar);
- * - tutup: semuanya mengalir balik ke kartu lalu kartu muncul lagi.
- */
 const OPEN_MS = 360;
 const CLOSE_MS = 270;
 const SPRING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const CLOSE_EASE = 'cubic-bezier(0.32, 0.08, 0.24, 1)';
 const FADE_MS = 120;
-/** tool dipilih: modal memudar di tempat sementara jendela tool tumbuh */
 const FADE_OUT_MS = 200;
-/** Sedikit lebih lama dari animasi buka; reduced motion: sesudah fade 120 ms. */
 const OPEN_GUARD_MS = 400;
 const OPEN_GUARD_REDUCED_MS = 150;
 
 type Box = { left: number; top: number; width: number; height: number };
 
-/** Transform (origin 0 0) + radius supaya `to` tampak persis di kotak `from`. */
 function surfaceMorph(from: Box, fromRadius: number, to: Box, toRadius: number) {
   const sx = Math.max(0.01, from.width / to.width);
   const sy = Math.max(0.01, from.height / to.height);
@@ -35,7 +24,6 @@ function surfaceMorph(from: Box, fromRadius: number, to: Box, toRadius: number) 
     endRadius: `${toRadius}px`,
   };
 }
-/** Transform (origin tengah) dari pusat `to` ke pusat `from` (dikali k), dengan skala tertentu. */
 const centerShift = (from: Box, to: Box, sx: number, sy = sx, k = 1) =>
   `translate(${(from.left + from.width / 2 - (to.left + to.width / 2)) * k}px, ${(from.top + from.height / 2 - (to.top + to.height / 2)) * k}px) scale(${sx}, ${sy})`;
 
@@ -45,22 +33,12 @@ const radiusOf = (el: Element, fallback: number) => parseFloat(getComputedStyle(
 interface Props {
   title: string;
   entries: readonly FolderEntry[];
-  /** tombol folder (desktop atau dock) yang membuka modal ini */
   originEl: HTMLElement | null;
   rect: Rect;
   reduced: boolean;
-  /**
-   * induk minta tutup, lalu `onExited` setelah animasi:
-   * - 'card': mengalir balik ke kartu folder (tutup biasa);
-   * - 'fade': memudar di tempat (tool dipilih: kartu folder sedang tersembunyi karena ada jendela).
-   */
   closing: false | 'card' | 'fade';
-  /** tool dipilih: folder turun ke bawah lapisan jendela (seperti cutefish melepas is-above-windows),
-   *  jadi jendela yang tumbuh tidak tertutup lapisan folder yang sedang memudar */
   belowWindows?: boolean;
-  /** tampilkan tombol kembali di header saat berada di dalam subfolder */
   canBack?: boolean;
-  /** id subfolder yang sedang dibuka agar animasi tutup mengarah ke ikon mini subfolder di kartu */
   activeSubfolder?: SubfolderId | null;
   onBack?: () => void;
   onEnterSubfolder?: (id: SubfolderId) => void;
@@ -125,7 +103,6 @@ export function FolderModal({
     }
   };
 
-  /** Animasi tiap baris: buka atau tutup, dari/ke ikon mininya di kartu folder. */
   const animateRows = (p: ReturnType<typeof parts>, isOpen: boolean, duration: number, easing: string) => {
     const cardBox = p.card?.getBoundingClientRect();
     const fill: FillMode = isOpen ? 'both' : 'forwards';
@@ -152,7 +129,6 @@ export function FolderModal({
         const shift = centerShift(dest, t, dest.width / t.width, dest.height / t.height);
         run(tile, isOpen ? [{ transform: shift }, { transform: 'none' }] : [{ transform: 'none' }, { transform: shift }], { duration, easing, fill });
       }
-      // teks dan panah keluar dari ikon: mulai mengecil di dekat ikon mini, memudar masuk
       const extras: [Element | null, number, number, number, number, number, number][] = [
         [row.querySelector('.fm-item-text'), 0.72, 0.42, 0.38, 1, 0.14, 0.56],
         [row.querySelector('.fm-chev'), 0.68, 0.45, 0.45, 0.65, 0.25, 0.5],
@@ -169,7 +145,6 @@ export function FolderModal({
     });
   };
 
-  // pindah masuk/keluar subfolder: arahkan fokus ke baris pertama daftar baru
   useEffect(() => {
     if (prevSub.current === activeSubfolder) return;
     prevSub.current = activeSubfolder;
@@ -216,7 +191,6 @@ export function FolderModal({
     };
   });
 
-  // ---- buka (sebelum paint: frame pertama sudah tepat di kartu folder; dijalankan sekali saat modal dipasang) ----
   useLayoutEffect(() => playOpen(), []);
 
   const playClose = useEffectEvent((mode: 'card' | 'fade') => {
@@ -229,8 +203,7 @@ export function FolderModal({
       showOrigin(true);
       onExited();
     };
-    // cadangan: bila thread utama sibuk (mis. Python tool sedang memuat), onfinish bisa telat; modal
-    // tetap dilepas, dan keadaan akhir animasinya sudah tak terlihat / menyatu dengan kartu
+    // Fallback bila main thread sibuk dan onfinish WAAPI tertunda.
     const fallback = window.setTimeout(finish, (mode === 'fade' ? FADE_OUT_MS : CLOSE_MS) + 250);
     if (mode === 'fade' && !reduced) {
       run(p.box, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.96)' }], { duration: FADE_OUT_MS, easing: CLOSE_EASE, fill: 'forwards' }).onfinish = finish;
@@ -265,14 +238,12 @@ export function FolderModal({
     return () => window.clearTimeout(fallback);
   });
 
-  // ---- tutup: mengalir balik ke kartu, lalu induk melepas modal (dijalankan sekali saat induk meminta tutup) ----
   useEffect(() => {
     if (!closing) return;
     return playClose(closing);
   }, [closing]);
 
-  // klik ganda pada folder/dock: klik kedua jatuh ke scrim atau item yang baru muncul. Abaikan pointer
-  // selama animasi buka supaya modal tidak langsung tertutup / tool tidak terbuka sendiri.
+  // Abaikan pointer selama animasi buka untuk mencegah klik ganda langsung menutup modal.
   const settling = () => performance.now() - openedAt.current < (reduced ? OPEN_GUARD_REDUCED_MS : OPEN_GUARD_MS);
 
   return (

@@ -1,8 +1,3 @@
-/*
- * Inti Python IdeaVault di Pyodide, di module worker: memuat ~10 MB Python tidak boleh
- * mematahkan animasi jendela di thread utama. Terpisah dari worker LocalKey dan Calculator
- * supaya keduanya tidak berubah.
- */
 import { CORE_FILES, CORE_URL, type ImportFile, type ImportResult } from './ideavault';
 import { PYODIDE_URL } from './localkey';
 
@@ -23,7 +18,6 @@ interface Pyodide {
   runPython(code: string): unknown;
   globals: { get(name: string): (...args: string[]) => string };
 }
-/** Catatan yang dirender ulang dari teks hasil edit; nama berkas tidak berubah. */
 export type RenderedNote = Omit<ConvertedNote, 'name'>;
 export type ToWorker =
   | { type: 'load' }
@@ -84,8 +78,7 @@ async function load() {
     import(/* @vite-ignore */ `${PYODIDE_URL}pyodide.mjs`) as Promise<{ loadPyodide(o: { indexURL: string }): Promise<Pyodide> }>,
     Promise.all(
       CORE_FILES.map(async (name) => {
-        // selalu periksa ulang ke server (Pages memberi max-age=600): inti yang baru terbit
-        // langsung terpakai dan berkas tidak tercampur antarversi; tak berubah = 304
+        // Revalidasi ke server (Pages max-age=600) agar berkas antarversi tidak tercampur (304 bila tetap).
         const res = await fetch(CORE_URL + name, { cache: 'no-cache' });
         if (!res.ok) throw new Error(`missing ${name}`);
         return [name, await res.text()] as const;
@@ -111,7 +104,6 @@ ctx.onmessage = async ({ data }) => {
     }
     return;
   }
-  // galat Python apa pun dijawab 'error', tidak pernah dibiarkan tanpa jawaban
   try {
     const py = await (core ??= load());
     if (data.type === 'render') {
@@ -119,7 +111,6 @@ ctx.onmessage = async ({ data }) => {
       return;
     }
     if (data.type === 'import') {
-      // max dikirim sebagai string; Python mengubahnya dengan int()
       const results = JSON.parse(py.importer(JSON.stringify(data.files), String(data.max))) as ImportResult[];
       ctx.postMessage({ type: 'imported', id: data.id, results });
       return;
