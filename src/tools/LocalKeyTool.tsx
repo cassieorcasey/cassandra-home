@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getPresetById } from '../config/catalog';
-import { clampLength, DEFAULTS, LENGTH_MAX, LENGTH_MIN, pickLang, STRINGS, validate, type KeyResult, type Lang, type Options } from './localkey';
+import { clampLength, DEFAULTS, LANG_KEY, LENGTH_MAX, LENGTH_MIN, pickLang, STRINGS, validate, type KeyResult, type Lang, type Options } from './localkey';
 import { engineStatus, ensureEngine, generateKey, retryEngine, subscribeEngine } from './localkeyEngine';
 import { useReportWorkerStatus } from './workerStatusBus';
 
 const CHIPS = ['lowercase', 'uppercase', 'digits', 'symbols'] as const;
-const LANG_KEY = 'tools.localkey.lang';
 
 /** Pilihan bahasa tersimpan; bila belum ada, ikuti bahasa browser seperti demo LocalKey. */
 function savedLang(): Lang {

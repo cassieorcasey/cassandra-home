@@ -3,6 +3,8 @@
  * (random_password) lewat Pyodide di worker; berkas ini hanya meniru validasi bridge.js demo web.
  */
 
+import { toolStorageKey } from './storage';
+
 export interface Options {
   length: number;
   lowercase: boolean;
@@ -24,6 +26,8 @@ export type KeyError = 'noClass' | 'lengthTooShort' | 'other';
 export const DEFAULTS: Options = { length: 20, lowercase: true, uppercase: true, digits: true, symbols: true, requireEach: true, excludeAmbiguous: false };
 export const LENGTH_MIN = 4;
 export const LENGTH_MAX = 64;
+
+export const LANG_KEY = toolStorageKey('localkey', 'lang');
 
 /** Versi Pyodide yang sama dengan demo web LocalKey. */
 export const PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/';

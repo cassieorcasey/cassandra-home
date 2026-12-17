@@ -1,3 +1,5 @@
+import type { DesktopStorageKey } from './storage';
+
 /** Jam desktop Tools (tanpa React): tiga zona waktu Indonesia, format seperti desktop cutefish. */
 export type ZoneLabel = 'WIB' | 'WITA' | 'WIT';
 
@@ -7,8 +9,8 @@ export const ZONES: readonly { label: ZoneLabel; tz: string }[] = [
   { label: 'WIT', tz: 'Asia/Jayapura' },
 ];
 
-/** Kunci localStorage zona jam (pemilik: Clock.tsx; pulau Home hanya membaca). */
-export const ZONE_KEY = 'tools.zone';
+/** Kunci localStorage zona jam (pemilik: Clock.tsx). */
+export const ZONE_KEY: DesktopStorageKey = 'tools.zone';
 
 /** Zona tersimpan; penyimpanan tidak ada/diblokir atau nilai asing → WIB. */
 export function readZone(): ZoneLabel {

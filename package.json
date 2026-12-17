@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check": "npm run lint && npm test && npm run build"
   },
   "dependencies": {
     "dompurify": "^3.5.0",

@@ -3,6 +3,8 @@
  * cassieorcasey/calculator lewat Pyodide di worker; berkas ini hanya menyusun teks masukan.
  */
 
+import { toolStorageKey } from './storage';
+
 export type CalcErrorCode = 'syntax' | 'domain' | 'too_big' | 'no_ans' | 'other';
 
 export const MESSAGES: Record<CalcErrorCode, string> = {
@@ -17,7 +19,7 @@ export const MESSAGES: Record<CalcErrorCode, string> = {
 export const CORE_URL = 'https://cassieorcasey.github.io/calculator/py/calculator/';
 export const CORE_FILES = ['__init__.py', 'parser.py', 'evaluate.py'] as const;
 
-export const ANGLE_KEY = 'tools.calculator.angle';
+export const ANGLE_KEY = toolStorageKey('calculator', 'angle');
 /** Sama dengan MAX_LENGTH di parser.py. */
 export const MAX_INPUT = 200;
 

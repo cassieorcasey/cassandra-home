@@ -1,3 +1,5 @@
+import { toolStorageKey } from './storage';
+
 // Gunakan hanya bagian Web Speech API yang diperlukan, termasuk implementasi berawalan webkit.
 export type SpeechEngine = {
   lang: string;
@@ -17,7 +19,7 @@ export function speechEngine(browser: { SpeechRecognition?: Constructor; webkitS
   return browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
 }
 
-export const LANG_KEY = 'tools.ideavault.voiceLang';
+export const LANG_KEY = toolStorageKey('ideavault', 'voiceLang');
 export type Language = 'id-ID' | 'en-US';
 export function language(value: string | null): Language {
   return value === 'en-US' ? value : 'id-ID';

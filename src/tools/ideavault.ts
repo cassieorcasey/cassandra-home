@@ -5,14 +5,15 @@
  */
 
 import type { EngineStatus } from './localkeyEngine';
+import { toolStorageKey } from './storage';
 
 /** Inti Python yang diterbitkan GitHub Pages repo ideavault. */
 export const CORE_URL = 'https://cassieorcasey.github.io/ideavault/py/ideavault/';
 export const CORE_FILES = ['__init__.py', 'core.py'] as const;
 
-export const INBOX_KEY = 'tools.ideavault.inbox';
-export const VAULT_KEY = 'tools.ideavault.vault';
-export const DRAFT_KEY = 'tools.ideavault.draft';
+export const INBOX_KEY = toolStorageKey('ideavault', 'inbox');
+export const VAULT_KEY = toolStorageKey('ideavault', 'vault');
+export const DRAFT_KEY = toolStorageKey('ideavault', 'draft');
 export const MAX_IDEA = 5000;
 
 /** `ts` = YYYY-MM-DDTHH:MM waktu lokal, sama dengan CLI. */

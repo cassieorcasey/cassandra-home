@@ -7,7 +7,7 @@ Acuan kebenaran adalah kode di `src/`. `docs/superpowers/` hanya riwayat desain;
 - Peluncur bergaya OS untuk lima web app (Lemma, Synthesis, Conway, Subset, Wishy) yang dibuka sebagai jendela iframe, plus desktop kedua di `/tools/` berisi project pribadi dan tiga tool Python native (LocalKey, Calculator, IdeaVault).
 - Stack (`package.json`): react / react-dom `^19.3.1`, typescript `~7.0.2`, vite `^8.4.0` + `@vitejs/plugin-react` `^6.3.0`, motion `^14.14.0`, marked `^18.3.0`, dompurify `^3.5.0`, vitest `^5.1.2`, oxlint `^1.94.0`. Python berjalan lewat Pyodide dari CDN, bukan dependensi npm.
 - Dua entry Vite (`vite.config.ts`, `build.rolldownOptions.input`): `index.html` → `src/main.tsx` (Home), `tools/index.html` → `src/tools/main.tsx` (desktop Tools). Base `/cassandra-suite/`.
-- Deploy: `.github/workflows/deploy.yml` (push ke `main` atau dispatch manual, Node 22, `npm ci`, `npm run build`, unggah `dist` ke GitHub Pages).
+- Deploy: `.github/workflows/deploy.yml` (push ke `main` atau dispatch manual, Node 22, `npm ci`, `npm run check`, unggah `dist` ke GitHub Pages).
 
 | Label yang tampil ke pengguna | Id / file / URL internal (dilarang diganti, supaya tautan lama tetap jalan) |
 |---|---|
@@ -16,29 +16,23 @@ Acuan kebenaran adalah kode di `src/`. `docs/superpowers/` hanya riwayat desain;
 | Folder **Projects** (perkenalan) | `data-folder="projects"`, jendela `id="projects"` |
 | Folder **Python Tools** | `data-folder="tools"`, `runnables` di `src/tools/tools.ts` |
 
-## 2. Perintah verifikasi & aturan compiler
+## 2. Perintah verifikasi
 
 Wajib lolos sebelum menyatakan selesai:
 
-- `npm ci` (Node 22 seperti CI), `npm run dev`, `npm run preview`. Selalu buka di path `/cassandra-suite/`.
-- `npm test` = `vitest run`. Tes ada di `src/lib/*.test.ts`, `src/hooks/*.test.ts`, dan `src/tools/*.test.ts`. Fokus satu berkas: `npx vitest run src/tools/windows.test.ts`.
-- `npm run lint` = oxlint (`.oxlintrc.json`: plugin react/typescript/oxc; `react/rules-of-hooks` = error; `react/only-export-components` = warn dengan `allowConstantExport`). Target **0 error, 0 warning**. Aturan bawaan `react/exhaustive-deps` dan `react/set-state-in-effect` aktif dan juga harus nol.
-- `npm run build` = `tsc -b && vite build`. `npx vite build` saja tidak membuktikan apa-apa, karena CI gagal di `tsc`.
+- `npm run check` — gerbang tunggal (`lint` + `test` + `build`), sama dengan CI (`.github/workflows/deploy.yml`).
+  - Aturan lint (`.oxlintrc.json`: `denyWarnings: true`, larangan impor React/motion di `src/lib/`), tipe (`tsconfig.app.json`: `strict`, `verbatimModuleSyntax`, `erasableSyntaxOnly`, `noUnused*`), dan kontrak kunci `localStorage` (`src/tools/storage.test.ts`) semuanya dipaksa otomatis di sini.
+- `npm ci` (Node 22 seperti CI), `npm run dev`, `npm run preview`. Selalu buka di path `/cassandra-suite/`. Fokus satu berkas tes: `npx vitest run src/tools/windows.test.ts`.
 - Regresi browser `scripts/tbstale.py` (Playwright Python, tidak dijalankan CI):
   - Langkah: jalankan `npm run dev`, lalu `python scripts/tbstale.py [URL]` (bawaan `http://localhost:5173/cassandra-suite/`). Butuh `pip install playwright && python -m playwright install chromium`.
   - Skenarionya: tutup jendela Synthesis lalu kembalikan fokus ke iframe-nya. Sesudah itu setiap ketukan tile harus menghasilkan tepat 1 jendela dan 1 tab. Diulang 3 siklus di 390×844, sekali dengan gerak normal dan sekali dengan reduced motion. Keluar dengan kode 1 bila gagal.
   - Jalankan bila menyentuh `launch`/`focus`/`close` di reducer, `useIframeFocus`, atau exit `StageWindow`.
-- Aturan `tsconfig.app.json` yang memengaruhi sintaks:
-  - `verbatimModuleSyntax`: tipe diimpor dengan `import type` atau `type` inline (`import { stageRect, type Viewport }`).
-  - `erasableSyntaxOnly`: dilarang `enum`, `namespace`, dan parameter property di constructor. Pakai union string + objek `as const`.
-  - `noUnusedLocals` / `noUnusedParameters`: variabel atau parameter tak terpakai menggagalkan build. Hapus; parameter posisi yang wajib ada (callback) boleh diawali `_`.
-  - `noFallthroughCasesInSwitch`, `allowImportingTsExtensions`, `jsx: react-jsx`.
 - Aset `public/` dirujuk lewat `import.meta.env.BASE_URL` (`AppTile.tsx`, `ToolsGate.tsx`, `ToolsDesktop.tsx`), tidak dengan path absolut.
 - Interaksi (morph, bar, seret, resize, ganti layar/zona, sheet IdeaVault) tidak dicakup Vitest. Periksa manual di `npm run preview` pada 1440×900, 768 dan 390, lalu sekali lagi dengan `prefers-reduced-motion: reduce`.
 
 ## 3. Arsitektur & pembagian lapisan
 
-### Logika murni (tanpa React, wajib diuji Vitest)
+### Logika murni (wajib diuji Vitest; `src/lib/` bebas React/motion via `.oxlintrc.json`)
 
 | Modul | Isi |
 |---|---|
@@ -160,21 +154,10 @@ Aturan baru untuk geometri, state, atau parsing masuk ke modul di atas beserta t
   - Hapus = ikon tempat sampah (`.iv-delete`) di kepala sheet detail, di samping Tutup (prop `onDelete` `SheetFrame`); tanpa konfirmasi, Urungkan lewat snackbar.
   - Tema Material 3 seed mist blue (`IV` primary `#3D5F90`, `IV_DARK` `#A7C8FF`), terang dan gelap lewat `light-dark()`: `ivStyle()` memasang `--iv-<peran>` inline di `.iv`. Warna baru ditambahkan ke `IV`, bukan di-hardcode di CSS. Kurva `EASE_SUITE` ada di `tools/motion.ts`.
 
-### Kunci `localStorage` (daftar lengkap; kunci baru wajib berawalan `tools.<id>.`)
+### Kunci `localStorage`
 
-| Kunci | Pemilik | Isi |
-|---|---|---|
-| `tools.zone` | `Clock.tsx` | zona waktu jam (WIB/WITA/WIT) |
-| `tools.localkey.lang` | `LocalKeyTool.tsx` | `en`/`id`; awalnya dari `pickLang(navigator.language)` |
-| `tools.calculator.angle` | `ANGLE_KEY` | `deg`/`rad` |
-| `tools.ideavault.inbox` | `INBOX_KEY` | `Idea[]` |
-| `tools.ideavault.vault` | `VAULT_KEY` | `Note[]` |
-| `tools.ideavault.draft` | `DRAFT_KEY` | teks composer |
-| `tools.ideavault.voiceLang` | `LANG_KEY` (`voice.ts`) | bahasa dikte suara (`id-ID` / `en-US`) |
-| `suite.desk.v1` | `DESK_KEY` (Home, `Launchpad`) | posisi ikon Vault (`DeskLayout`); rusak/diblokir/tidak lengkap → `defaultLayout()` |
-| `suite.welcome.v1` (**sessionStorage**) | `WELCOME_KEY` (Home, `Welcome`) | `'1'` = layar sambut sudah dilihat di sesi ini; diblokir → tampil, lalu cukup state App |
-
-Home hanya menulis `suite.desk.v1` (posisi ikon) dan `suite.welcome.v1` di sessionStorage, keduanya dibungkus try/catch; pulau sistem tidak membaca kunci storage apa pun. Hanya isi LocalKey yang berganti bahasa; sisa UI Tools tetap berbahasa Inggris.
+- Kontrak prefix `tools.<id>.`, pengecualian desktop tunggal (`tools.zone`), serta batas akses `localStorage` (hanya di `src/tools/`, tanpa `Chop`) dipaksa oleh `src/tools/storage.ts` (`toolStorageKey`) dan `src/tools/storage.test.ts`.
+- Hanya isi LocalKey yang berganti bahasa; sisa UI Tools tetap berbahasa Inggris.
 
 ## 4. Kopling geometri JS ↔ CSS (ubah kedua sisi bersamaan)
 
@@ -329,7 +312,7 @@ Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang men
 3. `public/icons/<id>-mark.webp` (dipakai `AppTile`), plus `<id>.webp` seperti app lain.
 4. `src/styles/globals.css`: `--swatch-<id>` dan blok `.app-tile[data-app='<id>']` (`--mark`, `--tile-tint`, `--tile-glow`). Warna ditanyakan ke pengguna, jangan dikarang.
 5. Bar hanya memuat tab app yang berjalan (maks. `screenCapacity` per halaman), jadi app baru tidak memperlebar bar. Pastikan ikon desktop Vault masih muat dan tidak bertumpuk di `defaultLayout()` (`lib/desk.ts` + tesnya).
-6. Perbarui daftar app di README dan `<meta name="description">` di `index.html`, cek Home di tiga lebar, lalu jalankan ketiga perintah verifikasi.
+6. Perbarui daftar app di README dan `<meta name="description">` di `index.html`, cek Home di tiga lebar, lalu jalankan `npm run check`.
 
 ### Project di folder Projects
 
@@ -340,7 +323,7 @@ Elemen baru dipilih slotnya dari tabel ini. Jangan di atas 40 kecuali memang men
 ### Tool baru di folder Python Tools
 
 1. `src/tools/tools.ts`: tambahkan id ke union `Runnable['id']` dan entri `runnables` (`id`, `name`, `tagline`, `size`). Folder menampilkan maksimal 4 ikon mini (grid 2×2).
-2. Logika murni di `src/tools/<id>.ts` + `<id>.test.ts` (`CORE_URL`, `CORE_FILES`, kunci `tools.<id>.*`).
+2. Logika murni di `src/tools/<id>.ts` + `<id>.test.ts` (`CORE_URL`, `CORE_FILES`; kunci storage lewat `toolStorageKey` di `src/tools/storage.ts`).
 3. Bila memakai Python: worker module **baru** `<id>.worker.ts` (impor `PYODIDE_URL` dari `localkey.ts`) + `<id>Engine.ts` dengan pola `ensure*` / `subscribe*` / `*Status` / `retry*`. Jangan berbagi worker dengan tool lain.
 4. Komponen native `<Nama>Tool.tsx`, dirender `ToolWindowFor` di `ToolsDesktop.tsx`. Bila fokus awal bukan tombol tutup, tambahkan selector-nya di efek fokus `ToolsDesktop` (lihat `.calc-input` / `.iv-input`).
 5. Esc internal wajib `preventDefault` (§7). Lapisan di dalam jendela memakai `isolation` lokal, bukan z global.
