@@ -10,11 +10,11 @@ describe('labLink', () => {
   });
 
   it('builds /tools/ URL when baseUrl is provided', () => {
-    expect(buildLabUrl({}, '/cassandra-suite/')).toBe('/cassandra-suite/tools/');
-    expect(buildLabUrl({ open: 'localkey', preset: 'passphrase-24' }, '/cassandra-suite/')).toBe(
-      '/cassandra-suite/tools/?open=localkey&preset=passphrase-24',
+    expect(buildLabUrl({}, '/cassandra-shell/')).toBe('/cassandra-shell/tools/');
+    expect(buildLabUrl({ open: 'localkey', preset: 'passphrase-24' }, '/cassandra-shell/')).toBe(
+      '/cassandra-shell/tools/?open=localkey&preset=passphrase-24',
     );
-    expect(buildLabUrl({ folder: 'media' }, '/cassandra-suite/')).toBe('/cassandra-suite/tools/?folder=media');
+    expect(buildLabUrl({ folder: 'media' }, '/cassandra-shell/')).toBe('/cassandra-shell/tools/?folder=media');
   });
 
   it('parses valid open, preset, and folder parameters', () => {

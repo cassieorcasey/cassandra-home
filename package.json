@@ -1,5 +1,5 @@
 {
-  "name": "cassandra-suite",
+  "name": "cassandra-shell",
   "private": true,
   "version": "0.0.0",
   "type": "module",
