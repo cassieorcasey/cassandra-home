@@ -2,6 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { CATALOG_TAGS } from '../config/catalog';
 import { detectInitialHomeLang, getHomeCopy, HOME_COPY } from './homeCopy';
 
+function collectDisplayStrings(value: unknown, keyPath = ''): { path: string; text: string }[] {
+  if (typeof value === 'string') {
+    if (/(?:^|\.)(?:id|presetId|projectId)$/.test(keyPath)) return [];
+    return [{ path: keyPath, text: value }];
+  }
+  if (Array.isArray(value)) {
+    return value.flatMap((item, idx) => collectDisplayStrings(item, `${keyPath}[${idx}]`));
+  }
+  if (value && typeof value === 'object') {
+    return Object.entries(value).flatMap(([k, v]) =>
+      collectDisplayStrings(v, keyPath ? `${keyPath}.${k}` : k),
+    );
+  }
+  return [];
+}
+
 describe('homeCopy', () => {
   it('provides complete EN and ID copy bundles with matching prompt ids', () => {
     const en = getHomeCopy('en');
@@ -19,11 +35,19 @@ describe('homeCopy', () => {
     expect(id.localkey.strengthLabels).toHaveLength(4);
   });
 
-  it('keeps both language bundles grounded in applied science notes-to-tools identity', () => {
+  it('keeps both language bundles grounded in applied science notes identity', () => {
     expect(HOME_COPY.en.hero.name).toBe('Cassandra Su Karpathy');
     expect(HOME_COPY.id.hero.name).toBe('Cassandra Su Karpathy');
     expect(HOME_COPY.en.about.story.toLowerCase()).toContain('applied science');
     expect(HOME_COPY.id.about.story.toLowerCase()).toContain('applied science');
+  });
+
+  it('contains zero dash or hyphen symbols in any user-facing Home copy', () => {
+    const strings = collectDisplayStrings(HOME_COPY);
+    expect(strings.length).toBeGreaterThan(50);
+
+    const violations = strings.filter(({ text }) => /[-–—]/.test(text));
+    expect(violations).toEqual([]);
   });
 
   it('detects Indonesian locale cleanly and falls back to English', () => {

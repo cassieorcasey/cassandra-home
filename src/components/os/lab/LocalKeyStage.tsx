@@ -13,9 +13,9 @@ const CHAR_SETS = {
 type CharRule = keyof typeof CHAR_SETS;
 
 const RULE_LABELS: readonly { id: CharRule; label: string }[] = [
-  { id: 'upper', label: 'A–Z' },
-  { id: 'lower', label: 'a–z' },
-  { id: 'digits', label: '0–9' },
+  { id: 'upper', label: 'ABC' },
+  { id: 'lower', label: 'abc' },
+  { id: 'digits', label: '123' },
   { id: 'symbols', label: '#!' },
 ];
 
@@ -110,8 +110,7 @@ export function LocalKeyStage({ presetId, lang = 'en' }: { presetId?: string; la
           clickStep={2}
           label={lk.length}
           onChange={setLength}
-        />
-        {lang === 'id' ? ' ' : ''}
+        />{' '}
         {lk.charPassword} <strong className="explorable-stat">{strengthLabel}</strong>{' '}
         <span className="explorable-meta">(~{entropyBits} bits)</span>.
       </p>

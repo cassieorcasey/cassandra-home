@@ -8,7 +8,6 @@ import { DOSSIER_PROFILE } from '../../lib/dossier';
 import { getHomeCopy, type HomeLang } from '../../lib/homeCopy';
 import { ProjectTile } from '../../tools/ProjectTile';
 import { Icon } from '../ui/Icon';
-import { MonogramMark } from './MonogramMark';
 import { ProjectsLink } from './ProjectsLink';
 
 export type DossierState =
@@ -181,12 +180,9 @@ export function DossierDrawer({
             ) : (
               <>
                 <header className="dossier-drawer-head">
-                  <div className="dossier-drawer-identity dossier-drawer-identity--project">
-                    <MonogramMark size={38} />
-                    <div>
-                      <h2 id="dossier-drawer-title">{DOSSIER_PROFILE.name}</h2>
-                      <p className="dossier-drawer-role">{copy.about.subtitle}</p>
-                    </div>
+                  <div className="dossier-drawer-identity">
+                    <h2 id="dossier-drawer-title">{DOSSIER_PROFILE.name}</h2>
+                    <p className="dossier-drawer-role">{copy.about.subtitle}</p>
                   </div>
                   <button
                     ref={closeRef}

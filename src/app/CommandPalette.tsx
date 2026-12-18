@@ -91,7 +91,7 @@ export function CommandPalette({
         list.push({
           id: `dossier-${project.id}`,
           group: 'Tools',
-          title: `${project.title} — Dossier`,
+          title: `${project.title} · Dossier`,
           subtitle: `Inspect architecture, presets & summary (${project.indexNum})`,
           keywords: `dossier info summary ${project.id} ${project.title} ${project.tags.join(' ')}`,
           run: () => {
@@ -124,11 +124,11 @@ export function CommandPalette({
       list.push({
         id: 'nav-lab',
         group: 'Navigation',
-        title: lang === 'id' ? 'Buka Ruang Lab' : 'Open Sandbox Lab',
+        title: lang === 'id' ? 'Buka Lab' : 'Open Lab',
         subtitle:
           lang === 'id'
             ? 'Buka desktop penuh dengan jendela alat Python & model'
-            : 'Launch the full floating-window desktop workspace',
+            : 'Launch the desktop workspace with floating windows',
         keywords: 'lab workspace tools desktop os ruang',
         shortcut: '↗',
         run: () => {
@@ -140,11 +140,11 @@ export function CommandPalette({
         list.push({
           id: 'nav-about',
           group: 'Navigation',
-          title: lang === 'id' ? 'Kenalan dengan Cassandra' : 'Meet Cassandra',
+          title: lang === 'id' ? 'Tentang Cassandra' : 'About Cassandra',
           subtitle:
             lang === 'id'
-              ? 'Cerita singkat, minat riset & cara kerja alat lokal'
-              : 'Story, interests & how these local tools work',
+              ? 'Cerita singkat, topik yang dipelajari & cara kerjanya'
+              : 'Short story, topics & how these tools work',
           keywords: 'about profile bio cassandra dossier kenalan profil',
           run: () => {
             onClose();

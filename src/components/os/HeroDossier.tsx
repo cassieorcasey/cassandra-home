@@ -3,7 +3,6 @@ import { useState, type KeyboardEvent } from 'react';
 import type { CatalogProjectId } from '../../config/catalog';
 import { EASE_ARR } from '../../config/motion';
 import { getHomeCopy, type HomeLang, type IntroPromptId, type StageToolId } from '../../lib/homeCopy';
-import { MonogramMark } from './MonogramMark';
 import { ProjectsLink } from './ProjectsLink';
 
 interface Props {
@@ -54,7 +53,6 @@ export function HeroDossier({
     <div className="hero-book-wrap">
       <div className="hero-top-row">
         <p className="hero-byline">
-          <MonogramMark size={30} />
           <span className="hero-byline-text">
             <span className="byline-greeting">
               {copy.hero.greetingPrefix} <strong className="byline-name">{copy.hero.name}</strong>

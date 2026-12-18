@@ -1,10 +1,4 @@
-/* ============ Suite Home — Edisi Buku (Literata + Public Sans) ============ */
-
-.suite-main,
-.suite-home,
-.dossier-overlay {
-  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
-}
+/* ============ Suite Home — Edisi Buku (Fraunces + Bricolage Grotesque + JetBrains Mono) ============ */
 
 .suite-main {
   --island-space: 56px;
@@ -90,22 +84,15 @@
   padding-top: 6px;
 }
 
-/* Byline penulis dengan monogram CSK */
+/* Byline penulis */
 .hero-byline {
   display: inline-flex;
   align-items: center;
-  gap: 11px;
   margin: 0;
   font-family: var(--font-body);
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   line-height: 1.45;
   color: var(--paper-ink-3);
-}
-
-.csk-monogram {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
 }
 
 .hero-byline-text {
@@ -177,10 +164,11 @@
 .suite-h1 {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: clamp(2.15rem, 4.5vw, 3.35rem);
+  font-variation-settings: 'SOFT' 45, 'WONK' 1;
+  font-size: clamp(2.2rem, 4.6vw, 3.4rem);
   font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -0.024em;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
   color: var(--paper-ink);
   max-width: 17ch;
 }
