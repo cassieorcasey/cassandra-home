@@ -1,4 +1,10 @@
 /* ============ Suite Home — Edisi Buku (Fraunces + Bricolage Grotesque + JetBrains Mono) ============ */
+:root {
+  --font-serif: 'Fraunces', Georgia, serif;
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+}
 
 .suite-main {
   --island-space: 56px;
