@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { getHomeCopy, type HomeLang } from '../../lib/homeCopy';
 import { leaveTo } from '../../lib/leave';
 import { ProjectsLink } from './ProjectsLink';
 
@@ -6,6 +7,7 @@ export type SuiteSpace = 'home' | 'projects';
 
 interface Props {
   space?: SuiteSpace;
+  lang?: HomeLang;
   reduced?: boolean;
   blocked?: boolean;
   onNavigateHome?: () => void;
@@ -13,47 +15,53 @@ interface Props {
 
 export const Island = memo(function Island({
   space = 'home',
+  lang = 'en',
   reduced = false,
   blocked = false,
   onNavigateHome,
 }: Props) {
+  const nav = getHomeCopy(lang).nav;
+
   return (
-    <header className="island suite-island" data-space={space} lang="en" inert={blocked}>
-      <nav className="island-spaces" aria-label="cskarpathy">
-        {space === 'projects' ? (
-          <>
-            <a
-              className="home-tab"
-              href={import.meta.env.BASE_URL}
-              onClick={(event) => {
-                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                event.preventDefault();
-                leaveTo(event.currentTarget.href, reduced);
-              }}
-            >
-              Read
-            </a>
-            <span className="home-tab is-active" aria-current="page">
-              Play
-            </span>
-          </>
-        ) : (
-          <>
-            {onNavigateHome ? (
-              <button type="button" className="home-tab is-active" aria-current="page" onClick={onNavigateHome}>
-                Read
-              </button>
-            ) : (
+    <>
+      {space === 'home' && <div className="suite-top-veil" aria-hidden />}
+      <header className="island suite-island" data-space={space} lang={lang} inert={blocked}>
+        <nav className="island-spaces" aria-label="cskarpathy">
+          {space === 'projects' ? (
+            <>
+              <a
+                className="home-tab"
+                href={import.meta.env.BASE_URL}
+                onClick={(event) => {
+                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  event.preventDefault();
+                  leaveTo(event.currentTarget.href, reduced);
+                }}
+              >
+                {nav.read}
+              </a>
               <span className="home-tab is-active" aria-current="page">
-                Read
+                {nav.play}
               </span>
-            )}
-            <ProjectsLink className="home-tab" reduced={reduced} showArrow={false}>
-              Play
-            </ProjectsLink>
-          </>
-        )}
-      </nav>
-    </header>
+            </>
+          ) : (
+            <>
+              {onNavigateHome ? (
+                <button type="button" className="home-tab is-active" aria-current="page" onClick={onNavigateHome}>
+                  {nav.read}
+                </button>
+              ) : (
+                <span className="home-tab is-active" aria-current="page">
+                  {nav.read}
+                </span>
+              )}
+              <ProjectsLink className="home-tab" reduced={reduced} showArrow={false}>
+                {nav.play}
+              </ProjectsLink>
+            </>
+          )}
+        </nav>
+      </header>
+    </>
   );
 });

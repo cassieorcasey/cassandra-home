@@ -8,6 +8,7 @@ import { NoteArticle } from './components/os/NoteArticle';
 import { SuiteHome } from './components/os/SuiteHome';
 import { getNoteBySlug, getProjectById, type CatalogProjectId, type ProjectItem } from './config/catalog';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
+import type { HomeLang } from './lib/homeCopy';
 import { clearExitOnRestore } from './lib/leave';
 
 function readNoteSlugFromHash(): string | null {
@@ -16,8 +17,14 @@ function readNoteSlugFromHash(): string | null {
   return match ? match[1] : null;
 }
 
+function readInitialLang(): HomeLang {
+  const param = new URLSearchParams(window.location.search).get('lang');
+  return param === 'id' ? 'id' : 'en';
+}
+
 export default function App() {
   const reduced = !!useReducedMotion();
+  const [lang, setLang] = useState<HomeLang>(readInitialLang);
   const [noteSlug, setNoteSlug] = useState<string | null>(readNoteSlugFromHash);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [dossierState, setDossierState] = useState<DossierState>({ kind: 'closed' });
@@ -40,6 +47,11 @@ export default function App() {
     setPaletteOpen(false);
     const target = paletteTriggerRef.current;
     window.requestAnimationFrame(() => target?.focus());
+  }, []);
+
+  const openPalette = useCallback(() => {
+    paletteTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setPaletteOpen(true);
   }, []);
 
   const togglePalette = useCallback(() => {
@@ -104,26 +116,31 @@ export default function App() {
       <EscapeProvider>
         <Island
           space="home"
+          lang={lang}
           reduced={reduced}
           onNavigateHome={activeNote ? navigateHome : undefined}
         />
         <main className="suite-main">
           {activeNote ? (
-            <NoteArticle note={activeNote} reduced={reduced} onBack={navigateHome} />
+            <NoteArticle note={activeNote} lang={lang} reduced={reduced} onBack={navigateHome} />
           ) : (
             <SuiteHome
+              lang={lang}
+              onChangeLang={setLang}
               reduced={reduced}
               dossierState={dossierState}
               onOpenAbout={openAbout}
               onOpenProjectDossier={openProjectDossier}
               onCloseDossier={closeDossier}
               onOpenNote={openNote}
+              onOpenPalette={openPalette}
             />
           )}
         </main>
         <CommandPalette
           open={paletteOpen}
           mode="home"
+          lang={lang}
           reduced={reduced}
           onClose={closePalette}
           onOpenProjectDossier={openProjectDossierById}

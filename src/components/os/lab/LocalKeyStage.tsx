@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { getPresetById } from '../../../config/catalog';
+import { getHomeCopy, type HomeLang } from '../../../lib/homeCopy';
 import { InlineScrubNumber } from './InlineScrubNumber';
 
 const CHAR_SETS = {
@@ -52,7 +53,7 @@ function hasAdjacentRepeat(value: string): boolean {
   return false;
 }
 
-export function LocalKeyStage({ presetId }: { presetId?: string }) {
+export function LocalKeyStage({ presetId, lang = 'en' }: { presetId?: string; lang?: HomeLang }) {
   const preset = getPresetById('localkey', presetId);
   const [length, setLength] = useState<number>(() => Number(preset?.params.length ?? 16));
   const [seed, setSeed] = useState<number>(42);
@@ -63,6 +64,7 @@ export function LocalKeyStage({ presetId }: { presetId?: string }) {
     symbols: Boolean(preset?.params.symbols ?? true),
   }));
 
+  const lk = getHomeCopy(lang).localkey;
   const activeKeys = (Object.keys(rules) as CharRule[]).filter((k) => rules[k]);
   const activeCount = activeKeys.length;
   const poolSize = activeKeys.reduce((sum, key) => sum + CHAR_SETS[key].length, 0);
@@ -79,13 +81,14 @@ export function LocalKeyStage({ presetId }: { presetId?: string }) {
           ? 2
           : 1;
 
-  const strengthLabel = segments === 4 ? 'Strong' : segments === 3 ? 'Good' : segments === 2 ? 'Fair' : 'Weak';
+  const strengthLabel = lk.strengthLabels[segments - 1];
+  const strengthLevel = segments === 4 ? 'strong' : segments === 3 ? 'good' : segments === 2 ? 'fair' : 'weak';
 
   const auditChecks = [
-    { id: 'len', label: 'Length at least 16 characters', ok: length >= 16 },
-    { id: 'mix', label: '3+ character classes enabled', ok: activeCount >= 3 },
-    { id: 'seq', label: 'No adjacent duplicate characters', ok: noRepeats },
-    { id: 'loc', label: 'Validated strictly on this device', ok: true },
+    { id: 'len', label: lk.checks.len, ok: length >= 16 },
+    { id: 'mix', label: lk.checks.mix, ok: activeCount >= 3 },
+    { id: 'seq', label: lk.checks.seq, ok: noRepeats },
+    { id: 'loc', label: lk.checks.loc, ok: true },
   ];
 
   const toggleRule = (key: CharRule) => {
@@ -98,18 +101,18 @@ export function LocalKeyStage({ presetId }: { presetId?: string }) {
   return (
     <div className="stage-panel-stack">
       <p className="explorable-sentence" aria-live="polite">
-        Generate a{' '}
+        {lk.generateA}{' '}
         <InlineScrubNumber
           value={length}
           min={8}
           max={32}
           step={1}
           clickStep={2}
-          label="Password length"
+          label={lk.length}
           onChange={setLength}
         />
-        -character password using the sets below. Estimated strength:{' '}
-        <strong className="explorable-stat">{strengthLabel}</strong>{' '}
+        {lang === 'id' ? ' ' : ''}
+        {lk.charPassword} <strong className="explorable-stat">{strengthLabel}</strong>{' '}
         <span className="explorable-meta">(~{entropyBits} bits)</span>.
       </p>
 
@@ -123,16 +126,18 @@ export function LocalKeyStage({ presetId }: { presetId?: string }) {
               onClick={() => setSeed((s) => s + 19)}
               aria-label="Generate a new sample password"
             >
-              Refresh
+              {lk.refresh}
             </button>
           </div>
 
           <div className="stage-slider-group">
             <div className="stage-slider-row">
               <label htmlFor="stage-lk-length" className="stage-field-label">
-                Length
+                {lk.length}
               </label>
-              <span className="stage-slider-val">{length} chars</span>
+              <span className="stage-slider-val">
+                {length} {lk.charsUnit}
+              </span>
             </div>
             <input
               id="stage-lk-length"
@@ -146,8 +151,8 @@ export function LocalKeyStage({ presetId }: { presetId?: string }) {
           </div>
 
           <div className="stage-rules-block">
-            <span className="stage-field-label">Character sets</span>
-            <div className="stage-lk-rules" role="group" aria-label="Character sets">
+            <span className="stage-field-label">{lk.characterSets}</span>
+            <div className="stage-lk-rules" role="group" aria-label={lk.characterSets}>
               {RULE_LABELS.map((rule) => (
                 <button
                   key={rule.id}
@@ -166,8 +171,8 @@ export function LocalKeyStage({ presetId }: { presetId?: string }) {
         <div className="stage-panel-proof" aria-label="Pattern and entropy audit">
           <div className="proof-surface">
             <div className="proof-head">
-              <span className="proof-title">Pattern &amp; entropy check</span>
-              <span className="proof-metric" data-level={strengthLabel.toLowerCase()}>
+              <span className="proof-title">{lk.auditTitle}</span>
+              <span className="proof-metric" data-level={strengthLevel}>
                 {strengthLabel} · ~{entropyBits} bits
               </span>
             </div>

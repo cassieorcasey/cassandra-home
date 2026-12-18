@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { getPresetById } from '../../../config/catalog';
+import { getHomeCopy, type HomeLang } from '../../../lib/homeCopy';
 import { InlineScrubNumber } from './InlineScrubNumber';
 
 const VERTEX_CAPACITY = 100;
@@ -37,7 +38,7 @@ function evalVertexPreview(price: number, quota: number, showUpRate: number) {
   };
 }
 
-export function VertexStage({ presetId }: { presetId?: string }) {
+export function VertexStage({ presetId, lang = 'en' }: { presetId?: string; lang?: HomeLang }) {
   const preset = getPresetById('vertex', presetId);
   const [price, setPrice] = useState<number>(() => Number(preset?.params.price ?? 107));
   const [quota, setQuota] = useState<number>(() => Number(preset?.params.quota ?? 112));
@@ -45,6 +46,7 @@ export function VertexStage({ presetId }: { presetId?: string }) {
     preset?.params.mode === 'stress' ? 'stress' : 'base',
   );
 
+  const v = getHomeCopy(lang).vertex;
   const showUpRate = mode === 'base' ? 0.88 : 0.93;
   const current = useMemo(() => evalVertexPreview(price, quota, showUpRate), [price, quota, showUpRate]);
 
@@ -59,7 +61,7 @@ export function VertexStage({ presetId }: { presetId?: string }) {
     const spanY = Math.max(maxY - minY, 1);
 
     const mapX = (p: number) => 12 + ((p - VERTEX_MIN_PRICE) / (VERTEX_MAX_PRICE - VERTEX_MIN_PRICE)) * 296;
-    const mapY = (v: number) => 96 - ((v - minY) / spanY) * 80;
+    const mapY = (val: number) => 96 - ((val - minY) / spanY) * 80;
 
     const path = pts
       .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${mapX(pt.price).toFixed(1)} ${mapY(pt.profit).toFixed(1)}`)
@@ -82,38 +84,38 @@ export function VertexStage({ presetId }: { presetId?: string }) {
   return (
     <div className="stage-panel-stack">
       <p className="explorable-sentence" aria-live="polite">
-        Sell up to{' '}
+        {v.sellUpTo}{' '}
         <InlineScrubNumber
           value={quota}
           min={100}
           max={120}
           step={1}
           clickStep={2}
-          label="Sales quota"
+          label={v.salesQuota}
           onChange={setQuota}
         />{' '}
-        seats at{' '}
+        {v.seatsAt}{' '}
         <InlineScrubNumber
           value={price}
           min={VERTEX_MIN_PRICE}
           max={VERTEX_MAX_PRICE}
           step={1}
           clickStep={10}
-          format={(v) => `$${v}`}
-          label="Ticket price"
+          format={(val) => `$${val}`}
+          label={v.ticketPrice}
           onChange={setPrice}
         />
-        . Expected profit is <strong className="explorable-stat">{profitText}</strong> with a{' '}
+        . {v.expectedProfitIs} <strong className="explorable-stat">{profitText}</strong> {v.withA}{' '}
         <strong className="explorable-stat" data-warn={!current.feasible}>
           {riskPct}
-        </strong>{' '}
-        bump risk.
+        </strong>
+        {v.bumpRisk ? ` ${v.bumpRisk}` : '.'}
       </p>
 
       <div className="stage-split">
         <div className="stage-panel-controls" aria-label="Vertex pricing controls">
           <div className="stage-panel-head">
-            <span className="stage-panel-label">Show-up rate</span>
+            <span className="stage-panel-label">{v.showUpRate}</span>
             <div className="stage-angle-toggle" role="group" aria-label="Show-up scenario">
               <button
                 type="button"
@@ -121,7 +123,7 @@ export function VertexStage({ presetId }: { presetId?: string }) {
                 aria-pressed={mode === 'base'}
                 onClick={() => setMode('base')}
               >
-                Base 88%
+                {v.baseLabel}
               </button>
               <button
                 type="button"
@@ -129,7 +131,7 @@ export function VertexStage({ presetId }: { presetId?: string }) {
                 aria-pressed={mode === 'stress'}
                 onClick={() => setMode('stress')}
               >
-                Stress 93%
+                {v.stressLabel}
               </button>
             </div>
           </div>
@@ -137,7 +139,7 @@ export function VertexStage({ presetId }: { presetId?: string }) {
           <div className="stage-slider-group">
             <div className="stage-slider-row">
               <label htmlFor="stage-vertex-price" className="stage-field-label">
-                Ticket price
+                {v.ticketPrice}
               </label>
               <span className="stage-slider-val">${price}</span>
             </div>
@@ -155,10 +157,10 @@ export function VertexStage({ presetId }: { presetId?: string }) {
           <div className="stage-slider-group">
             <div className="stage-slider-row">
               <label htmlFor="stage-vertex-quota" className="stage-field-label">
-                Sales quota
+                {v.salesQuota}
               </label>
               <span className="stage-slider-val">
-                {quota} / {VERTEX_CAPACITY} seats
+                {quota} / {VERTEX_CAPACITY} {v.seatsUnit}
               </span>
             </div>
             <input
@@ -176,9 +178,9 @@ export function VertexStage({ presetId }: { presetId?: string }) {
         <div className="stage-panel-proof" aria-label="Vertex profit curve and risk metrics">
           <div className="proof-surface">
             <div className="proof-head">
-              <span className="proof-title">Profit &amp; bump risk</span>
+              <span className="proof-title">{v.profitAndRisk}</span>
               <span className="proof-metric" data-level={current.feasible ? 'strong' : 'warn'}>
-                {current.feasible ? 'Within 5% limit' : 'Above 5% limit'}
+                {current.feasible ? v.withinLimit : v.aboveLimit}
               </span>
             </div>
 
@@ -207,24 +209,26 @@ export function VertexStage({ presetId }: { presetId?: string }) {
               </svg>
               <div className="stage-vertex-axis">
                 <span>${VERTEX_MIN_PRICE}</span>
-                <span>Price: ${price}</span>
+                <span>
+                  {v.priceAxis}: ${price}
+                </span>
                 <span>${VERTEX_MAX_PRICE}</span>
               </div>
             </div>
 
             <div className="vertex-kpi-strip" aria-live="polite">
               <div className="vertex-kpi-box">
-                <span className="vertex-kpi-k">Profit</span>
+                <span className="vertex-kpi-k">{v.profitKpi}</span>
                 <strong className="vertex-kpi-v">{profitText}</strong>
               </div>
               <div className="vertex-kpi-box">
-                <span className="vertex-kpi-k">Expected fill</span>
+                <span className="vertex-kpi-k">{v.expectedFillKpi}</span>
                 <strong className="vertex-kpi-v">
                   {current.expectedFill}/{VERTEX_CAPACITY}
                 </strong>
               </div>
               <div className="vertex-kpi-box">
-                <span className="vertex-kpi-k">Bump risk</span>
+                <span className="vertex-kpi-k">{v.bumpRiskKpi}</span>
                 <strong className="vertex-kpi-v">{riskPct}</strong>
               </div>
             </div>

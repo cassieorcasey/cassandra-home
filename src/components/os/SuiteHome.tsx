@@ -6,6 +6,7 @@ import {
   type CatalogTag,
   type ProjectItem,
 } from '../../config/catalog';
+import { getHomeCopy, type HomeLang } from '../../lib/homeCopy';
 import { BackgroundCanvas } from './BackgroundCanvas';
 import { DossierDrawer, type DossierState } from './DossierDrawer';
 import { HeroDossier } from './HeroDossier';
@@ -13,29 +14,36 @@ import { InteractiveLab, type StageToolId } from './InteractiveLab';
 import { ProjectsLink } from './ProjectsLink';
 
 interface Props {
+  lang: HomeLang;
+  onChangeLang: (next: HomeLang) => void;
   reduced: boolean;
   dossierState: DossierState;
   onOpenAbout: (trigger: HTMLButtonElement | null) => void;
   onOpenProjectDossier: (project: ProjectItem, trigger: HTMLButtonElement | null) => void;
   onCloseDossier: () => void;
   onOpenNote: (slug: string) => void;
+  onOpenPalette: () => void;
 }
 
 const CONTACT_EMAIL = 'sheishirorakki@gmail.com';
 const GITHUB_URL = 'https://github.com/cassieorcasey';
 
 export function SuiteHome({
+  lang,
+  onChangeLang,
   reduced,
   dossierState,
   onOpenAbout,
   onOpenProjectDossier,
   onCloseDossier,
   onOpenNote,
+  onOpenPalette,
 }: Props) {
   const [activeTool, setActiveTool] = useState<StageToolId>('vertex');
   const [activeTag, setActiveTag] = useState<CatalogTag>('All');
   const [copied, setCopied] = useState(false);
   const showcaseRef = useRef<HTMLElement | null>(null);
+  const copy = getHomeCopy(lang);
 
   useEffect(() => {
     if (!copied) return;
@@ -49,6 +57,17 @@ export function SuiteHome({
       block: 'start',
     });
   }, [reduced]);
+
+  const jumpToStageTool = useCallback(
+    (id: StageToolId) => {
+      setActiveTool(id);
+      showcaseRef.current?.scrollIntoView({
+        behavior: reduced ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    },
+    [reduced],
+  );
 
   const selectFromDossier = useCallback(
     (id: CatalogProjectId) => {
@@ -81,15 +100,18 @@ export function SuiteHome({
   const isDossierOpen = dossierState.kind !== 'closed';
 
   return (
-    <div className="suite-home" data-active-tool={activeTool} lang="en">
+    <div className="suite-home" data-active-tool={activeTool} lang={lang}>
       <section className="suite-hero-band" aria-labelledby="suite-title">
         <BackgroundCanvas />
         <div className="suite-wrap">
           <HeroDossier
+            lang={lang}
+            onChangeLang={onChangeLang}
             isDossierOpen={isDossierOpen}
             reduced={reduced}
             onOpenAbout={onOpenAbout}
             onExploreTools={exploreTools}
+            onJumpToStageTool={jumpToStageTool}
           />
         </div>
       </section>
@@ -102,6 +124,7 @@ export function SuiteHome({
       >
         <div className="suite-wrap">
           <InteractiveLab
+            lang={lang}
             activeTool={activeTool}
             reduced={reduced}
             onSelectTool={setActiveTool}
@@ -114,9 +137,9 @@ export function SuiteHome({
         <div className="suite-wrap">
           <div className="index-head-row">
             <h2 id="book-index-heading" className="book-index-heading">
-              Contents
+              {copy.contents.heading}
             </h2>
-            <div className="index-tag-filters" role="group" aria-label="Filter projects by tag">
+            <div className="index-tag-filters" role="group" aria-label={copy.contents.filterLabel}>
               {CATALOG_TAGS.map((tag) => (
                 <button
                   key={tag}
@@ -125,7 +148,7 @@ export function SuiteHome({
                   aria-pressed={activeTag === tag}
                   onClick={() => setActiveTag(tag)}
                 >
-                  {tag}
+                  {copy.contents.tags[tag]}
                 </button>
               ))}
             </div>
@@ -149,15 +172,17 @@ export function SuiteHome({
                       <span className="book-index-tags">
                         {project.tags.map((t) => (
                           <span key={t} className="book-index-tag">
-                            {t}
+                            {copy.contents.tags[t]}
                           </span>
                         ))}
                       </span>
                     </span>
-                    <span className="book-index-summary">{project.tagline}</span>
+                    <span className="book-index-summary">
+                      {copy.contents.projectTaglines[project.id] ?? project.tagline}
+                    </span>
                   </span>
                   <span className="book-index-action">
-                    <span>Dossier</span>
+                    <span>{copy.contents.dossierCta}</span>
                     <span className="book-index-arrow" aria-hidden>
                       →
                     </span>
@@ -171,27 +196,29 @@ export function SuiteHome({
 
       <div className="suite-wrap">
         <footer className="suite-colophon">
-          <p className="colophon-lead">
-            Cassandra Su Karpathy. Notes and local browser tools from studying applied science.
-          </p>
-          <p className="colophon-note">
-            Set in Literata, Public Sans, and IBM Plex Mono. Runs locally in your browser. Press ⌘K to jump anywhere.
-          </p>
+          <p className="colophon-lead">{copy.footer.lead}</p>
+          <p className="colophon-note">{copy.footer.note}</p>
           <nav className="colophon-links" aria-label="Colophon links">
+            <button type="button" className="colophon-link" onClick={onOpenPalette}>
+              {copy.footer.quickJump} <kbd className="colophon-kbd">⌘K</kbd>
+            </button>
+            <span className="colophon-sep" aria-hidden>
+              ·
+            </span>
             <button type="button" className="colophon-link" onClick={copyEmail}>
-              {copied ? 'Copied email' : 'Copy email'}
+              {copied ? copy.footer.copiedEmail : copy.footer.copyEmail}
             </button>
             <span className="colophon-sep" aria-hidden>
               ·
             </span>
             <a className="colophon-link" href={GITHUB_URL} target="_blank" rel="noopener">
-              GitHub
+              {copy.footer.github}
             </a>
             <span className="colophon-sep" aria-hidden>
               ·
             </span>
             <ProjectsLink className="colophon-link" reduced={reduced} showArrow={false}>
-              Open Lab
+              {copy.footer.openLab}
             </ProjectsLink>
           </nav>
           <span className="sr-only" aria-live="polite">
@@ -202,8 +229,12 @@ export function SuiteHome({
 
       <DossierDrawer
         state={dossierState}
+        lang={lang}
         activeTool={activeTool}
         reduced={reduced}
+        copiedEmail={copied}
+        githubUrl={GITHUB_URL}
+        onCopyEmail={copyEmail}
         onSelectTool={selectFromDossier}
         onOpenNote={onOpenNote}
         onClose={onCloseDossier}

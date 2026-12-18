@@ -5,8 +5,10 @@ import { ESCAPE_PRIORITY } from '../../app/escapeStack';
 import { useEscapeLayer } from '../../app/useEscapeLayer';
 import { CATALOG_PROJECTS, type CatalogProjectId, type ProjectItem } from '../../config/catalog';
 import { DOSSIER_PROFILE } from '../../lib/dossier';
+import { getHomeCopy, type HomeLang } from '../../lib/homeCopy';
 import { ProjectTile } from '../../tools/ProjectTile';
 import { Icon } from '../ui/Icon';
+import { MonogramMark } from './MonogramMark';
 import { ProjectsLink } from './ProjectsLink';
 
 export type DossierState =
@@ -16,8 +18,12 @@ export type DossierState =
 
 interface Props {
   state: DossierState;
+  lang: HomeLang;
   activeTool: CatalogProjectId;
   reduced: boolean;
+  copiedEmail: boolean;
+  githubUrl: string;
+  onCopyEmail: () => void;
   onSelectTool: (id: CatalogProjectId) => void;
   onOpenNote: (slug: string) => void;
   onClose: () => void;
@@ -25,9 +31,21 @@ interface Props {
 
 const SPRING_DRAWER = { type: 'spring', stiffness: 420, damping: 36, mass: 0.9 } as const;
 
-export function DossierDrawer({ state, activeTool, reduced, onSelectTool, onOpenNote, onClose }: Props) {
+export function DossierDrawer({
+  state,
+  lang,
+  activeTool,
+  reduced,
+  copiedEmail,
+  githubUrl,
+  onCopyEmail,
+  onSelectTool,
+  onOpenNote,
+  onClose,
+}: Props) {
   const open = state.kind !== 'closed';
   const closeRef = useRef<HTMLButtonElement>(null);
+  const copy = getHomeCopy(lang);
 
   useEscapeLayer('dossier-drawer', ESCAPE_PRIORITY.drawer, open, onClose);
 
@@ -44,7 +62,7 @@ export function DossierDrawer({ state, activeTool, reduced, onSelectTool, onOpen
   return createPortal(
     <AnimatePresence>
       {open && (
-        <motion.div key="dossier-overlay" className="dossier-overlay" lang="en">
+        <motion.div key="dossier-overlay" className="dossier-overlay" lang={lang}>
           <motion.div
             className="dossier-scrim"
             initial={{ opacity: 0 }}
@@ -91,14 +109,14 @@ export function DossierDrawer({ state, activeTool, reduced, onSelectTool, onOpen
                 <p className="dossier-drawer-bio">{state.project.summary}</p>
 
                 <section className="dossier-drawer-section" aria-labelledby="dossier-arch-title">
-                  <h3 id="dossier-arch-title">Architecture &amp; Runtime</h3>
+                  <h3 id="dossier-arch-title">{copy.projectDossier.architectureTitle}</h3>
                   <dl className="dossier-stack">
                     <div className="dossier-stack-row">
-                      <dt>Runtime</dt>
+                      <dt>{copy.projectDossier.runtimeLabel}</dt>
                       <dd>{state.project.runtime}</dd>
                     </div>
                     <div className="dossier-stack-row">
-                      <dt>Design</dt>
+                      <dt>{copy.projectDossier.designLabel}</dt>
                       <dd>{state.project.architecture}</dd>
                     </div>
                   </dl>
@@ -106,7 +124,7 @@ export function DossierDrawer({ state, activeTool, reduced, onSelectTool, onOpen
 
                 {state.project.presets && state.project.presets.length > 0 && (
                   <section className="dossier-drawer-section" aria-labelledby="dossier-presets-title">
-                    <h3 id="dossier-presets-title">Launch Presets in Lab</h3>
+                    <h3 id="dossier-presets-title">{copy.projectDossier.presetsTitle}</h3>
                     <div className="dossier-preset-list">
                       {state.project.presets.map((preset) => (
                         <ProjectsLink
@@ -133,7 +151,7 @@ export function DossierDrawer({ state, activeTool, reduced, onSelectTool, onOpen
                     preset={state.project.defaultPresetId}
                     showArrow={false}
                   >
-                    Open in Lab <span aria-hidden>↗</span>
+                    {copy.projectDossier.openInLab} <span aria-hidden>↗</span>
                   </ProjectsLink>
                   {state.project.noteSlug && (
                     <button
@@ -145,7 +163,7 @@ export function DossierDrawer({ state, activeTool, reduced, onSelectTool, onOpen
                         onOpenNote(slug);
                       }}
                     >
-                      Read Note
+                      {copy.projectDossier.readNote}
                     </button>
                   )}
                   {state.project.repoUrl && (
@@ -155,7 +173,7 @@ export function DossierDrawer({ state, activeTool, reduced, onSelectTool, onOpen
                       target="_blank"
                       rel="noopener"
                     >
-                      Source ↗
+                      {copy.projectDossier.source} ↗
                     </a>
                   )}
                 </div>
@@ -163,36 +181,42 @@ export function DossierDrawer({ state, activeTool, reduced, onSelectTool, onOpen
             ) : (
               <>
                 <header className="dossier-drawer-head">
-                  <div className="dossier-drawer-identity">
-                    <h2 id="dossier-drawer-title">{DOSSIER_PROFILE.name}</h2>
-                    <p className="dossier-drawer-role">{DOSSIER_PROFILE.role}</p>
+                  <div className="dossier-drawer-identity dossier-drawer-identity--project">
+                    <MonogramMark size={38} />
+                    <div>
+                      <h2 id="dossier-drawer-title">{DOSSIER_PROFILE.name}</h2>
+                      <p className="dossier-drawer-role">{copy.about.subtitle}</p>
+                    </div>
                   </div>
                   <button
                     ref={closeRef}
                     type="button"
                     className="dossier-close"
                     onClick={onClose}
-                    aria-label="Close About and Dossier panel"
+                    aria-label="Close About Cassandra panel"
                   >
                     <Icon name="close" size={16} />
                   </button>
                 </header>
 
-                <p className="dossier-drawer-bio">{DOSSIER_PROFILE.bio}</p>
+                <div className="dossier-greeting-block">
+                  <p className="dossier-greeting-lead">{copy.about.greeting}</p>
+                  <p className="dossier-drawer-bio">{copy.about.story}</p>
+                </div>
 
                 <section className="dossier-drawer-section" aria-labelledby="dossier-areas-title">
-                  <h3 id="dossier-areas-title">Focus Areas</h3>
+                  <h3 id="dossier-areas-title">{copy.about.interestsTitle}</h3>
                   <ul className="dossier-areas">
-                    {DOSSIER_PROFILE.focusAreas.map((area) => (
+                    {copy.about.interests.map((area) => (
                       <li key={area}>{area}</li>
                     ))}
                   </ul>
                 </section>
 
                 <section className="dossier-drawer-section" aria-labelledby="dossier-stack-title">
-                  <h3 id="dossier-stack-title">Technical Notes</h3>
+                  <h3 id="dossier-stack-title">{copy.about.craftTitle}</h3>
                   <dl className="dossier-stack">
-                    {DOSSIER_PROFILE.stackNotes.map((row) => (
+                    {copy.about.craftRows.map((row) => (
                       <div key={row.label} className="dossier-stack-row">
                         <dt>{row.label}</dt>
                         <dd>{row.value}</dd>
@@ -202,7 +226,7 @@ export function DossierDrawer({ state, activeTool, reduced, onSelectTool, onOpen
                 </section>
 
                 <section className="dossier-drawer-section" aria-labelledby="dossier-tools-title">
-                  <h3 id="dossier-tools-title">Interactive Stage Tools</h3>
+                  <h3 id="dossier-tools-title">{copy.about.stageToolsTitle}</h3>
                   <div className="dossier-tool-links">
                     {featuredStage.map((tool) => (
                       <button
@@ -218,7 +242,7 @@ export function DossierDrawer({ state, activeTool, reduced, onSelectTool, onOpen
                         <ProjectTile id={tool.id} size={28} />
                         <span className="dossier-tool-copy">
                           <strong>{tool.title}</strong>
-                          <span>{tool.tagline}</span>
+                          <span>{copy.contents.projectTaglines[tool.id] ?? tool.tagline}</span>
                         </span>
                       </button>
                     ))}
@@ -227,11 +251,23 @@ export function DossierDrawer({ state, activeTool, reduced, onSelectTool, onOpen
 
                 <div className="dossier-drawer-foot">
                   <ProjectsLink className="suite-btn suite-btn--primary suite-btn--sm" reduced={reduced} showArrow={false}>
-                    Open Lab Workspace <span aria-hidden>↗</span>
+                    {copy.about.openLab} <span aria-hidden>↗</span>
                   </ProjectsLink>
-                  <button type="button" className="suite-btn suite-btn--secondary suite-btn--sm" onClick={onClose}>
-                    Close
+                  <button
+                    type="button"
+                    className="suite-btn suite-btn--secondary suite-btn--sm"
+                    onClick={onCopyEmail}
+                  >
+                    {copiedEmail ? copy.about.copiedEmail : copy.about.copyEmail}
                   </button>
+                  <a
+                    className="suite-text-link suite-text-link--sm"
+                    href={githubUrl}
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    {copy.about.github} ↗
+                  </a>
                 </div>
               </>
             )}

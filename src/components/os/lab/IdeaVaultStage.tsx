@@ -1,47 +1,21 @@
 import { useState, type FormEvent } from 'react';
+import { getHomeCopy, type HomeLang } from '../../../lib/homeCopy';
 
-interface IdeaPreset {
-  id: string;
-  label: string;
-  root: string;
-  nodes: readonly string[];
-}
-
-const IDEA_PRESETS: readonly IdeaPreset[] = [
-  {
-    id: 'research',
-    label: 'Research Notes',
-    root: 'Applied Math Notes',
-    nodes: ['Define core assumptions', 'Run local check', 'Export clean Markdown'],
-  },
-  {
-    id: 'study',
-    label: 'Study Outline',
-    root: 'Linear Algebra Review',
-    nodes: ['Eigenvalues intuition', 'Matrix decomposition', 'Practice sheet'],
-  },
-  {
-    id: 'decision',
-    label: 'Decision Log',
-    root: 'Tooling Trade-offs',
-    nodes: ['Keep zero backend', 'Run Python in Worker', 'Store drafts offline'],
-  },
-];
-
-export function IdeaVaultStage({ presetId }: { presetId?: string }) {
+export function IdeaVaultStage({ presetId, lang = 'en' }: { presetId?: string; lang?: HomeLang }) {
+  const iv = getHomeCopy(lang).ideavault;
   const initialIdx = Math.max(
     0,
-    IDEA_PRESETS.findIndex((p) => p.id === presetId),
+    iv.presets.findIndex((p) => p.id === presetId),
   );
   const [presetIndex, setPresetIndex] = useState<number>(initialIdx);
-  const [nodes, setNodes] = useState<string[]>(() => [...IDEA_PRESETS[initialIdx].nodes]);
+  const [customNodesByPreset, setCustomNodesByPreset] = useState<Record<string, string[]>>({});
   const [draft, setDraft] = useState<string>('');
 
-  const preset = IDEA_PRESETS[presetIndex];
+  const preset = iv.presets[presetIndex] ?? iv.presets[0];
+  const nodes = customNodesByPreset[preset.id] ?? [...preset.nodes];
 
   const choosePreset = (idx: number) => {
     setPresetIndex(idx);
-    setNodes([...IDEA_PRESETS[idx].nodes]);
     setDraft('');
   };
 
@@ -49,24 +23,31 @@ export function IdeaVaultStage({ presetId }: { presetId?: string }) {
     event.preventDefault();
     const cleaned = draft.trim();
     if (!cleaned) return;
-    setNodes((prev) => [...prev.slice(-3), cleaned]);
+    setCustomNodesByPreset((prev) => {
+      const current = prev[preset.id] ?? [...preset.nodes];
+      return { ...prev, [preset.id]: [...current.slice(-3), cleaned] };
+    });
     setDraft('');
   };
 
   const removeNode = (idx: number) => {
-    setNodes((prev) => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== idx)));
+    setCustomNodesByPreset((prev) => {
+      const current = prev[preset.id] ?? [...preset.nodes];
+      if (current.length <= 1) return prev;
+      return { ...prev, [preset.id]: current.filter((_, i) => i !== idx) };
+    });
   };
 
   return (
     <div className="stage-split">
       <div className="stage-panel-controls" aria-label="IdeaVault note editor">
         <div className="stage-panel-head">
-          <span className="stage-panel-label">Quick capture</span>
-          <span className="stage-panel-hint">Pick a topic or add a line</span>
+          <span className="stage-panel-label">{iv.quickCapture}</span>
+          <span className="stage-panel-hint">{iv.pickHint}</span>
         </div>
 
         <div className="stage-pill-row" role="group" aria-label="Note presets">
-          {IDEA_PRESETS.map((item, idx) => (
+          {iv.presets.map((item, idx) => (
             <button
               key={item.id}
               type="button"
@@ -81,7 +62,7 @@ export function IdeaVaultStage({ presetId }: { presetId?: string }) {
 
         <form className="stage-iv-form" onSubmit={handleAdd}>
           <label htmlFor="stage-iv-input" className="sr-only">
-            Add a note node
+            {iv.quickCapture}
           </label>
           <input
             id="stage-iv-input"
@@ -89,11 +70,11 @@ export function IdeaVaultStage({ presetId }: { presetId?: string }) {
             className="stage-iv-input"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder="Write a quick note and press Enter…"
+            placeholder={iv.placeholder}
             maxLength={44}
           />
           <button type="submit" className="stage-mini-btn stage-mini-btn--solid">
-            Add
+            {iv.add}
           </button>
         </form>
 
@@ -118,8 +99,10 @@ export function IdeaVaultStage({ presetId }: { presetId?: string }) {
       <div className="stage-panel-proof" aria-label="Connected idea nodes">
         <div className="proof-surface">
           <div className="proof-head">
-            <span className="proof-title">Connected notes</span>
-            <span className="proof-meta">{nodes.length} linked</span>
+            <span className="proof-title">{iv.connectedNotes}</span>
+            <span className="proof-meta">
+              {nodes.length} {iv.linkedSuffix}
+            </span>
           </div>
 
           <div className="iv-graph">

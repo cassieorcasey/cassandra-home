@@ -7,6 +7,7 @@ import {
   type CatalogProjectId,
 } from '../config/catalog';
 import { EASE_ARR } from '../config/motion';
+import type { HomeLang } from '../lib/homeCopy';
 import { buildLabUrl, type LabOpenId } from '../lib/labLink';
 import { leaveTo } from '../lib/leave';
 import { Icon } from '../components/ui/Icon';
@@ -16,6 +17,7 @@ import { useEscapeLayer } from './useEscapeLayer';
 export interface CommandPaletteProps {
   open: boolean;
   mode: 'home' | 'lab';
+  lang?: HomeLang;
   reduced: boolean;
   onClose: () => void;
   onOpenProjectDossier?: (id: CatalogProjectId) => void;
@@ -37,6 +39,7 @@ interface PaletteCommand {
 export function CommandPalette({
   open,
   mode,
+  lang = 'en',
   reduced,
   onClose,
   onOpenProjectDossier,
@@ -121,9 +124,12 @@ export function CommandPalette({
       list.push({
         id: 'nav-lab',
         group: 'Navigation',
-        title: 'Open Sandbox Lab',
-        subtitle: 'Launch the full floating-window desktop workspace',
-        keywords: 'lab workspace tools desktop os',
+        title: lang === 'id' ? 'Buka Ruang Lab' : 'Open Sandbox Lab',
+        subtitle:
+          lang === 'id'
+            ? 'Buka desktop penuh dengan jendela alat Python & model'
+            : 'Launch the full floating-window desktop workspace',
+        keywords: 'lab workspace tools desktop os ruang',
         shortcut: '↗',
         run: () => {
           onClose();
@@ -134,9 +140,12 @@ export function CommandPalette({
         list.push({
           id: 'nav-about',
           group: 'Navigation',
-          title: 'About Cassandra',
-          subtitle: 'Profile, focus areas & technical notes',
-          keywords: 'about profile bio cassandra dossier',
+          title: lang === 'id' ? 'Kenalan dengan Cassandra' : 'Meet Cassandra',
+          subtitle:
+            lang === 'id'
+              ? 'Cerita singkat, minat riset & cara kerja alat lokal'
+              : 'Story, interests & how these local tools work',
+          keywords: 'about profile bio cassandra dossier kenalan profil',
           run: () => {
             onClose();
             onOpenAbout();
@@ -172,7 +181,7 @@ export function CommandPalette({
     }
 
     return list;
-  }, [mode, onClose, onLaunchLabTool, onOpenAbout, onOpenNote, onOpenProjectDossier, reduced]);
+  }, [lang, mode, onClose, onLaunchLabTool, onOpenAbout, onOpenNote, onOpenProjectDossier, reduced]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -198,7 +207,7 @@ export function CommandPalette({
   return createPortal(
     <AnimatePresence>
       {open && (
-        <motion.div key="cmd-palette-overlay" className="cmd-overlay" lang="en">
+        <motion.div key="cmd-palette-overlay" className="cmd-overlay" lang={lang}>
           <motion.div
             className="cmd-scrim"
             initial={{ opacity: 0 }}
@@ -212,7 +221,7 @@ export function CommandPalette({
             className="cmd-dialog"
             role="dialog"
             aria-modal="true"
-            aria-label="Command palette"
+            aria-label={lang === 'id' ? 'Palet perintah' : 'Command palette'}
             initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: -8 }}
             animate={reduced ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.98, y: -6 }}
@@ -233,17 +242,30 @@ export function CommandPalette({
                   setActiveIndex(0);
                 }}
                 onKeyDown={onInputKeyDown}
-                placeholder="Search tools, notes, or jump to Lab…"
-                aria-label="Search tools and notes"
+                placeholder={
+                  lang === 'id'
+                    ? 'Cari alat, catatan, atau lompat ke Lab…'
+                    : 'Search tools, notes, or jump to Lab…'
+                }
+                aria-label={lang === 'id' ? 'Cari alat dan catatan' : 'Search tools and notes'}
               />
-              <button type="button" className="cmd-close-btn" onClick={handleClose} aria-label="Close command palette">
+              <button
+                type="button"
+                className="cmd-close-btn"
+                onClick={handleClose}
+                aria-label={lang === 'id' ? 'Tutup palet perintah' : 'Close command palette'}
+              >
                 <Icon name="close" size={14} />
               </button>
             </div>
 
-            <div className="cmd-list" role="listbox" aria-label="Quick actions">
+            <div className="cmd-list" role="listbox" aria-label={lang === 'id' ? 'Aksi cepat' : 'Quick actions'}>
               {filtered.length === 0 ? (
-                <p className="cmd-empty">No matching tools or notes for &ldquo;{query}&rdquo;.</p>
+                <p className="cmd-empty">
+                  {lang === 'id'
+                    ? `Tidak ada hasil yang cocok untuk “${query}”.`
+                    : `No matching tools or notes for “${query}”.`}
+                </p>
               ) : (
                 filtered.map((cmd, idx) => {
                   const selected = idx === clampedIndex;
@@ -272,9 +294,9 @@ export function CommandPalette({
             </div>
 
             <footer className="cmd-foot" aria-hidden>
-              <span>↑↓ Navigate</span>
-              <span>↵ Open</span>
-              <span>Esc Close</span>
+              <span>{lang === 'id' ? '↑↓ Pilih' : '↑↓ Navigate'}</span>
+              <span>{lang === 'id' ? '↵ Buka' : '↵ Open'}</span>
+              <span>{lang === 'id' ? 'Esc Tutup' : 'Esc Close'}</span>
             </footer>
           </motion.div>
         </motion.div>

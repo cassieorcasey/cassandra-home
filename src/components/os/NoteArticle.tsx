@@ -1,22 +1,25 @@
 import { getPresetById, getProjectById, type CatalogNote } from '../../config/catalog';
+import { getHomeCopy, type HomeLang } from '../../lib/homeCopy';
 import { ProjectTile } from '../../tools/ProjectTile';
 import { ProjectsLink } from './ProjectsLink';
 
 interface Props {
   note: CatalogNote;
+  lang?: HomeLang;
   reduced: boolean;
   onBack: () => void;
 }
 
-export function NoteArticle({ note, reduced, onBack }: Props) {
+export function NoteArticle({ note, lang = 'en', reduced, onBack }: Props) {
   const project = getProjectById(note.projectId);
   const preset = getPresetById(note.projectId, note.presetId);
+  const copy = getHomeCopy(lang).noteArticle;
 
   return (
-    <article className="note-article" lang="en">
+    <article className="note-article" lang={lang}>
       <div className="note-article-wrap">
         <button type="button" className="note-back-btn" onClick={onBack}>
-          <span aria-hidden>←</span> Back to Index
+          <span aria-hidden>←</span> {copy.backToIndex}
         </button>
 
         <header className="note-article-head">
@@ -52,10 +55,10 @@ export function NoteArticle({ note, reduced, onBack }: Props) {
             <div className="note-widget-left">
               <ProjectTile id={project.id} size={36} />
               <div>
-                <p className="note-widget-kicker">Interactive Companion</p>
+                <p className="note-widget-kicker">{copy.companionKicker}</p>
                 <strong className="note-widget-title">{project.title}</strong>
                 <p className="note-widget-sub">
-                  {preset ? `Preset: ${preset.label}` : project.tagline}
+                  {preset ? `${copy.presetPrefix}: ${preset.label}` : project.tagline}
                 </p>
               </div>
             </div>
@@ -66,7 +69,7 @@ export function NoteArticle({ note, reduced, onBack }: Props) {
               preset={preset?.id}
               showArrow={false}
             >
-              Open in Lab <span aria-hidden>↗</span>
+              {copy.openInLab} <span aria-hidden>↗</span>
             </ProjectsLink>
           </aside>
         )}
