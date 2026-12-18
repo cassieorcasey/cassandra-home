@@ -9,6 +9,7 @@ import { SuiteHome } from './components/os/SuiteHome';
 import { getNoteBySlug, getProjectById, type CatalogProjectId, type ProjectItem } from './config/catalog';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
 import type { HomeLang } from './lib/homeCopy';
+import { readLangFromSearch } from './lib/labLink';
 import { clearExitOnRestore } from './lib/leave';
 
 function readNoteSlugFromHash(): string | null {
@@ -17,17 +18,24 @@ function readNoteSlugFromHash(): string | null {
   return match ? match[1] : null;
 }
 
-function readInitialLang(): HomeLang {
-  const param = new URLSearchParams(window.location.search).get('lang');
-  return param === 'id' ? 'id' : 'en';
-}
-
 export default function App() {
   const reduced = !!useReducedMotion();
-  const [lang, setLang] = useState<HomeLang>(readInitialLang);
+  const [lang, setLang] = useState<HomeLang>(() => readLangFromSearch(window.location.search));
   const [noteSlug, setNoteSlug] = useState<string | null>(readNoteSlugFromHash);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [dossierState, setDossierState] = useState<DossierState>({ kind: 'closed' });
+
+  const handleChangeLang = useCallback((next: HomeLang) => {
+    setLang(next);
+    const url = new URL(window.location.href);
+    if (next === 'id') url.searchParams.set('lang', 'id');
+    else url.searchParams.delete('lang');
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   const paletteTriggerRef = useRef<HTMLElement | null>(null);
   const dossierTriggerRef = useRef<HTMLElement | null>(null);
@@ -126,7 +134,7 @@ export default function App() {
           ) : (
             <SuiteHome
               lang={lang}
-              onChangeLang={setLang}
+              onChangeLang={handleChangeLang}
               reduced={reduced}
               dossierState={dossierState}
               onOpenAbout={openAbout}

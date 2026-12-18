@@ -1,6 +1,8 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { ProjectPreview } from '../components/os/ProjectPreview';
+import type { HomeLang } from '../lib/homeCopy';
+import { getLabCopy } from './labCopy';
 import { ProjectDetail } from './ProjectDetail';
 import { ProjectTile } from './ProjectTile';
 import { FADE } from './motion';
@@ -17,13 +19,22 @@ import type { Rect } from './windows';
 
 const SLIDE = { duration: 0.24, ease: [0.22, 1, 0.36, 1] } as const;
 
-export function ProjectsContent({ reduced, onRun }: { reduced: boolean; onRun: (id: Runnable['id'], from: Rect) => void }) {
+export function ProjectsContent({
+  lang = 'en',
+  reduced,
+  onRun,
+}: {
+  lang?: HomeLang;
+  reduced: boolean;
+  onRun: (id: Runnable['id'], from: Rect) => void;
+}) {
   const [q, setQ] = useState('');
   const [pillar, setPillar] = useState<PillarId | 'all'>('all');
   const [current, setCurrent] = useState<Project | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const found = filterProjectsByPillar(searchProjects(projects, q), pillar);
   const featured = projects[0];
+  const copy = getLabCopy(lang).projects;
 
   useEffect(() => {
     if (!current) searchRef.current?.focus({ preventScroll: true });
@@ -37,18 +48,16 @@ export function ProjectsContent({ reduced, onRun }: { reduced: boolean; onRun: (
   };
 
   return (
-    <div className="pp-body" lang="en">
+    <div className="pp-body" lang={lang}>
       <AnimatePresence mode="wait" initial={false}>
         {current ? (
           <motion.div key={`detail-${current.id}`} {...page}>
-            <ProjectDetail project={current} onBack={() => setCurrent(null)} onRun={onRun} />
+            <ProjectDetail project={current} lang={lang} onBack={() => setCurrent(null)} onRun={onRun} />
           </motion.div>
         ) : (
           <motion.div key="catalog" {...page}>
             <label className="pp-search">
-              <span className="sr-only" lang="id">
-                Cari project
-              </span>
+              <span className="sr-only">{copy.searchLabel}</span>
               <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
                 <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
                 <path d="m16 16 4.5 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -56,7 +65,7 @@ export function ProjectsContent({ reduced, onRun }: { reduced: boolean; onRun: (
               <input
                 ref={searchRef}
                 type="search"
-                placeholder="Search projects, domains, or tech…"
+                placeholder={copy.searchPlaceholder}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 onKeyDown={(e) => {
@@ -69,14 +78,14 @@ export function ProjectsContent({ reduced, onRun }: { reduced: boolean; onRun: (
               />
             </label>
 
-            <div className="pp-filters" role="group" aria-label="Saring project berdasarkan pillar">
+            <div className="pp-filters" role="group" aria-label={copy.filterLabel}>
               <button
                 type="button"
                 className="pp-filter"
                 aria-pressed={pillar === 'all'}
                 onClick={() => setPillar('all')}
               >
-                All ({projects.length})
+                {copy.allCount(projects.length)}
               </button>
               {PILLARS.map((item) => (
                 <button
@@ -113,7 +122,9 @@ export function ProjectsContent({ reduced, onRun }: { reduced: boolean; onRun: (
               </button>
             )}
 
-            <h2 className="pp-section">{pillar === 'all' ? 'All Projects' : `${PILLARS.find((p) => p.id === pillar)?.label} Pillar`}</h2>
+            <h2 className="pp-section">
+              {pillar === 'all' ? copy.allHeading : copy.pillarHeading(PILLARS.find((p) => p.id === pillar)?.label ?? '')}
+            </h2>
             {found.length ? (
               <ul className="pp-list">
                 {found.map((p) => (
@@ -140,7 +151,7 @@ export function ProjectsContent({ reduced, onRun }: { reduced: boolean; onRun: (
               </ul>
             ) : (
               <p className="pp-empty">
-                {q.trim() ? `No project matches “${q.trim()}”.` : 'No projects in this pillar yet.'}
+                {q.trim() ? copy.emptyQuery(q.trim()) : copy.emptyPillar}
               </p>
             )}
           </motion.div>

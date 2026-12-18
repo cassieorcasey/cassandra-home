@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ProjectPreview } from '../components/os/ProjectPreview';
 import { Icon } from '../components/ui/Icon';
+import type { HomeLang } from '../lib/homeCopy';
+import { getLabCopy } from './labCopy';
 import { ProjectTile } from './ProjectTile';
 import { Readme } from './Readme.tsx';
 import { repoUrl, zipUrl, type Project } from './projects';
@@ -14,7 +16,7 @@ const PLATFORMS: { id: Platform; label: string }[] = [
   { id: 'unix', label: 'macOS/Linux' },
 ];
 
-function CopyBlock({ text }: { text: string }) {
+function CopyBlock({ text, copyLabel, copiedLabel, ariaLabel }: { text: string; copyLabel: string; copiedLabel: string; ariaLabel: string }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -30,9 +32,9 @@ function CopyBlock({ text }: { text: string }) {
         type="button"
         className="pd-copy"
         onClick={() => navigator.clipboard?.writeText(text).then(() => setCopied(true), () => {})}
-        aria-label="Salin perintah"
+        aria-label={ariaLabel}
       >
-        {copied ? 'Copied' : 'Copy'}
+        {copied ? copiedLabel : copyLabel}
       </button>
     </div>
   );
@@ -40,13 +42,16 @@ function CopyBlock({ text }: { text: string }) {
 
 export function ProjectDetail({
   project,
+  lang = 'en',
   onBack,
   onRun,
 }: {
   project: Project;
+  lang?: HomeLang;
   onBack: () => void;
   onRun: (id: Runnable['id'], from: Rect) => void;
 }) {
+  const copy = getLabCopy(lang).projects;
   const runId = isRunnable(project.id) ? project.id : null;
   const [platform, setPlatform] = useState<Platform>(runId || project.demoUrl ? 'web' : 'unix');
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -64,9 +69,9 @@ export function ProjectDetail({
 
   return (
     <div className="pd">
-      <button ref={backRef} type="button" className="pp-back" onClick={onBack} aria-label="Kembali ke daftar project">
+      <button ref={backRef} type="button" className="pp-back" onClick={onBack} aria-label={copy.backAria}>
         <Icon name="arrow-left" size={15} />
-        Back
+        {copy.back}
       </button>
 
       <header className="pd-hero">
@@ -86,7 +91,7 @@ export function ProjectDetail({
       <section className="pd-context" aria-label="Problem and architecture">
         <p className="pd-summary">{project.summary}</p>
         <p className="pd-arch">
-          <strong>Architecture:</strong> {project.architectureNote}
+          <strong>{copy.architecture}</strong> {project.architectureNote}
         </p>
         <ul className="pp-pills" aria-label="Technical highlights">
           {project.highlights.map((h) => (
@@ -102,15 +107,15 @@ export function ProjectDetail({
 
       <dl className="pd-facts">
         <div>
-          <dt>Version</dt>
+          <dt>{copy.version}</dt>
           <dd>{project.version}</dd>
         </div>
         <div>
-          <dt>Language</dt>
+          <dt>{copy.language}</dt>
           <dd>{project.language}</dd>
         </div>
         <div>
-          <dt>Format</dt>
+          <dt>{copy.format}</dt>
           <dd>{project.format}</dd>
         </div>
       </dl>
@@ -149,30 +154,35 @@ export function ProjectDetail({
                     onRun(runId, { x: r.left, y: r.top, w: r.width, h: r.height });
                   }}
                 >
-                  Run it here
+                  {copy.runHere}
                 </button>
               )}
               {project.demoUrl && (
                 <a className="pd-newtab" href={project.demoUrl} target="_blank" rel="noopener">
-                  Open in a new tab
+                  {copy.openNewTab}
                   <Icon name="arrow-up-right" size={14} />
                 </a>
               )}
             </div>
           ) : (
-            <p className="pd-note">No web demo yet.</p>
+            <p className="pd-note">{copy.noWebDemo}</p>
           )
         ) : (
-          <CopyBlock text={platform === 'windows' ? project.install.windows : project.install.unix} />
+          <CopyBlock
+            text={platform === 'windows' ? project.install.windows : project.install.unix}
+            copyLabel={copy.copy}
+            copiedLabel={copy.copied}
+            ariaLabel={copy.copyAria}
+          />
         )}
       </div>
 
       <div className="pd-actions">
         <a className="pd-btn" href={zipUrl(project)}>
-          Download ZIP
+          {copy.downloadZip}
         </a>
         <a className="pd-btn" href={repoUrl(project)} target="_blank" rel="noopener">
-          View on GitHub
+          {copy.viewOnGithub}
           <Icon name="arrow-up-right" size={15} />
         </a>
       </div>

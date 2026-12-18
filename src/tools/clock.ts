@@ -24,23 +24,25 @@ export function nextZone(z: ZoneLabel): ZoneLabel {
   return ZONES[(i + 1) % ZONES.length].label;
 }
 
-// formatter dibuat sekali per zona: Intl.DateTimeFormat mahal dibuat ulang tiap menit
-const timeFmt = new Map<ZoneLabel, Intl.DateTimeFormat>();
-const dateFmt = new Map<ZoneLabel, Intl.DateTimeFormat>();
+// formatter dibuat sekali per zona + bahasa: Intl.DateTimeFormat mahal dibuat ulang tiap menit
+const timeFmt = new Map<string, Intl.DateTimeFormat>();
+const dateFmt = new Map<string, Intl.DateTimeFormat>();
 
-function fmt(cache: Map<ZoneLabel, Intl.DateTimeFormat>, z: ZoneLabel, opts: Intl.DateTimeFormatOptions) {
-  let f = cache.get(z);
+function fmt(cache: Map<string, Intl.DateTimeFormat>, z: ZoneLabel, locale: string, opts: Intl.DateTimeFormatOptions) {
+  const key = `${locale}:${z}`;
+  let f = cache.get(key);
   if (!f) {
     const tz = ZONES.find((x) => x.label === z)!.tz;
-    f = new Intl.DateTimeFormat('en-US', { ...opts, timeZone: tz });
-    cache.set(z, f);
+    f = new Intl.DateTimeFormat(locale, { ...opts, timeZone: tz });
+    cache.set(key, f);
   }
   return f;
 }
 
-export function formatClock(d: Date, z: ZoneLabel): { time: string; date: string } {
-  const time = fmt(timeFmt, z, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
-  const date = fmt(dateFmt, z, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(d);
+export function formatClock(d: Date, z: ZoneLabel, lang: 'en' | 'id' = 'en'): { time: string; date: string } {
+  const locale = lang === 'id' ? 'id-ID' : 'en-US';
+  const time = fmt(timeFmt, z, 'en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+  const date = fmt(dateFmt, z, locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(d);
   return { time, date: `${date} • ${z}` };
 }
 

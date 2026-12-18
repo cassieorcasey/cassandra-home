@@ -1,5 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { Icon } from '../components/ui/Icon';
+import type { HomeLang } from '../lib/homeCopy';
+import { getLabCopy } from './labCopy';
 import { ProjectTile } from './ProjectTile';
 import type { FolderEntry, Runnable, SubfolderId } from './tools';
 import type { Rect } from './windows';
@@ -32,6 +34,7 @@ const radiusOf = (el: Element, fallback: number) => parseFloat(getComputedStyle(
 
 interface Props {
   title: string;
+  lang?: HomeLang;
   entries: readonly FolderEntry[];
   originEl: HTMLElement | null;
   rect: Rect;
@@ -49,6 +52,7 @@ interface Props {
 
 export function FolderModal({
   title,
+  lang = 'en',
   entries,
   originEl,
   rect,
@@ -63,6 +67,7 @@ export function FolderModal({
   onRequestClose,
   onExited,
 }: Props) {
+  const copy = getLabCopy(lang);
   const scrimRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const firstRef = useRef<HTMLButtonElement>(null);
@@ -255,28 +260,28 @@ export function FolderModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="fm-title"
-        lang="en"
+        lang={lang}
         style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
       >
         <div className="fm-bg" aria-hidden />
         <header className="fm-head">
           {canBack && (
-            <button type="button" className="fm-back" onClick={onBack} aria-label="Kembali ke folder sebelumnya" title="Kembali">
+            <button type="button" className="fm-back" onClick={onBack} aria-label={copy.folderModal.backAria} title={copy.folderModal.backTitle}>
               <Icon name="chevron-left" size={16} />
             </button>
           )}
           <h2 id="fm-title" className="fm-title">
             {title}
           </h2>
-          <button type="button" className="fm-close" onClick={onRequestClose} aria-label={`Tutup folder ${title}`} title="Tutup">
+          <button type="button" className="fm-close" onClick={onRequestClose} aria-label={copy.folderModal.closeAria(title)} title={copy.folderModal.closeTitle}>
             <Icon name="close" size={16} />
           </button>
         </header>
         <ul className="fm-list">
           {entries.map((entry, i) => {
             const id = entry.kind === 'app' ? entry.item.id : entry.folder.id;
-            const name = entry.kind === 'app' ? entry.item.name : entry.folder.name;
-            const tagline = entry.kind === 'app' ? entry.item.tagline : entry.folder.tagline;
+            const name = entry.kind === 'app' ? entry.item.name : copy.subfolders[entry.folder.id].name;
+            const tagline = entry.kind === 'app' ? copy.runnableTaglines[entry.item.id] : copy.subfolders[entry.folder.id].tagline;
             return (
               <li key={id}>
                 <button

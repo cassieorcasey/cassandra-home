@@ -3,6 +3,8 @@ import { Icon } from '../components/ui/Icon';
 import { WorkerStatusPill, type WorkerState } from '../components/ui/WorkerStatusPill';
 import type { PresetDef } from '../config/catalog';
 import { ISLAND_RESERVED_DESKTOP } from '../hooks/useViewport';
+import type { HomeLang } from '../lib/homeCopy';
+import { getLabCopy } from './labCopy';
 import { clampDrag, resizeBounds, type Rect, type ResizeEdge } from './windows';
 
 const EDGES: ResizeEdge[] = ['e', 'w', 's', 'se', 'sw'];
@@ -17,6 +19,7 @@ const SPLASH_OUT = { delay: 220, duration: 180 };
 interface Props {
   id: string;
   title: string;
+  lang?: HomeLang;
   icon: React.ReactNode;
   titleIcon?: React.ReactNode;
   workerStatus?: WorkerState;
@@ -47,6 +50,7 @@ interface Props {
 export function ToolWindow({
   id,
   title,
+  lang = 'en',
   icon,
   titleIcon,
   workerStatus,
@@ -73,6 +77,7 @@ export function ToolWindow({
   onBounds,
   children,
 }: Props) {
+  const winCopy = getLabCopy(lang).window;
   const elRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const splashRef = useRef<HTMLDivElement>(null);
@@ -225,8 +230,8 @@ export function ToolWindow({
             </select>
           )}
           {onReset && (
-            <button type="button" className="tw-ctrl-btn" onClick={onReset} aria-label={`Reset ${title}`} title="Reset">
-              Reset
+            <button type="button" className="tw-ctrl-btn" onClick={onReset} aria-label={`${winCopy.reset} ${title}`} title={winCopy.reset}>
+              {winCopy.reset}
             </button>
           )}
           {onMinimize && (
@@ -234,13 +239,13 @@ export function ToolWindow({
               type="button"
               className="tw-icon-btn"
               onClick={onMinimize}
-              aria-label={`Minimize ${title}`}
-              title="Minimize (Esc)"
+              aria-label={winCopy.minimize(title)}
+              title={winCopy.minimizeTitle}
             >
               <span aria-hidden>−</span>
             </button>
           )}
-          <button ref={closeRef} type="button" className="tw-close" onClick={onClose} aria-label={`Tutup ${title}`} title="Tutup">
+          <button ref={closeRef} type="button" className="tw-close" onClick={onClose} aria-label={winCopy.close(title)} title={winCopy.closeTitle}>
             <Icon name="close" size={16} />
           </button>
         </div>

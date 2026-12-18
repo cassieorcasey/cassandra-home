@@ -8,7 +8,7 @@ import {
 } from '../config/catalog';
 import { EASE_ARR } from '../config/motion';
 import type { HomeLang } from '../lib/homeCopy';
-import { buildLabUrl, type LabOpenId } from '../lib/labLink';
+import { buildHomeUrl, buildLabUrl, type LabOpenId } from '../lib/labLink';
 import { leaveTo } from '../lib/leave';
 import { Icon } from '../components/ui/Icon';
 import { ESCAPE_PRIORITY } from './escapeStack';
@@ -83,7 +83,7 @@ export function CommandPalette({
           if (mode === 'lab' && onLaunchLabTool) {
             onLaunchLabTool(project.id, project.defaultPresetId);
           } else {
-            leaveTo(buildLabUrl({ open: project.id, preset: project.defaultPresetId }, import.meta.env.BASE_URL), reduced);
+            leaveTo(buildLabUrl({ open: project.id, preset: project.defaultPresetId, lang }, import.meta.env.BASE_URL), reduced);
           }
         },
       });
@@ -114,7 +114,7 @@ export function CommandPalette({
           if (mode === 'home' && onOpenNote) {
             onOpenNote(note.slug);
           } else {
-            leaveTo(`${import.meta.env.BASE_URL}#/notes/${note.slug}`, reduced);
+            leaveTo(`${buildHomeUrl(import.meta.env.BASE_URL, lang)}#/notes/${note.slug}`, reduced);
           }
         },
       });
@@ -133,7 +133,7 @@ export function CommandPalette({
         shortcut: '↗',
         run: () => {
           onClose();
-          leaveTo(buildLabUrl({}, import.meta.env.BASE_URL), reduced);
+          leaveTo(buildLabUrl({ lang }, import.meta.env.BASE_URL), reduced);
         },
       });
       if (onOpenAbout) {
@@ -156,22 +156,28 @@ export function CommandPalette({
       list.push({
         id: 'nav-home',
         group: 'Navigation',
-        title: 'Return to Editorial Index',
-        subtitle: 'Paper & Ink front page, showcase & notes',
-        keywords: 'home index editorial notes front',
+        title: lang === 'id' ? 'Kembali ke Beranda' : 'Return to Editorial Index',
+        subtitle:
+          lang === 'id'
+            ? 'Halaman utama, uji coba interaktif & catatan'
+            : 'Paper & Ink front page, showcase & notes',
+        keywords: 'home index editorial notes front beranda',
         shortcut: '←',
         run: () => {
           onClose();
-          leaveTo(import.meta.env.BASE_URL, reduced);
+          leaveTo(buildHomeUrl(import.meta.env.BASE_URL, lang), reduced);
         },
       });
       if (onLaunchLabTool) {
         list.push({
           id: 'nav-projects-win',
           group: 'Navigation',
-          title: 'Projects Directory Window',
-          subtitle: 'Browse READMEs, versions & install snippets',
-          keywords: 'projects readme catalog directory',
+          title: lang === 'id' ? 'Jendela Direktori Proyek' : 'Projects Directory Window',
+          subtitle:
+            lang === 'id'
+              ? 'Lihat README, versi & perintah pemasangan'
+              : 'Browse READMEs, versions & install snippets',
+          keywords: 'projects readme catalog directory proyek',
           run: () => {
             onClose();
             onLaunchLabTool('projects');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildLabUrl, parseLabTarget } from './labLink';
+import { buildHomeUrl, buildLabUrl, parseLabTarget, readLangFromSearch } from './labLink';
 
 describe('labLink', () => {
   it('builds /lab default URL without baseUrl', () => {
@@ -15,6 +15,20 @@ describe('labLink', () => {
       '/cassandra-shell/tools/?open=localkey&preset=passphrase-24',
     );
     expect(buildLabUrl({ folder: 'media' }, '/cassandra-shell/')).toBe('/cassandra-shell/tools/?folder=media');
+    expect(buildLabUrl({ lang: 'id' }, '/cassandra-shell/')).toBe('/cassandra-shell/tools/?lang=id');
+    expect(buildLabUrl({ lang: 'en' }, '/cassandra-shell/')).toBe('/cassandra-shell/tools/');
+    expect(buildLabUrl({ open: 'vertex', lang: 'id' }, '/cassandra-shell/')).toBe(
+      '/cassandra-shell/tools/?open=vertex&lang=id',
+    );
+  });
+
+  it('builds Home URL and reads lang from search safely', () => {
+    expect(buildHomeUrl('/cassandra-shell/', 'en')).toBe('/cassandra-shell/');
+    expect(buildHomeUrl('/cassandra-shell/', 'id')).toBe('/cassandra-shell/?lang=id');
+    expect(readLangFromSearch('')).toBe('en');
+    expect(readLangFromSearch('?lang=id')).toBe('id');
+    expect(readLangFromSearch('?open=vertex&lang=id')).toBe('id');
+    expect(readLangFromSearch('?lang=fr')).toBe('en');
   });
 
   it('parses valid open, preset, and folder parameters', () => {

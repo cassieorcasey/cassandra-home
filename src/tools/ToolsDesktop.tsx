@@ -9,11 +9,13 @@ import { useGlobalShortcuts } from '../hooks/useGlobalShortcuts';
 import { usePerfLite } from '../hooks/usePerfLite';
 import { islandReserve, MOBILE_MAX } from '../hooks/useViewport';
 import { boxTransform, cancelAnimations, IDENTITY, type Box } from '../lib/flip';
-import { parseLabTarget, type LabOpenId } from '../lib/labLink';
+import type { HomeLang } from '../lib/homeCopy';
+import { parseLabTarget, readLangFromSearch, type LabOpenId } from '../lib/labLink';
 import { clearExitOnRestore } from '../lib/leave';
 import { ARRIVAL } from './arrival';
 import { Clock } from './Clock.tsx';
 import { FolderModal } from './FolderModal';
+import { getLabCopy } from './labCopy';
 import { installPoke } from './poke';
 import { ProjectsContent } from './ProjectsContent';
 import { ProjectTile } from './ProjectTile';
@@ -21,8 +23,6 @@ import {
   entriesForFolder,
   itemsForSubfolder,
   runnableById,
-  subfolderById,
-  workspaceFolders,
   type FolderEntry,
   type Runnable,
   type RunnableFolder,
@@ -192,6 +192,19 @@ const ARRIVE_VARS = {
 export function ToolsDesktop() {
   const reduced = !!useReducedMotion();
   const lite = usePerfLite();
+  const [lang, setLang] = useState<HomeLang>(() => readLangFromSearch(window.location.search));
+  const labCopy = getLabCopy(lang);
+  const handleChangeLang = useCallback((next: HomeLang) => {
+    setLang(next);
+    const url = new URL(window.location.href);
+    if (next === 'id') url.searchParams.set('lang', 'id');
+    else url.searchParams.delete('lang');
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+  }, []);
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
   const raw = useViewport();
   const mobile = raw.w <= MOBILE_MAX;
   // Sisakan ruang .island lewat insets.top karena windowRect/layoutZones menambahkan EDGE.
@@ -570,9 +583,9 @@ export function ToolsDesktop() {
     : [];
   const modalTitle = folder
     ? folder.sub
-      ? subfolderById(folder.sub).name
-      : workspaceFolders[folder.kind]
-    : workspaceFolders.tools;
+      ? labCopy.subfolders[folder.sub].name
+      : labCopy.folders[folder.kind]
+    : labCopy.folders.tools;
   const folderW = Math.min(420, vp.w - 32);
   const folderTop = raw.insets.top + islandReserve(mobile);
   const nominalFolderH = 72 + modalEntries.length * 80 + 16;
@@ -586,7 +599,7 @@ export function ToolsDesktop() {
   };
 
   const folderButton = (kind: Folder, cls: string) => {
-    const label = workspaceFolders[kind];
+    const label = labCopy.folders[kind];
     return (
       <button
         key={kind}
@@ -611,13 +624,15 @@ export function ToolsDesktop() {
       <div id="tools-safe" aria-hidden />
       <Island
         space="projects"
+        lang={lang}
+        onChangeLang={handleChangeLang}
         reduced={reduced}
         blocked={folderBlocking}
       />
 
       <main ref={desktopRef} className={hasAnyLive ? 'tools-desktop has-window' : 'tools-desktop'} style={ARRIVE_VARS} inert={anyOpen} aria-hidden={anyOpen || undefined}>
-        <Clock />
-        <div className="tools-folders" lang="en">
+        <Clock lang={lang} />
+        <div className="tools-folders" lang={lang}>
           {FOLDERS.map((kind) => folderButton(kind, 'tools-folder'))}
         </div>
       </main>
@@ -630,6 +645,7 @@ export function ToolsDesktop() {
           <ToolWindowFor
             key={w.key}
             win={w.win}
+            lang={lang}
             presetId={w.presetId}
             resetKey={w.resetKey}
             minimized={w.minimized}
@@ -658,14 +674,14 @@ export function ToolsDesktop() {
       {mobile && zoneView.max > 0 && (
         <div className="tools-zone-nav" inert={folderBlocking}>
           {zoneView.current > 0 && (
-            <button type="button" className="tools-zone-btn is-left" onClick={() => goToZone(zoneView.current - 1)} aria-label="Geser ke kiri" title="Geser ke kiri">
+            <button type="button" className="tools-zone-btn is-left" onClick={() => goToZone(zoneView.current - 1)} aria-label={labCopy.zoneNav.left} title={labCopy.zoneNav.left}>
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
                 <path d="m15 6-6 6 6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </button>
           )}
           {zoneView.current < zoneView.max && (
-            <button type="button" className="tools-zone-btn is-right" onClick={() => goToZone(zoneView.current + 1)} aria-label="Geser ke kanan" title="Geser ke kanan">
+            <button type="button" className="tools-zone-btn is-right" onClick={() => goToZone(zoneView.current + 1)} aria-label={labCopy.zoneNav.right} title={labCopy.zoneNav.right}>
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
                 <path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
@@ -675,20 +691,20 @@ export function ToolsDesktop() {
       )}
 
       {/* selalu terpasang (tersembunyi tanpa jendela) supaya kotak ikonnya bisa diukur untuk terbang folder ↔ dock */}
-      <nav ref={dockRef} className={hasAnyLive ? 'tools-dock is-shown' : 'tools-dock'} aria-label="Dok aplikasi" lang="en" inert={!hasAnyLive || folderBlocking}>
+      <nav ref={dockRef} className={hasAnyLive ? 'tools-dock is-shown' : 'tools-dock'} aria-label={labCopy.dock.ariaLabel} lang={lang} inert={!hasAnyLive || folderBlocking}>
         <span className="dock-bg" aria-hidden />
         {FOLDERS.map((kind) => folderButton(kind, 'dock-item'))}
         {minimizedWins.length > 0 && <span className="dock-sep" aria-hidden />}
         {minimizedWins.map((mw) => {
-          const label = mw.win.kind === 'projects' ? 'Projects' : runnableById(mw.win.id).name;
+          const label = mw.win.kind === 'projects' ? labCopy.folders.projects : runnableById(mw.win.id).name;
           return (
             <button
               key={mw.key}
               type="button"
               className="dock-min-btn"
               onClick={() => restoreWin(mw.key)}
-              aria-label={`Restore ${label}`}
-              title={`Restore ${label}`}
+              aria-label={labCopy.dock.restore(label)}
+              title={labCopy.dock.restore(label)}
             >
               {mw.win.kind === 'app' ? <ProjectTile id={mw.win.id} size={22} /> : <FolderIcon kind="projects" />}
               <span className="dock-min-label">{label}</span>
@@ -700,6 +716,7 @@ export function ToolsDesktop() {
       {folder && (
         <FolderModal
           title={modalTitle}
+          lang={lang}
           entries={modalEntries}
           originEl={folder.originEl}
           rect={folderRect}
@@ -719,6 +736,7 @@ export function ToolsDesktop() {
       <CommandPalette
         open={paletteOpen}
         mode="lab"
+        lang={lang}
         reduced={reduced}
         onClose={closePalette}
         onLaunchLabTool={launchFromPalette}
@@ -729,6 +747,7 @@ export function ToolsDesktop() {
 
 function ToolWindowFor({
   win,
+  lang,
   presetId,
   resetKey,
   minimized,
@@ -760,6 +779,7 @@ function ToolWindowFor({
   onSelectPreset: (presetId: string) => void;
   onReset: () => void;
   win: Win;
+  lang: HomeLang;
   presetId?: string;
   resetKey: number;
   minimized: boolean;
@@ -774,9 +794,11 @@ function ToolWindowFor({
   onExited: () => void;
   onRun: (id: Runnable['id'], from: Rect) => void;
 }) {
+  const labCopy = getLabCopy(lang);
   const toolId = win.kind === 'app' ? win.id : 'projects';
   const runtime = useWorkerStatus(toolId);
   const common = {
+    lang,
     rect,
     origin,
     stageX,
@@ -796,8 +818,8 @@ function ToolWindowFor({
 
   if (win.kind === 'projects') {
     return (
-      <ToolWindow id="projects" title="Projects" icon={<FolderIcon kind="projects" />} {...common} focusClose={false}>
-        <ProjectsContent reduced={reduced} onRun={onRun} />
+      <ToolWindow id="projects" title={labCopy.projects.windowTitle} icon={<FolderIcon kind="projects" />} {...common} focusClose={false}>
+        <ProjectsContent lang={lang} reduced={reduced} onRun={onRun} />
       </ToolWindow>
     );
   }
@@ -821,7 +843,7 @@ function ToolWindowFor({
       {...common}
       focusClose={tool.id === 'localkey' || tool.id === 'chop'}
     >
-      <Suspense fallback={<div className="tw-loading">Loading {tool.name}…</div>}>
+      <Suspense fallback={<div className="tw-loading">{labCopy.window.loading(tool.name)}</div>}>
         {tool.id === 'calculator' ? (
           <LazyCalculatorTool key={instanceKey} presetId={presetId} />
         ) : tool.id === 'ideavault' ? (

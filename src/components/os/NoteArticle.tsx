@@ -64,6 +64,7 @@ export function NoteArticle({ note, lang = 'en', reduced, onBack }: Props) {
             </div>
             <ProjectsLink
               className="suite-btn suite-btn--primary suite-btn--sm"
+              lang={lang}
               reduced={reduced}
               open={project.id}
               preset={preset?.id}

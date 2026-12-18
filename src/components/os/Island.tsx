@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { getHomeCopy, type HomeLang } from '../../lib/homeCopy';
+import { buildHomeUrl } from '../../lib/labLink';
 import { leaveTo } from '../../lib/leave';
 import { ProjectsLink } from './ProjectsLink';
 
@@ -8,6 +9,7 @@ export type SuiteSpace = 'home' | 'projects';
 interface Props {
   space?: SuiteSpace;
   lang?: HomeLang;
+  onChangeLang?: (next: HomeLang) => void;
   reduced?: boolean;
   blocked?: boolean;
   onNavigateHome?: () => void;
@@ -16,11 +18,13 @@ interface Props {
 export const Island = memo(function Island({
   space = 'home',
   lang = 'en',
+  onChangeLang,
   reduced = false,
   blocked = false,
   onNavigateHome,
 }: Props) {
-  const nav = getHomeCopy(lang).nav;
+  const copy = getHomeCopy(lang);
+  const nav = copy.nav;
 
   return (
     <>
@@ -31,7 +35,7 @@ export const Island = memo(function Island({
             <>
               <a
                 className="home-tab"
-                href={import.meta.env.BASE_URL}
+                href={buildHomeUrl(import.meta.env.BASE_URL, lang)}
                 onClick={(event) => {
                   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                   event.preventDefault();
@@ -55,12 +59,36 @@ export const Island = memo(function Island({
                   {nav.read}
                 </span>
               )}
-              <ProjectsLink className="home-tab" reduced={reduced} showArrow={false}>
+              <ProjectsLink className="home-tab" lang={lang} reduced={reduced} showArrow={false}>
                 {nav.play}
               </ProjectsLink>
             </>
           )}
         </nav>
+
+        {onChangeLang && (
+          <>
+            <span className="island-sep" aria-hidden />
+            <div className="island-lang" role="group" aria-label={copy.langToggleLabel}>
+              <button
+                type="button"
+                className="island-lang-btn"
+                aria-pressed={lang === 'en'}
+                onClick={() => onChangeLang('en')}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                className="island-lang-btn"
+                aria-pressed={lang === 'id'}
+                onClick={() => onChangeLang('id')}
+              >
+                ID
+              </button>
+            </div>
+          </>
+        )}
       </header>
     </>
   );

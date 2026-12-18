@@ -96,7 +96,7 @@ export function HeroDossier({
             <button type="button" className="suite-btn suite-btn--primary" onClick={onExploreTools}>
               {copy.hero.primaryCta} <span aria-hidden>↓</span>
             </button>
-            <ProjectsLink className="suite-btn suite-btn--secondary" reduced={reduced} showArrow={false}>
+            <ProjectsLink className="suite-btn suite-btn--secondary" lang={lang} reduced={reduced} showArrow={false}>
               {copy.hero.secondaryCta} <span aria-hidden>↗</span>
             </ProjectsLink>
             <button

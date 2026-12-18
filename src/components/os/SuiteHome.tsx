@@ -217,7 +217,7 @@ export function SuiteHome({
             <span className="colophon-sep" aria-hidden>
               ·
             </span>
-            <ProjectsLink className="colophon-link" reduced={reduced} showArrow={false}>
+            <ProjectsLink className="colophon-link" lang={lang} reduced={reduced} showArrow={false}>
               {copy.footer.openLab}
             </ProjectsLink>
           </nav>

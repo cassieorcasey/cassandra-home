@@ -5,6 +5,9 @@ const at = (iso: string) => new Date(iso);
 
 test('formats Jakarta time and date with the zone label', () => {
   expect(formatClock(at('2026-11-29T00:47:30Z'), 'WIB')).toEqual({ time: '07:47', date: 'Sunday, November 29, 2026 • WIB' });
+  expect(formatClock(at('2026-11-29T00:47:30Z'), 'WIB', 'id').time).toBe('07:47');
+  expect(formatClock(at('2026-11-29T00:47:30Z'), 'WIB', 'id').date).toContain('Minggu');
+  expect(formatClock(at('2026-11-29T00:47:30Z'), 'WIB', 'id').date).toContain('• WIB');
 });
 
 test('WITA and WIT are one and two hours ahead', () => {

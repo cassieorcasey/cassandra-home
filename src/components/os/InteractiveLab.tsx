@@ -260,6 +260,7 @@ export function InteractiveLab({ lang, activeTool, reduced, onSelectTool, onOpen
           </span>
           <ProjectsLink
             className="suite-btn suite-btn--primary suite-btn--sm"
+            lang={lang}
             reduced={reduced}
             open={activeTool}
             preset={activePresetId}

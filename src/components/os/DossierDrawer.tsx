@@ -129,6 +129,7 @@ export function DossierDrawer({
                         <ProjectsLink
                           key={preset.id}
                           className="dossier-preset-link"
+                          lang={lang}
                           reduced={reduced}
                           open={state.project.id}
                           preset={preset.id}
@@ -145,6 +146,7 @@ export function DossierDrawer({
                 <div className="dossier-drawer-foot">
                   <ProjectsLink
                     className="suite-btn suite-btn--primary suite-btn--sm"
+                    lang={lang}
                     reduced={reduced}
                     open={state.project.id}
                     preset={state.project.defaultPresetId}
@@ -246,7 +248,7 @@ export function DossierDrawer({
                 </section>
 
                 <div className="dossier-drawer-foot">
-                  <ProjectsLink className="suite-btn suite-btn--primary suite-btn--sm" reduced={reduced} showArrow={false}>
+                  <ProjectsLink className="suite-btn suite-btn--primary suite-btn--sm" lang={lang} reduced={reduced} showArrow={false}>
                     {copy.about.openLab} <span aria-hidden>↗</span>
                   </ProjectsLink>
                   <button

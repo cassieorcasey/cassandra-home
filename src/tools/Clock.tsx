@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
+import type { HomeLang } from '../lib/homeCopy';
 import { formatClock, msToNextMinute, nextZone, readZone, ZONE_KEY } from './clock';
+import { getLabCopy } from './labCopy';
 
-export function Clock() {
+export function Clock({ lang = 'en' }: { lang?: HomeLang }) {
   const [now, setNow] = useState(() => new Date());
   const [zone, setZone] = useState(readZone);
+  const copy = getLabCopy(lang).clock;
 
   useEffect(() => {
     let t = 0;
@@ -28,7 +31,7 @@ export function Clock() {
     };
   }, []);
 
-  const { time, date } = formatClock(now, zone);
+  const { time, date } = formatClock(now, zone, lang);
   const cycle = () => {
     const z = nextZone(zone);
     setZone(z);
@@ -39,17 +42,14 @@ export function Clock() {
   };
 
   return (
-    <section className="tools-clock" aria-label="Jam" lang="en">
-      <p className="tools-clock-eyebrow">My time right now:</p>
+    <section className="tools-clock" aria-label={copy.ariaLabel} lang={lang}>
+      <p className="tools-clock-eyebrow">{copy.eyebrow}</p>
       <time className="tools-clock-time" dateTime={now.toISOString()}>
         {time}
       </time>
-      <button type="button" className="tools-clock-date" onClick={cycle} title="Ganti zona waktu">
+      <button type="button" className="tools-clock-date" onClick={cycle} title={copy.switchZone}>
         {date}
-        {/* petunjuk berbahasa Indonesia dibaca dengan pelafalan Indonesia, tanggalnya tetap Inggris */}
-        <span className="sr-only" lang="id">
-          . Ganti zona waktu, sekarang {zone}
-        </span>
+        <span className="sr-only">{copy.switchZoneSr(zone)}</span>
       </button>
     </section>
   );
