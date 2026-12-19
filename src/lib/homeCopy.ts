@@ -391,7 +391,7 @@ export const HOME_COPY: Record<HomeLang, HomeCopyBundle> = {
     langToggleLabel: 'Ubah bahasa Home',
     nav: {
       read: 'Baca',
-      play: 'Lab',
+      play: 'Main',
     },
     hero: {
       greetingPrefix: 'Halo, aku',

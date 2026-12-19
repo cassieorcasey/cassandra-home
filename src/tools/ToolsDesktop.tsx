@@ -4,7 +4,6 @@ import { CommandPalette } from '../app/CommandPalette';
 import { ESCAPE_PRIORITY } from '../app/escapeStack';
 import { useEscapeLayer } from '../app/useEscapeLayer';
 import { Island } from '../components/os/Island';
-import { getProjectById } from '../config/catalog';
 import { useGlobalShortcuts } from '../hooks/useGlobalShortcuts';
 import { usePerfLite } from '../hooks/usePerfLite';
 import { islandReserve, MOBILE_MAX } from '../hooks/useViewport';
@@ -219,7 +218,6 @@ export function ToolsDesktop() {
     const target = initialTarget.open;
     if (target) {
       const initialWin: Win = target === 'projects' ? { kind: 'projects' } : { kind: 'app', id: target };
-      const defaultPreset = target !== 'projects' ? getProjectById(target)?.defaultPresetId : undefined;
       return {
         ws: [
           {
@@ -228,7 +226,7 @@ export function ToolsDesktop() {
             origin: null,
             closing: false,
             minimized: false,
-            presetId: initialTarget.preset ?? defaultPreset,
+            presetId: initialTarget.preset,
             resetKey: 0,
             z: 1,
             custom: null,
@@ -348,7 +346,6 @@ export function ToolsDesktop() {
         const d = normalize(d0, mobile);
         const vis = d.ws.filter((w) => !w.closing && !w.minimized);
         const zone = zoneForNew(vis.map((w) => w.zone), d.cur, mobile);
-        const defaultPreset = next.kind === 'app' ? getProjectById(next.id)?.defaultPresetId : undefined;
         return {
           ws: [
             ...d.ws,
@@ -358,7 +355,7 @@ export function ToolsDesktop() {
               origin,
               closing: false,
               minimized: false,
-              presetId: presetId ?? defaultPreset,
+              presetId,
               resetKey: 0,
               z,
               custom: null,
@@ -401,14 +398,6 @@ export function ToolsDesktop() {
     },
     [mobile],
   );
-
-  const selectPreset = useCallback((key: number, presetId: string) => {
-    setWins((ws) => ws.map((w) => (w.key === key ? { ...w, presetId, resetKey: w.resetKey + 1 } : w)));
-  }, [setWins]);
-
-  const resetWin = useCallback((key: number) => {
-    setWins((ws) => ws.map((w) => (w.key === key ? { ...w, resetKey: w.resetKey + 1 } : w)));
-  }, [setWins]);
 
   const closeWin = useCallback(
     (key: number) => {
@@ -662,8 +651,6 @@ export function ToolsDesktop() {
             onFront={() => toFront(w.key)}
             onBounds={(r) => setBounds(w.key, r)}
             onMinimize={() => minimizeWin(w.key)}
-            onSelectPreset={(p) => selectPreset(w.key, p)}
-            onReset={() => resetWin(w.key)}
             onClose={() => closeWin(w.key)}
             onExited={() => winExited(w.key)}
             onRun={(id, from) => openWin({ kind: 'app', id }, from)}
@@ -764,8 +751,6 @@ function ToolWindowFor({
   onFront,
   onBounds,
   onMinimize,
-  onSelectPreset,
-  onReset,
   onClose,
   onExited,
   onRun,
@@ -776,8 +761,6 @@ function ToolWindowFor({
   onFront: () => void;
   onBounds: (r: Rect) => void;
   onMinimize: () => void;
-  onSelectPreset: (presetId: string) => void;
-  onReset: () => void;
   win: Win;
   lang: HomeLang;
   presetId?: string;
@@ -825,8 +808,6 @@ function ToolWindowFor({
   }
 
   const tool = runnableById(win.id);
-  const catalogProject = getProjectById(tool.id);
-  const hasPresets = (tool.id === 'localkey' || tool.id === 'calculator' || tool.id === 'vertex') && !!catalogProject?.presets?.length;
   const instanceKey = `${tool.id}-${presetId ?? 'default'}-${resetKey}`;
 
   return (
@@ -837,10 +818,6 @@ function ToolWindowFor({
       titleIcon={<ProjectTile id={tool.id} size={18} />}
       workerStatus={runtime.status}
       onRetryWorker={runtime.retry}
-      presets={hasPresets ? catalogProject?.presets : undefined}
-      activePresetId={presetId}
-      onSelectPreset={hasPresets ? onSelectPreset : undefined}
-      onReset={onReset}
       {...common}
       focusClose={tool.id === 'localkey' || tool.id === 'chop'}
     >

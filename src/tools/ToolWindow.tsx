@@ -1,7 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { Icon } from '../components/ui/Icon';
 import { WorkerStatusPill, type WorkerState } from '../components/ui/WorkerStatusPill';
-import type { PresetDef } from '../config/catalog';
 import { ISLAND_RESERVED_DESKTOP } from '../hooks/useViewport';
 import type { HomeLang } from '../lib/homeCopy';
 import { getLabCopy } from './labCopy';
@@ -24,10 +23,6 @@ interface Props {
   titleIcon?: React.ReactNode;
   workerStatus?: WorkerState;
   onRetryWorker?: () => void;
-  presets?: readonly PresetDef[];
-  activePresetId?: string;
-  onSelectPreset?: (presetId: string) => void;
-  onReset?: () => void;
   minimized?: boolean;
   onMinimize?: () => void;
   rect: Rect;
@@ -55,10 +50,6 @@ export function ToolWindow({
   titleIcon,
   workerStatus,
   onRetryWorker,
-  presets,
-  activePresetId,
-  onSelectPreset,
-  onReset,
   minimized = false,
   onMinimize,
   rect,
@@ -215,25 +206,6 @@ export function ToolWindow({
         </div>
 
         <div className="tw-head-controls">
-          {presets && presets.length > 0 && onSelectPreset && (
-            <select
-              className="tw-preset-select"
-              aria-label={winCopy.presetAria(title)}
-              value={activePresetId ?? presets[0].id}
-              onChange={(e) => onSelectPreset(e.target.value)}
-            >
-              {presets.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {getLabCopy(lang).presetLabels[p.id] ?? p.label}
-                </option>
-              ))}
-            </select>
-          )}
-          {onReset && (
-            <button type="button" className="tw-ctrl-btn" onClick={onReset} aria-label={`${winCopy.reset} ${title}`} title={winCopy.reset}>
-              {winCopy.reset}
-            </button>
-          )}
           {onMinimize && (
             <button
               type="button"
