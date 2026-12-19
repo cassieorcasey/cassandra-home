@@ -1,41 +1,56 @@
 /* ============ Desktop Tools (/tools/) ============
    z-index: wallpaper 0 · desktop 10 · tombol Home 20 · jendela 30 · dock 40 · modal folder 50 */
 
-/* palet "Mist segar" (disetujui pemilik); nilai sama dengan MIST di src/tools/palette.ts */
+/* palet Dusk Slate / Mist Slate — sinkron dengan MIST di src/tools/palette.ts */
 :root {
-  --tw-sky-top: #f7fbff;
-  --tw-sky-bottom: #d6e4f2;
+  --tw-sky-top: #f4f6fa;
+  --tw-sky-bottom: #e2e8f2;
   --tw-sun: #ffffff;
-  --tw-hill-3: #b9cde4;
-  --tw-hill-2: #a3bcda;
-  --tw-hill-1: #8ea9cc;
-  /* glyph duotone: bentuk utama + aksen */
-  --glyph-ink: #4f6386;
-  --glyph-accent: #8fa5c6;
-  /* nada isi tool (LocalKey, Calculator), pengganti mint/lilac/periwinkle */
-  --mist-1: #eef4fa;
-  --mist-2: #d6e4f2;
-  --mist-3: #b9cde4;
+  --tw-hill-3: #d2dce9;
+  --tw-hill-2: #c2cfe2;
+  --tw-hill-1: #b0c1d8;
+  --icon-bg: #d4dfee;
+  --glyph-ink: #2f4564;
+  --glyph-accent: #7693b8;
+  --glyph-mid: color-mix(in srgb, var(--glyph-ink) 68%, var(--icon-bg));
+  --glyph-back: color-mix(in srgb, var(--glyph-ink) 38%, var(--icon-bg));
+  --mist-1: #f0f4f9;
+  --mist-2: #e2e9f3;
+  --mist-3: #d2dce9;
+  --ts-surface: #f7f9fc;
+  --ts-container: #eaeff6;
+  --ts-high: #dde5f0;
+  --ts-primary: #446287;
+  --ts-on-primary: #f8fafd;
+  --ts-shadow-sm: 0 2px 10px rgba(30, 44, 68, 0.08);
+  --ts-shadow-md: 0 8px 24px rgba(30, 44, 68, 0.12);
+  --ts-shadow-lg: 0 16px 40px rgba(30, 44, 68, 0.16);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --tw-sky-top: #141b27;
-    --tw-sky-bottom: #1f2c40;
-    --tw-sun: #2a3a52;
-    --tw-hill-3: #263650;
-    --tw-hill-2: #2e4262;
-    --tw-hill-1: #374e75;
-    --glyph-ink: #d6e0ee;
-    --glyph-accent: #7f95ba;
-    --mist-1: #1a2333;
-    --mist-2: #243450;
-    --mist-3: #2f4566;
+    --tw-sky-top: #181c24;
+    --tw-sky-bottom: #212733;
+    --tw-sun: #323b4d;
+    --tw-hill-3: #252c39;
+    --tw-hill-2: #1f2531;
+    --tw-hill-1: #181d27;
+    --icon-bg: #2e3748;
+    --glyph-ink: #dce6f5;
+    --glyph-accent: #8fa8cc;
+    --glyph-mid: color-mix(in srgb, var(--glyph-ink) 68%, var(--icon-bg));
+    --glyph-back: color-mix(in srgb, var(--glyph-ink) 38%, var(--icon-bg));
+    --mist-1: #1e232e;
+    --mist-2: #252b37;
+    --mist-3: #2e3544;
+    --ts-surface: #252b37;
+    --ts-container: #1e232e;
+    --ts-high: #2e3544;
+    --ts-primary: #8fb1d9;
+    --ts-on-primary: #141923;
+    --ts-shadow-sm: 0 2px 10px rgba(8, 11, 18, 0.24);
+    --ts-shadow-md: 0 8px 24px rgba(8, 11, 18, 0.34);
+    --ts-shadow-lg: 0 16px 40px rgba(8, 11, 18, 0.44);
   }
-}
-/* ubin project tetap terang di tema gelap, jadi glyph di dalamnya memakai warna terang */
-.app-tile {
-  --glyph-ink: #4f6386;
-  --glyph-accent: #8fa5c6;
 }
 
 /* probe safe area: dibaca ToolsDesktop untuk windowRect */
@@ -4896,4 +4911,253 @@
   flex-direction: column;
   gap: 10px;
 }
+
+/* ============ Borderless Tonal Layering (Dusk Slate / Mist Slate) ============ */
+.tool-window {
+  background: var(--ts-container);
+  border: 0;
+  border-radius: 24px;
+  box-shadow: var(--ts-shadow-lg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.tw-head {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px 8px;
+  border-bottom: 0;
+}
+.tw-head-left {
+  justify-content: flex-start;
+  flex: initial;
+}
+.tw-title-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: var(--ts-surface);
+  box-shadow: var(--ts-shadow-sm);
+  max-width: 100%;
+  min-width: 0;
+}
+.tw-title-pill .tw-head-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.tw-title-pill .tw-title {
+  grid-column: auto;
+  justify-self: auto;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tw-splash {
+  background: var(--ts-container);
+}
+.tw-loading {
+  padding-top: 96px;
+}
+.tw-head-controls {
+  justify-content: flex-end;
+}
+.tw-icon-btn,
+.tw-close {
+  border: 0;
+  background: var(--ts-high);
+  color: var(--ink);
+  box-shadow: none;
+}
+.tw-icon-btn:hover,
+.tw-close:hover {
+  background: var(--ts-surface);
+}
+
+/* Invisible scrollbars for clean interiors */
+.fm-list,
+.pp-body,
+.lk-scroll,
+.calc-scroll,
+.chop-scroll,
+.vertex-scroll,
+.iv-board-scroll {
+  scrollbar-width: none;
+}
+.fm-list::-webkit-scrollbar,
+.pp-body::-webkit-scrollbar,
+.lk-scroll::-webkit-scrollbar,
+.calc-scroll::-webkit-scrollbar,
+.chop-scroll::-webkit-scrollbar,
+.vertex-scroll::-webkit-scrollbar,
+.iv-board-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Floating Bottom Dock & Folder Modal: borderless tonal pills */
+.tools-dock .dock-bg {
+  background: var(--ts-container);
+  border: 0;
+  border-radius: 28px;
+  box-shadow: var(--ts-shadow-md);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.fm-bg {
+  background: var(--ts-container);
+  border: 0;
+  border-radius: 24px;
+  box-shadow: var(--ts-shadow-lg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.fm-item-bg {
+  background: var(--ts-surface);
+  border: 0;
+  border-radius: 18px;
+  box-shadow: var(--ts-shadow-sm);
+}
+
+/* Projects interior: borderless tonal cards */
+.pp-search {
+  background: var(--ts-surface);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: var(--ts-shadow-sm);
+}
+.pp-search:focus-within {
+  outline: 2px solid var(--ts-primary);
+  outline-offset: 2px;
+}
+.pp-search input:focus-visible {
+  outline: none;
+}
+.pp-filter {
+  border: 0;
+  background: var(--ts-surface);
+  box-shadow: none;
+}
+.pp-filter[aria-pressed='true'] {
+  background: var(--ts-primary);
+  color: var(--ts-on-primary);
+}
+.pp-item {
+  background: var(--ts-surface);
+  border: 0;
+  border-radius: 18px;
+  box-shadow: var(--ts-shadow-sm);
+}
+.pp-item:hover {
+  background: var(--ts-high);
+}
+.pd-facts div,
+.pd-disclosure {
+  background: var(--ts-surface);
+  border: 0;
+  border-radius: 18px;
+  box-shadow: var(--ts-shadow-sm);
+}
+.pd-btn {
+  border: 0;
+  background: var(--ts-surface);
+  box-shadow: var(--ts-shadow-sm);
+}
+.pd-btn.is-primary {
+  background: var(--ts-primary);
+  color: var(--ts-on-primary);
+}
+
+/* Tool interiors: LocalKey, Calculator, Chop, Vertex — clean borderless tonal cards */
+[data-win='localkey'] .lk-out,
+[data-win='localkey'] .lk-len-num,
+[data-win='chop'] .chop-drop,
+[data-win='chop'] .chop-panel,
+[data-win='chop'] .chop-summary,
+[data-win='chop'] .chop-item,
+[data-win='vertex'] .vertex-kpi,
+[data-win='vertex'] .vertex-chart-card,
+[data-win='vertex'] .vertex-controls,
+[data-win='vertex'] .vertex-acc {
+  background: var(--ts-surface);
+  border: 0;
+  border-radius: 18px;
+  box-shadow: var(--ts-shadow-sm);
+}
+[data-win='localkey'] .lk-len-num {
+  padding: 0;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+[data-win='localkey'] .lk-len-num::-webkit-inner-spin-button,
+[data-win='localkey'] .lk-len-num::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+[data-win='localkey'] .lk-chips {
+  border: 0;
+  background: var(--ts-surface);
+  box-shadow: var(--ts-shadow-sm);
+  border-radius: 999px;
+}
+[data-win='localkey'] .lk-chip span {
+  padding: 0 8px;
+  font-size: 13px;
+}
+[data-win='localkey'] .lk-chip input:checked + span {
+  background: var(--ts-primary);
+  color: var(--ts-on-primary);
+}
+[data-win='localkey'] .lk-range::-webkit-slider-runnable-track {
+  border: 0;
+  background: linear-gradient(to right, var(--ts-primary) var(--fill), var(--ts-high) var(--fill));
+}
+[data-win='localkey'] .lk-range::-moz-range-track {
+  border: 0;
+  background: linear-gradient(to right, var(--ts-primary) var(--fill), var(--ts-high) var(--fill));
+}
+[data-win='localkey'] .lk-range::-webkit-slider-thumb {
+  border-color: var(--ts-primary);
+}
+[data-win='localkey'] .lk-range::-moz-range-thumb {
+  border-color: var(--ts-primary);
+}
+[data-win='localkey'] .lk-switch input:checked + span::before {
+  background: radial-gradient(circle 9px at 28px 50%, var(--ts-on-primary) 98%, transparent) var(--ts-primary);
+}
+@media (max-width: 639px) {
+  [data-win='localkey'] .lk-chip span {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+}
+[data-win='localkey'] .lk-go,
+[data-win='chop'] .chop-go,
+[data-win='vertex'] .vertex-btn.is-primary {
+  background: var(--ts-primary);
+  color: var(--ts-on-primary);
+  border: 0;
+  box-shadow: var(--ts-shadow-sm);
+}
+[data-win='chop'] .chop-advanced {
+  border-top: 0;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--ts-container);
+}
+
+
 

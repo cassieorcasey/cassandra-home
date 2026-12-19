@@ -2,8 +2,6 @@ import { useId } from 'react';
 import type { Project } from './projects';
 import type { Runnable, SubfolderId } from './tools';
 
-const circle = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r} 0 1 1 ${2 * r} 0a${r} ${r} 0 1 1 ${-2 * r} 0Z`;
-
 // `.glyph-move` bergerak bersama mask-nya agar lubang tidak bergeser saat animasi poke.
 export function Glyph({ kind, size = 32, body, accent, holes }: { kind: string; size?: number; body: React.ReactNode; accent?: React.ReactNode; holes?: React.ReactNode }) {
   const id = `ic${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
@@ -29,91 +27,98 @@ export function ProjectTile({ id, size = 56 }: { id: Project['id'] | Runnable['i
   return (
     <span className="app-tile project-tile" data-app={id} style={{ '--tile': `${size}px` } as React.CSSProperties} aria-hidden>
       {id === 'ideavault' ? (
+        // I4: Layered thought capsules + 2 soft trailing dots
         <Glyph
           kind="ideavault"
           body={
             <>
-              <path d={circle(16, 12.5, 9)} fill="currentColor" />
-              <rect x="11.5" y="16" width="9" height="5.8" rx="2" fill="currentColor" />
+              <rect className="glyph-back" x="8" y="4" width="20" height="14" rx="7" />
+              <rect x="4" y="10" width="20" height="14" rx="7" fill="currentColor" />
             </>
           }
           accent={
             <>
-              <rect x="11.5" y="23.2" width="9" height="2.8" rx="1.4" />
-              <rect x="13.2" y="27" width="5.6" height="2.8" rx="1.4" />
+              <circle className="glyph-mid" cx="9" cy="26.8" r="2.2" />
+              <circle className="glyph-back" cx="14.2" cy="27.6" r="1.5" />
             </>
           }
-          holes={<path d="M11.4 12a4.8 4.8 0 0 1 3.8-4.2" fill="none" strokeWidth="2.2" strokeLinecap="round" />}
         />
       ) : id === 'calculator' ? (
+        // C3: 2 overlapping squircle cards (+ back, = front)
         <Glyph
           kind="calculator"
-          body={<rect x="6" y="3" width="20" height="26" rx="5.5" fill="currentColor" />}
-          accent={<rect x="9.5" y="6.5" width="13" height="6" rx="2" />}
+          body={
+            <>
+              <rect className="glyph-back" x="4" y="4" width="16.5" height="16.5" rx="4.5" />
+              <rect x="11.5" y="11.5" width="16.5" height="16.5" rx="4.5" fill="currentColor" />
+            </>
+          }
           holes={
             <>
-              {[11.2, 16, 20.8].flatMap((x) => [18, 23.6].map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.9" stroke="none" />))}
+              <path d="M12.2 8.5v7.5M8.5 12.2H16" fill="none" strokeWidth="2.6" strokeLinecap="round" />
+              <path d="M16 17.8h7.5M16 22.2h7.5" fill="none" strokeWidth="2.6" strokeLinecap="round" />
             </>
           }
         />
       ) : id === 'media' ? (
+        // Stepped-tonal overlapping media frames
         <Glyph
           kind="media"
-          body={<rect x="4" y="10.5" width="24" height="17.5" rx="4.5" fill="currentColor" />}
-          accent={<path d="M6.5 9.5V7.5a2.5 2.5 0 0 1 2.5-2.5h5.2a2.5 2.5 0 0 1 2 1l1.2 1.6h5.6a2.5 2.5 0 0 1 2.5 2.5v.4H6.5Z" />}
+          body={
+            <>
+              <rect className="glyph-back" x="4.5" y="5" width="18" height="14.5" rx="4" />
+              <rect x="9.5" y="11" width="18" height="15.5" rx="4.2" fill="currentColor" />
+            </>
+          }
           holes={
             <>
-              <circle cx="11.2" cy="16.2" r="2.1" stroke="none" />
-              <path d="M8.2 24.5 13.6 18.8l3.5 3.6 2.8-2.8 3.9 4.9Z" stroke="none" />
+              <circle cx="15" cy="16.4" r="2" stroke="none" />
+              <path d="M12.5 23.6 17.2 18.8l3 3.1 2.2-2.2 3.1 3.9Z" stroke="none" />
             </>
           }
         />
       ) : id === 'chop' ? (
+        // Overlapping crop frames + crisp diagonal cut
         <Glyph
           kind="chop"
-          body={<rect x="6" y="13" width="20" height="15.5" rx="4.2" fill="currentColor" />}
-          accent={
+          body={
             <>
-              <rect x="13" y="4.2" width="6" height="6.8" rx="3" />
-              <rect x="9.5" y="9.2" width="13" height="3.2" rx="1.6" />
-            </>
-          }
-          holes={
-            <>
-              <path d="M11.5 17.5h4.2v4.2M20.5 24h-4.2v-4.2" fill="none" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M12.2 23.8 19.8 17.6" fill="none" strokeWidth="2" strokeLinecap="round" />
+              <rect className="glyph-back" x="4.5" y="4.5" width="15.5" height="15.5" rx="4" />
+              <rect className="glyph-mid" x="12" y="12" width="15.5" height="15.5" rx="4" />
+              <path d="M8.5 23.5 23.5 8.5" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
             </>
           }
         />
       ) : id === 'vertex' ? (
+        // Shaded parabola + crisp curve & peak dot
         <Glyph
           kind="vertex"
           body={
             <>
-              <path d={circle(16, 8.2, 4.1)} fill="currentColor" />
-              <rect x="14.5" y="16.2" width="3" height="9.4" rx="1.5" fill="currentColor" />
+              <path className="glyph-back" d="M4 25 Q16 5 28 25 Z" />
+              <path d="M5 24 Q16 6.5 27 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
+              <circle cx="16" cy="12" r="3.5" fill="currentColor" />
             </>
           }
-          accent={
-            <>
-              <path d="M3.7 25.1Q6.2 16.5 8.9 12.1A1.95 1.95 0 0 1 12.1 14.3Q9.7 18.2 7.5 26.1A1.95 1.95 0 0 1 3.7 25.1Z" />
-              <path d="M28.3 25.1Q25.8 16.5 23.1 12.1A1.95 1.95 0 0 0 19.9 14.3Q22.3 18.2 24.5 26.1A1.95 1.95 0 0 0 28.3 25.1Z" />
-            </>
-          }
-          holes={<circle cx="16" cy="8.2" r="1.45" stroke="none" />}
         />
       ) : (
+        // L1: 3-wheel Cipher Dial (LocalKey)
         <Glyph
           kind="localkey"
-          body={<path d={circle(10, 16, 7)} fill="currentColor" />}
-          accent={
+          body={
             <>
-              <rect x="15" y="13.6" width="14" height="4.8" rx="2.4" />
-              <rect x="20.4" y="16" width="3.8" height="7.4" rx="1.6" />
-              <rect x="25.2" y="16" width="3.6" height="5.8" rx="1.5" />
+              <rect className="glyph-back" x="4" y="6" width="6.8" height="20" rx="3.4" />
+              <rect className="glyph-mid" x="12.6" y="4" width="6.8" height="24" rx="3.4" />
+              <rect x="21.2" y="6" width="6.8" height="20" rx="3.4" fill="currentColor" />
             </>
           }
-          holes={<circle cx="10" cy="16" r="2.6" stroke="none" />}
+          holes={
+            <>
+              <circle cx="7.4" cy="13" r="1.9" stroke="none" />
+              <circle cx="16" cy="16" r="1.9" stroke="none" />
+              <circle cx="24.6" cy="19" r="1.9" stroke="none" />
+            </>
+          }
         />
       )}
     </span>

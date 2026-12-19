@@ -3,28 +3,31 @@ import { entriesForFolder, type WorkspaceFolder } from './tools';
 import '../styles/workspace-folder.css';
 
 export function WorkspaceFolderFace({ kind }: { kind: WorkspaceFolder }) {
-  return <span className="tools-folder-card" aria-hidden><FolderIcon kind={kind} /></span>;
+  return (
+    <span className={kind === 'projects' ? 'tools-folder-card is-single' : 'tools-folder-card'} aria-hidden>
+      <FolderIcon kind={kind} />
+    </span>
+  );
 }
 
 export function FolderIcon({ kind }: { kind: WorkspaceFolder }) {
   if (kind === 'projects') {
+    // 3 stacked archival cards with crisp negative-space lines
     return (
       <Glyph
         kind="projects"
         size={48}
-        body={<rect x="4" y="17.5" width="40" height="25" rx="6" fill="currentColor" />}
-        accent={
+        body={
           <>
-            <rect className="glyph-bar-2" x="12" y="6.5" width="24" height="4" rx="2" />
-            <rect className="glyph-bar-1" x="8" y="12" width="32" height="4.2" rx="2.1" />
+            <rect className="glyph-back glyph-bar-2" x="10.5" y="6" width="27" height="21" rx="5.2" />
+            <rect className="glyph-mid glyph-bar-1" x="7.5" y="12" width="33" height="22.5" rx="6" />
+            <rect x="5.2" y="18.8" width="37.6" height="23.2" rx="6.8" fill="currentColor" />
           </>
         }
         holes={
           <>
-            {[10, 14.5, 19].map((x) => (
-              <circle key={x} cx={x} cy="23" r="1.7" stroke="none" />
-            ))}
-            <path d="M18 29.5 13.5 34l4.5 4.5M30 29.5l4.5 4.5-4.5 4.5M26.2 28.6l-4.4 10.8" fill="none" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+            <rect x="12.8" y="26.2" width="15" height="3.6" rx="1.8" stroke="none" />
+            <rect x="12.8" y="32.6" width="9.8" height="3.6" rx="1.8" stroke="none" />
           </>
         }
       />

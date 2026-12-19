@@ -198,11 +198,14 @@ export function ToolWindow({
     >
       <header className={movable ? 'tw-head is-movable' : 'tw-head'} onPointerDown={begin('move')} {...track}>
         <div className="tw-head-left">
+          {workerStatus && <WorkerStatusPill status={workerStatus} lang={lang} onRetry={onRetryWorker} />}
+        </div>
+
+        <div className="tw-title-pill">
           {titleIcon && <span className="tw-head-icon" aria-hidden>{titleIcon}</span>}
           <span className="tw-title" lang={lang}>
             {title}
           </span>
-          {workerStatus && <WorkerStatusPill status={workerStatus} lang={lang} onRetry={onRetryWorker} />}
         </div>
 
         <div className="tw-head-controls">
