@@ -49,6 +49,17 @@ export const OPTION_ERROR_MESSAGES: Record<ChopOptionError, string> = {
   watermarkPngMissing: 'Pick a transparent PNG or switch watermark off.',
 };
 
+export const OPTION_ERROR_MESSAGES_ID: Record<ChopOptionError, string> = {
+  widthInvalid: `Lebar maksimum harus antara ${WIDTH_MIN} dan ${WIDTH_MAX} px.`,
+  qualityInvalid: `Kualitas harus antara ${QUALITY_MIN} dan ${QUALITY_MAX}.`,
+  opacityInvalid: 'Opasitas harus antara 0% dan 100%.',
+  watermarkTextEmpty: 'Isi teks tanda air atau matikan tanda air.',
+  watermarkPngMissing: 'Pilih file PNG transparan atau matikan tanda air.',
+};
+
+export const chopErrorMessages = (lang: 'en' | 'id'): Record<ChopOptionError, string> =>
+  lang === 'id' ? OPTION_ERROR_MESSAGES_ID : OPTION_ERROR_MESSAGES;
+
 export interface ChopOutcome {
   ok: boolean;
   skipped?: boolean;

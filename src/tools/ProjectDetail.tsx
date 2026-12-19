@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { ProjectPreview } from '../components/os/ProjectPreview';
 import { Icon } from '../components/ui/Icon';
 import type { HomeLang } from '../lib/homeCopy';
 import { getLabCopy } from './labCopy';
@@ -9,11 +8,10 @@ import { repoUrl, zipUrl, type Project } from './projects';
 import { isRunnable, type Runnable } from './tools';
 import type { Rect } from './windows';
 
-type Platform = 'web' | 'windows' | 'unix';
+type Platform = 'windows' | 'unix';
 const PLATFORMS: { id: Platform; label: string }[] = [
-  { id: 'web', label: 'Web' },
   { id: 'windows', label: 'Windows' },
-  { id: 'unix', label: 'macOS/Linux' },
+  { id: 'unix', label: 'macOS / Linux' },
 ];
 
 function CopyBlock({ text, copyLabel, copiedLabel, ariaLabel }: { text: string; copyLabel: string; copiedLabel: string; ariaLabel: string }) {
@@ -51,9 +49,11 @@ export function ProjectDetail({
   onBack: () => void;
   onRun: (id: Runnable['id'], from: Rect) => void;
 }) {
-  const copy = getLabCopy(lang).projects;
+  const lab = getLabCopy(lang);
+  const copy = lab.projects;
+  const item = lab.projectItems[project.id];
   const runId = isRunnable(project.id) ? project.id : null;
-  const [platform, setPlatform] = useState<Platform>(runId || project.demoUrl ? 'web' : 'unix');
+  const [platform, setPlatform] = useState<Platform>('unix');
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const backRef = useRef<HTMLButtonElement>(null);
   useEffect(() => backRef.current?.focus(), []);
@@ -75,35 +75,48 @@ export function ProjectDetail({
       </button>
 
       <header className="pd-hero">
-        <ProjectTile id={project.id} size={72} />
+        <ProjectTile id={project.id} size={60} />
         <div>
           <p className="pd-meta">
-            {project.year} · {project.domain}
+            {item.domain} · {project.year}
           </p>
           <h2 className="pd-name">{project.name}</h2>
-          <p className="pd-tagline">{project.outcomeTitle}</p>
+          <p className="pd-tagline">{item.tagline}</p>
         </div>
         <span className="pd-version" aria-hidden>
           {project.version}
         </span>
       </header>
 
-      <section className="pd-context" aria-label="Problem and architecture">
-        <p className="pd-summary">{project.summary}</p>
-        <p className="pd-arch">
-          <strong>{copy.architecture}</strong> {project.architectureNote}
-        </p>
-        <ul className="pp-pills" aria-label="Technical highlights">
-          {project.highlights.map((h) => (
-            <li key={h} className="pp-pill">
-              {h}
-            </li>
-          ))}
-        </ul>
-        <div className="pd-preview">
-          <ProjectPreview project={project} compact />
-        </div>
-      </section>
+      <p className="pd-summary">{item.summary}</p>
+
+      <div className="pd-actions">
+        {runId && (
+          <button
+            type="button"
+            className="pd-btn is-primary pd-run"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              onRun(runId, { x: r.left, y: r.top, w: r.width, h: r.height });
+            }}
+          >
+            {copy.runHere}
+          </button>
+        )}
+        {project.demoUrl && (
+          <a className="pd-btn" href={project.demoUrl} target="_blank" rel="noopener">
+            {copy.openNewTab}
+            <Icon name="arrow-up-right" size={14} />
+          </a>
+        )}
+        <a className="pd-btn" href={repoUrl(project)} target="_blank" rel="noopener">
+          {copy.viewOnGithub}
+          <Icon name="arrow-up-right" size={14} />
+        </a>
+        <a className="pd-btn" href={zipUrl(project)}>
+          {copy.downloadZip}
+        </a>
+      </div>
 
       <dl className="pd-facts">
         <div>
@@ -116,78 +129,51 @@ export function ProjectDetail({
         </div>
         <div>
           <dt>{copy.format}</dt>
-          <dd>{project.format}</dd>
+          <dd>{item.format}</dd>
         </div>
       </dl>
 
-      <div className="pd-tabs" role="tablist" aria-label="Platform">
-        {PLATFORMS.map((p, i) => (
-          <button
-            key={p.id}
-            ref={(el) => {
-              tabRefs.current[i] = el;
-            }}
-            type="button"
-            role="tab"
-            id={`pd-tab-${p.id}`}
-            aria-selected={platform === p.id}
-            aria-controls="pd-panel"
-            tabIndex={platform === p.id ? 0 : -1}
-            className={platform === p.id ? 'is-active' : undefined}
-            onClick={() => setPlatform(p.id)}
-            onKeyDown={(e) => onTabKey(e, i)}
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
-      <div className="pd-panel" id="pd-panel" role="tabpanel" aria-labelledby={`pd-tab-${platform}`}>
-        {platform === 'web' ? (
-          runId || project.demoUrl ? (
-            <div className="pd-run-row">
-              {runId && (
-                <button
-                  type="button"
-                  className="pd-btn is-primary pd-run"
-                  onClick={(e) => {
-                    const r = e.currentTarget.getBoundingClientRect();
-                    onRun(runId, { x: r.left, y: r.top, w: r.width, h: r.height });
-                  }}
-                >
-                  {copy.runHere}
-                </button>
-              )}
-              {project.demoUrl && (
-                <a className="pd-newtab" href={project.demoUrl} target="_blank" rel="noopener">
-                  {copy.openNewTab}
-                  <Icon name="arrow-up-right" size={14} />
-                </a>
-              )}
-            </div>
-          ) : (
-            <p className="pd-note">{copy.noWebDemo}</p>
-          )
-        ) : (
-          <CopyBlock
-            text={platform === 'windows' ? project.install.windows : project.install.unix}
-            copyLabel={copy.copy}
-            copiedLabel={copy.copied}
-            ariaLabel={copy.copyAria}
-          />
-        )}
-      </div>
+      <details className="pd-disclosure">
+        <summary>{copy.installTitle}</summary>
+        <div className="pd-disclosure-body">
+          <div className="pd-tabs" role="tablist" aria-label={copy.installTitle}>
+            {PLATFORMS.map((p, i) => (
+              <button
+                key={p.id}
+                ref={(el) => {
+                  tabRefs.current[i] = el;
+                }}
+                type="button"
+                role="tab"
+                id={`pd-tab-${p.id}`}
+                aria-selected={platform === p.id}
+                aria-controls="pd-panel"
+                tabIndex={platform === p.id ? 0 : -1}
+                className={platform === p.id ? 'is-active' : undefined}
+                onClick={() => setPlatform(p.id)}
+                onKeyDown={(e) => onTabKey(e, i)}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <div className="pd-panel" id="pd-panel" role="tabpanel" aria-labelledby={`pd-tab-${platform}`}>
+            <CopyBlock
+              text={platform === 'windows' ? project.install.windows : project.install.unix}
+              copyLabel={copy.copy}
+              copiedLabel={copy.copied}
+              ariaLabel={copy.copyAria}
+            />
+          </div>
+        </div>
+      </details>
 
-      <div className="pd-actions">
-        <a className="pd-btn" href={zipUrl(project)}>
-          {copy.downloadZip}
-        </a>
-        <a className="pd-btn" href={repoUrl(project)} target="_blank" rel="noopener">
-          {copy.viewOnGithub}
-          <Icon name="arrow-up-right" size={15} />
-        </a>
-      </div>
-
-      <Readme key={project.id} project={project} />
+      <details className="pd-disclosure">
+        <summary>{copy.readmeTitle}</summary>
+        <div className="pd-disclosure-body">
+          <Readme key={project.id} project={project} />
+        </div>
+      </details>
     </div>
   );
 }

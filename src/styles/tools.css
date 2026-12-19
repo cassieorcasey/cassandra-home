@@ -4830,3 +4830,70 @@
     display: none;
   }
 }
+
+/* Collapsible disclosures for simplified Projects & Chop layouts */
+.pd-disclosure {
+  margin-top: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+.pd-disclosure > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 12px 16px;
+  font: 700 13.5px var(--font-body);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pd-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.pd-disclosure > summary::after {
+  content: '▾';
+  font-size: 13px;
+  opacity: 0.65;
+  transition: transform 180ms ease;
+}
+.pd-disclosure[open] > summary::after {
+  transform: rotate(180deg);
+}
+.pd-disclosure-body {
+  padding: 0 16px 14px;
+}
+
+[data-win='chop'] .chop-advanced {
+  border-top: 1px solid var(--edge);
+  padding-top: 10px;
+}
+[data-win='chop'] .chop-advanced > summary {
+  list-style: none;
+  cursor: pointer;
+  font: 600 13px var(--font-body);
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+[data-win='chop'] .chop-advanced > summary::-webkit-details-marker {
+  display: none;
+}
+[data-win='chop'] .chop-advanced > summary::after {
+  content: '▾';
+  font-size: 12px;
+  opacity: 0.65;
+  transition: transform 180ms ease;
+}
+[data-win='chop'] .chop-advanced[open] > summary::after {
+  transform: rotate(180deg);
+}
+[data-win='chop'] .chop-advanced-body {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+

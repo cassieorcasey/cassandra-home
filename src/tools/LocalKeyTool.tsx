@@ -1,21 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getPresetById } from '../config/catalog';
-import { clampLength, DEFAULTS, LANG_KEY, LENGTH_MAX, LENGTH_MIN, pickLang, STRINGS, validate, type KeyResult, type Lang, type Options } from './localkey';
+import type { HomeLang } from '../lib/homeCopy';
+import { clampLength, DEFAULTS, LENGTH_MAX, LENGTH_MIN, STRINGS, validate, type KeyResult, type Options } from './localkey';
 import { engineStatus, ensureEngine, generateKey, retryEngine, subscribeEngine } from './localkeyEngine';
 import { useReportWorkerStatus } from './workerStatusBus';
 
 const CHIPS = ['lowercase', 'uppercase', 'digits', 'symbols'] as const;
 
-function savedLang(): Lang {
-  try {
-    const l = localStorage.getItem(LANG_KEY);
-    if (l === 'en' || l === 'id') return l;
-  } catch {
-  }
-  return pickLang(navigator.language);
-}
-
-export function LocalKeyTool({ presetId }: { presetId?: string } = {}) {
+export function LocalKeyTool({ lang = 'en', presetId }: { lang?: HomeLang; presetId?: string } = {}) {
   const status = useSyncExternalStore(subscribeEngine, engineStatus);
   useReportWorkerStatus('localkey', status, retryEngine);
   const [opts, setOpts] = useState<Options>(() => {
@@ -34,15 +26,7 @@ export function LocalKeyTool({ presetId }: { presetId?: string } = {}) {
   const [nonce, setNonce] = useState(0);
   const [out, setOut] = useState<{ result: KeyResult | null; failed: boolean }>({ result: null, failed: false });
   const [copied, setCopied] = useState(false);
-  const [lang, setLangState] = useState(savedLang);
   const t = STRINGS[lang];
-  const setLang = (l: Lang) => {
-    setLangState(l);
-    try {
-      localStorage.setItem(LANG_KEY, l);
-    } catch {
-    }
-  };
   const latest = useRef(0);
 
   useEffect(() => ensureEngine(), []);
@@ -59,8 +43,8 @@ export function LocalKeyTool({ presetId }: { presetId?: string } = {}) {
 
   useEffect(() => {
     if (!copied) return;
-    const t = window.setTimeout(() => setCopied(false), 1500);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(timer);
   }, [copied]);
 
   const set = <K extends keyof Options>(k: K, v: Options[K]) => setOpts((o) => ({ ...o, [k]: v }));
@@ -95,19 +79,12 @@ export function LocalKeyTool({ presetId }: { presetId?: string } = {}) {
           <span className="lk-label" id="lk-out-label">
             {t.password}
           </span>
-          <div className="lk-lang" role="group" aria-label="Bahasa">
-            {(['en', 'id'] as const).map((l) => (
-              <button key={l} type="button" aria-pressed={lang === l} lang={l} onClick={() => setLang(l)}>
-                {l.toUpperCase()}
-              </button>
-            ))}
-          </div>
         </div>
         <div className={status === 'loading' && !invalid ? 'lk-out is-loading' : 'lk-out'}>
           <output className="lk-value" aria-labelledby="lk-out-label" aria-live="polite">
             {value}
           </output>
-          <button type="button" className="lk-copy" onClick={copy} disabled={!ok} data-copied={copied || undefined} aria-label={copied ? 'Tersalin' : 'Salin password'} title={copied ? t.copied : t.copy}>
+          <button type="button" className="lk-copy" onClick={copy} disabled={!ok} data-copied={copied || undefined} aria-label={copied ? t.copied : t.copy} title={copied ? t.copied : t.copy}>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
               {copied ? (
                 <path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -154,7 +131,7 @@ export function LocalKeyTool({ presetId }: { presetId?: string } = {}) {
             min={LENGTH_MIN}
             max={LENGTH_MAX}
             value={lenText}
-            aria-label="Panjang password"
+            aria-label={t.length}
             onChange={(e) => setLenText(e.target.value)}
             onBlur={() => setLength(parseInt(lenText, 10))}
             onKeyDown={(e) => {

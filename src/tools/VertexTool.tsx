@@ -1,5 +1,6 @@
 import { getPresetById } from '../config/catalog';
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react';
+import type { HomeLang } from '../lib/homeCopy';
 import { useReportWorkerStatus } from './workerStatusBus';
 import {
   buildDecisionInsight,
@@ -64,14 +65,165 @@ function fmtPercent(prob: number, digits = 2): string {
   return `${(prob * 100).toFixed(digits)}%`;
 }
 
-function quotaRelationText(quota: number, capacity: number): string {
+function quotaRelationText(quota: number, capacity: number, lang: HomeLang): string {
+  if (lang === 'id') {
+    if (quota === 0) return `Tanpa penjualan · kapasitas ${capacity}`;
+    const diff = quota - capacity;
+    if (diff === 0) return `Pas kapasitas (${capacity} kursi)`;
+    if (diff > 0) return `+${diff} tiket di atas kapasitas (${capacity})`;
+    return `${Math.abs(diff)} tiket di bawah kapasitas (${capacity})`;
+  }
   if (quota === 0) return `No ticket sales · capacity ${capacity}`;
   const diff = quota - capacity;
   if (diff === 0) return `At capacity (${capacity} seats)`;
-  if (diff > 0) return `${diff} ${diff === 1 ? 'ticket' : 'tickets'} above capacity (${capacity})`;
-  const under = Math.abs(diff);
-  return `${under} ${under === 1 ? 'ticket' : 'tickets'} below capacity (${capacity})`;
+  if (diff > 0) return `+${diff} above capacity (${capacity})`;
+  return `${Math.abs(diff)} below capacity (${capacity})`;
 }
+
+const COPY = {
+  en: {
+    intro: (limit: string) => `Adjust ticket price and quota to maximize profit while keeping bump risk ≤ ${limit}.`,
+    prevResult: 'Previous result',
+    staleBanner: (price: number, quota: number) => `Showing valid policy $${price}, quota ${quota} until input is fixed.`,
+    kpiAria: 'Key metrics',
+    profitLabel: 'Expected profit',
+    profitNoSales: 'Fixed cost only',
+    profitSub: 'After seat & bump costs',
+    riskLabel: 'Bump risk',
+    safe: 'Safe',
+    tooRisky: 'Too risky',
+    riskSub: (limit: string, stress: boolean) => `Limit ≤ ${limit} · ${stress ? '93% high' : '88% normal'}`,
+    seatsLabel: 'Seats filled',
+    seatsUnit: (cap: number) => `/ ${cap} seats`,
+    seatsSub: (sold: string, bumped: string) => `Sold ${sold} · Bumped ${bumped}`,
+    chartTitle: 'Profit by ticket price',
+    chartMeta: (quota: number, cap: number) => `Quota ${quota} · Capacity ${cap} seats`,
+    calculating: 'Calculating…',
+    scoreJ: 'Score J',
+    profitLegend: 'Profit',
+    riskLegend: (limit: string) => `Risk > ${limit}`,
+    priceWord: 'Price',
+    profitWord: 'Profit',
+    riskWord: 'Bump risk',
+    optSameQuota: (price: number, profit: string) => `Best at this quota: $${price} (${profit}).`,
+    optOverall: (price: number, quota: number) => `Best overall: $${price} at quota ${quota}.`,
+    searchingOpt: 'Finding best price and quota…',
+    controlsAria: 'Price and quota controls',
+    priceLabel: 'Ticket price ($)',
+    priceSliderAria: 'Ticket price slider',
+    priceHint: (min: number, max: number, step: number) => `$${min}–$${max} (step $${step})`,
+    quotaLabel: 'Sales quota',
+    quotaSliderAria: 'Sales quota slider',
+    stressTitle: 'Guard high show-up (93%)',
+    stressSub: (limit: string) => `Keep bump risk ≤ ${limit} under high turnout`,
+    negNotice: (profit: string) => `Best estimated profit is negative (${profit}).`,
+    atOptimal: 'At Optimal',
+    findOptimal: 'Find Optimal',
+    undo: 'Undo',
+    modelAria: 'Model and math details',
+    modelTitle: 'Model & Math',
+    modelSummary: 'Comparison table & assumptions',
+    compareTitle: 'Policy comparison',
+    activeRule: (stress: boolean, limit: string) =>
+      stress ? `Rule: 88% & 93% ≤ ${limit}` : `Rule: 88% ≤ ${limit}`,
+    insightTag: 'Insight',
+    insightEvaluating: 'Evaluating price and quota options…',
+    currentPolicy: 'Current',
+    bestFound: 'Optimal',
+    noOverbooking: 'No overbooking',
+    noSalesTag: 'No sales',
+    colPolicy: 'Policy',
+    colPrice: 'Price',
+    colQuota: 'Quota',
+    colProfit: 'Profit',
+    colScore: 'Score J',
+    colBaseRisk: 'Base risk (88%)',
+    colStressRisk: 'Stress risk (93%)',
+    colStatus: 'Status',
+    vsNoOb: 'vs no-OB',
+    assumptionsTitle: 'Assumptions',
+    demandLabel: 'Demand',
+    costsLabel: 'Costs & penalties (USD)',
+    attendanceLabel: 'Attendance & quota',
+    riskPrefLabel: 'Risk limit',
+    calcDetailsTitle: 'Calculation details',
+    dispersionLabel: 'Dispersion',
+    salesConvLabel: 'Sales model',
+    riskVerifLabel: 'Verification',
+    simSolverLabel: 'Simulation',
+  },
+  id: {
+    intro: (limit: string) => `Atur harga tiket dan kuota agar laba maksimal dengan risiko penuh ≤ ${limit}.`,
+    prevResult: 'Hasil sebelumnya',
+    staleBanner: (price: number, quota: number) => `Menampilkan kebijakan valid $${price}, kuota ${quota} sampai input diperbaiki.`,
+    kpiAria: 'Ringkasan metrik',
+    profitLabel: 'Estimasi laba',
+    profitNoSales: 'Biaya tetap saja',
+    profitSub: 'Setelah biaya kursi & kompensasi',
+    riskLabel: 'Risiko penuh',
+    safe: 'Aman',
+    tooRisky: 'Terlalu berisiko',
+    riskSub: (limit: string, stress: boolean) => `Batas ≤ ${limit} · ${stress ? '93% ramai' : '88% normal'}`,
+    seatsLabel: 'Kursi terisi',
+    seatsUnit: (cap: number) => `/ ${cap} kursi`,
+    seatsSub: (sold: string, bumped: string) => `Terjual ${sold} · Kelebihan ${bumped}`,
+    chartTitle: 'Laba berdasarkan harga tiket',
+    chartMeta: (quota: number, cap: number) => `Kuota ${quota} · Kapasitas ${cap} kursi`,
+    calculating: 'Menghitung…',
+    scoreJ: 'Skor J',
+    profitLegend: 'Laba',
+    riskLegend: (limit: string) => `Risiko > ${limit}`,
+    priceWord: 'Harga',
+    profitWord: 'Laba',
+    riskWord: 'Risiko penuh',
+    optSameQuota: (price: number, profit: string) => `Terbaik di kuota ini: $${price} (${profit}).`,
+    optOverall: (price: number, quota: number) => `Terbaik keseluruhan: $${price} di kuota ${quota}.`,
+    searchingOpt: 'Mencari harga dan kuota terbaik…',
+    controlsAria: 'Pengaturan harga dan kuota',
+    priceLabel: 'Harga tiket ($)',
+    priceSliderAria: 'Penggeser harga tiket',
+    priceHint: (min: number, max: number, step: number) => `$${min}–$${max} (kelipatan $${step})`,
+    quotaLabel: 'Kuota jual',
+    quotaSliderAria: 'Penggeser kuota jual',
+    stressTitle: 'Jaga saat hadir tinggi (93%)',
+    stressSub: (limit: string) => `Jaga risiko penuh ≤ ${limit} saat ramai`,
+    negNotice: (profit: string) => `Estimasi laba terbaik masih negatif (${profit}).`,
+    atOptimal: 'Sudah Optimal',
+    findOptimal: 'Cari Optimal',
+    undo: 'Urungkan',
+    modelAria: 'Detail model dan hitungan',
+    modelTitle: 'Model & Hitungan',
+    modelSummary: 'Tabel perbandingan & asumsi',
+    compareTitle: 'Perbandingan kebijakan',
+    activeRule: (stress: boolean, limit: string) =>
+      stress ? `Aturan: 88% & 93% ≤ ${limit}` : `Aturan: 88% ≤ ${limit}`,
+    insightTag: 'Ringkasan',
+    insightEvaluating: 'Menghitung kombinasi harga dan kuota…',
+    currentPolicy: 'Saat ini',
+    bestFound: 'Optimal',
+    noOverbooking: 'Tanpa overbooking',
+    noSalesTag: 'Tanpa jual',
+    colPolicy: 'Kebijakan',
+    colPrice: 'Harga',
+    colQuota: 'Kuota',
+    colProfit: 'Laba',
+    colScore: 'Skor J',
+    colBaseRisk: 'Risiko normal (88%)',
+    colStressRisk: 'Risiko ramai (93%)',
+    colStatus: 'Status',
+    vsNoOb: 'vs tanpa OB',
+    assumptionsTitle: 'Asumsi',
+    demandLabel: 'Permintaan',
+    costsLabel: 'Biaya & penalti (USD)',
+    attendanceLabel: 'Kehadiran & kuota',
+    riskPrefLabel: 'Batas risiko',
+    calcDetailsTitle: 'Detail perhitungan',
+    dispersionLabel: 'Sebaran',
+    salesConvLabel: 'Model penjualan',
+    riskVerifLabel: 'Verifikasi',
+    simSolverLabel: 'Simulasi',
+  },
+} as const;
 
 interface RiskInterval {
   readonly x0: number;
@@ -117,7 +269,8 @@ const PAD = { top: 18, right: 18, bottom: 34, left: 60 } as const;
 const PLOT_W = CHART_W - PAD.left - PAD.right;
 const PLOT_H = CHART_H - PAD.top - PAD.bottom;
 
-export function VertexTool({ presetId }: { presetId?: string } = {}) {
+export function VertexTool({ lang = 'en', presetId }: { lang?: HomeLang; presetId?: string } = {}) {
+  const copy = COPY[lang];
   useReportWorkerStatus('vertex', 'ready');
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const hatchId = `vx-hatch-${uid}`;
@@ -379,17 +532,6 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
     setAnnouncement(`Restored previous manual policy: price ${prev.price}, quota ${prev.quota}.`);
   };
 
-  const handleReset = () => {
-    setUndoDecision(null);
-    setEnforceStress(false);
-    setPriceText(String(PRESET_DECISION.price));
-    setQuotaText(String(PRESET_DECISION.quota));
-    commitValidDecision({ ...PRESET_DECISION }, false);
-    setAnnouncement(
-      `Reset to preset policy: price ${PRESET_DECISION.price}, quota ${PRESET_DECISION.quota}, base risk mode.`,
-    );
-  };
-
   const currentFeasible = isDecisionFeasible(activeEval, riskMode, 'verified');
   const empiricalFeasible = isDecisionFeasible(activeEval, riskMode, 'empirical');
   const exactFeasible = isDecisionFeasible(activeEval, riskMode, 'exact');
@@ -503,13 +645,13 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
   const bestOnSameQuota = !!optResult && optResult.best.quota === validDecision.quota;
 
   const decisionInsightText = useMemo(() => {
-    if (!optResult) return 'Evaluating candidate grid across price and quota policies…';
+    if (!optResult) return copy.insightEvaluating;
     if (!matchesOptimal) {
       return buildDecisionInsight(
         activeEval,
         optResult.best,
-        'Current',
-        'Best found',
+        copy.currentPolicy,
+        copy.bestFound,
         riskMode,
         context.samples.count,
       );
@@ -517,12 +659,12 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
     return buildDecisionInsight(
       optResult.withoutOverbooking,
       optResult.best,
-      'No overbooking',
-      'Best found',
+      copy.noOverbooking,
+      copy.bestFound,
       riskMode,
       context.samples.count,
     );
-  }, [activeEval, context.samples.count, matchesOptimal, optResult, riskMode]);
+  }, [activeEval, context.samples.count, copy, matchesOptimal, optResult, riskMode]);
 
   const chartSummaryText = useMemo(() => {
     const bandCount = chartGeom.riskBands.length;
@@ -541,18 +683,18 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
   }[] = [
     {
       id: 'current',
-      label: 'Current',
-      note: validation.hasError ? 'Previous result' : undefined,
+      label: copy.currentPolicy,
+      note: validation.hasError ? copy.prevResult : undefined,
       evalData: activeEval,
     },
     {
       id: 'best',
-      label: 'Best found',
+      label: copy.bestFound,
       evalData: optResult ? optResult.best : null,
     },
     {
       id: 'no-ob',
-      label: 'No overbooking',
+      label: copy.noOverbooking,
       evalData: optResult ? optResult.withoutOverbooking : null,
     },
   ];
@@ -570,49 +712,42 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
 
   return (
     <div ref={rootRef} className="vertex-scroll">
-      <div className="vertex" lang="en">
+      <div className="vertex" lang={lang}>
         <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
           {announcement}
         </div>
 
-        <p className="vertex-intro">
-          Find the ticket price and overbooking limit that maximize profit while keeping bump risk under {riskLimitPct}.
-        </p>
+        <p className="vertex-intro">{copy.intro(riskLimitPct)}</p>
 
         {validation.hasError && (
           <div className="vertex-stale-banner" role="status">
-            <span className="vertex-badge is-warn">Previous result</span>
-            <span>
-              Showing metrics for valid policy <b>${validDecision.price}</b>, quota <b>{validDecision.quota}</b> until
-              input errors are resolved.
-            </span>
+            <span className="vertex-badge is-warn">{copy.prevResult}</span>
+            <span>{copy.staleBanner(validDecision.price, validDecision.quota)}</span>
           </div>
         )}
 
-        <section className="vertex-kpis" aria-label="Policy key performance indicators">
+        <section className="vertex-kpis" aria-label={copy.kpiAria}>
           <article className="vertex-kpi">
             <div className="vertex-kpi-head">
-              <span className="vertex-kpi-label">Expected profit</span>
-              {validation.hasError && <span className="vertex-mini-tag">Previous result</span>}
+              <span className="vertex-kpi-label">{copy.profitLabel}</span>
+              {validation.hasError && <span className="vertex-mini-tag">{copy.prevResult}</span>}
             </div>
             <strong className="vertex-kpi-value">{fmtMoney(activeEval.expectedProfit)}</strong>
             <span className="vertex-kpi-sub">
-              {activeEval.quota === 0 ? 'No ticket sales (fixed cost only)' : 'After seat & bump costs'}
+              {activeEval.quota === 0 ? copy.profitNoSales : copy.profitSub}
             </span>
           </article>
 
           <article className="vertex-kpi">
             <div className="vertex-kpi-head">
-              <span className="vertex-kpi-label">Bump risk</span>
+              <span className="vertex-kpi-label">{copy.riskLabel}</span>
               <span className={currentFeasible ? 'vertex-badge is-ok' : 'vertex-badge is-over'}>
                 <span aria-hidden>{currentFeasible ? '✓' : '!'}</span>
-                {currentFeasible ? 'Safe' : 'Too risky'}
+                {currentFeasible ? copy.safe : copy.tooRisky}
               </span>
             </div>
             <strong className="vertex-kpi-value">{fmtPercent(bindingExactRisk)}</strong>
-            <span className="vertex-kpi-sub">
-              Limit ≤ {riskLimitPct} · {enforceStress ? '93% high show-up' : '88% normal show-up'}
-            </span>
+            <span className="vertex-kpi-sub">{copy.riskSub(riskLimitPct, enforceStress)}</span>
             {riskDisagrees && (
               <span className="vertex-disagree" role="note">
                 ! Sim ({fmtPercent(bindingEstRisk, 3)}) vs exact ({fmtPercent(bindingExactRisk, 3)})
@@ -622,14 +757,14 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
 
           <article className="vertex-kpi">
             <div className="vertex-kpi-head">
-              <span className="vertex-kpi-label">Seats filled</span>
+              <span className="vertex-kpi-label">{copy.seatsLabel}</span>
               <span className="vertex-mini-tag">{occupancyPct}%</span>
             </div>
             <strong className="vertex-kpi-value">
-              {activeEval.expectedOccupied.toFixed(1)} <span className="vertex-kpi-unit">/ {input.capacity} seats</span>
+              {activeEval.expectedOccupied.toFixed(1)} <span className="vertex-kpi-unit">{copy.seatsUnit(input.capacity)}</span>
             </strong>
             <span className="vertex-kpi-sub">
-              Sold {activeEval.expectedSales.toFixed(1)} · Avg bumped {activeEval.expectedOverflow.toFixed(2)}
+              {copy.seatsSub(activeEval.expectedSales.toFixed(1), activeEval.expectedOverflow.toFixed(2))}
             </span>
           </article>
         </section>
@@ -639,22 +774,22 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
             <div className="vertex-chart-head">
               <div>
                 <h3 id={`vx-chart-title-${uid}`} className="vertex-section-title">
-                  Profit by ticket price
+                  {copy.chartTitle}
                 </h3>
                 <p className="vertex-chart-meta">
-                  Quota <b>{validDecision.quota}</b> · Capacity <b>{input.capacity}</b> seats
-                  {isBusy ? <span className="vertex-calculating"> · Calculating…</span> : null}
+                  {copy.chartMeta(validDecision.quota, input.capacity)}
+                  {isBusy ? <span className="vertex-calculating"> · {copy.calculating}</span> : null}
                 </p>
               </div>
               <div className="vertex-legend" aria-hidden>
                 <span className="vertex-legend-item">
-                  <i className="vertex-swatch is-solid" /> Score J
+                  <i className="vertex-swatch is-solid" /> {copy.scoreJ}
                 </span>
                 <span className="vertex-legend-item">
-                  <i className="vertex-swatch is-dashed" /> Expected profit
+                  <i className="vertex-swatch is-dashed" /> {copy.profitLegend}
                 </span>
                 <span className="vertex-legend-item">
-                  <i className="vertex-swatch is-hatch" /> Risk &gt; {riskLimitPct}
+                  <i className="vertex-swatch is-hatch" /> {copy.riskLegend(riskLimitPct)}
                 </span>
               </div>
             </div>
@@ -667,7 +802,7 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
                 viewBox={`0 0 ${CHART_W} ${CHART_H}`}
                 role="group"
                 tabIndex={0}
-                aria-label={`Interactive Profit by price curve at quota ${validDecision.quota}. Use Left and Right arrow keys to adjust ticket price, or Enter to toggle active readout.`}
+                aria-label={copy.chartTitle}
                 onFocus={() => setTooltipPinned(true)}
                 onBlur={() => setTooltipPinned(false)}
                 onKeyDown={(e) => {
@@ -813,41 +948,32 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
 
               <div className={tooltipPinned ? 'vertex-readout is-pinned' : 'vertex-readout'}>
                 <span>
-                  Price <b>${validDecision.price}</b>
+                  {copy.priceWord} <b>${validDecision.price}</b>
                 </span>
                 <span>
-                  Profit <b>{fmtMoney(activeEval.expectedProfit)}</b>
+                  {copy.profitWord} <b>{fmtMoney(activeEval.expectedProfit)}</b>
                 </span>
                 <span>
-                  Bump risk <b>{fmtPercent(bindingExactRisk)}</b>
+                  {copy.riskWord} <b>{fmtPercent(bindingExactRisk)}</b>
                 </span>
               </div>
             </div>
 
             <p className="vertex-chart-foot">
-              {optResult ? (
-                bestOnSameQuota ? (
-                  <>
-                    Optimal on this quota: <b>${optResult.best.price}</b> ({fmtMoney(optResult.best.expectedProfit)}).
-                  </>
-                ) : (
-                  <>
-                    Optimal overall: <b>${optResult.best.price}</b> at quota <b>{optResult.best.quota}</b> — press{' '}
-                    <b>Find Optimal</b>.
-                  </>
-                )
-              ) : (
-                <>Searching for optimal price and quota…</>
-              )}
+              {optResult
+                ? bestOnSameQuota
+                  ? copy.optSameQuota(optResult.best.price, fmtMoney(optResult.best.expectedProfit))
+                  : copy.optOverall(optResult.best.price, optResult.best.quota)
+                : copy.searchingOpt}
             </p>
           </section>
 
-          <aside className="vertex-controls" aria-label="Pricing and overbooking controls">
+          <aside className="vertex-controls" aria-label={copy.controlsAria}>
             <div className="vertex-fields-grid">
               <div className="vertex-field">
                 <div className="vertex-field-head">
                   <label className="vertex-label" htmlFor={`vx-price-${uid}`}>
-                    Ticket price ($)
+                    {copy.priceLabel}
                   </label>
                   <input
                     ref={priceInputRef}
@@ -867,7 +993,7 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
                 <input
                   className="vertex-range"
                   type="range"
-                  aria-label="Ticket price slider"
+                  aria-label={copy.priceSliderAria}
                   min={input.minPrice}
                   max={input.maxPrice}
                   step={input.priceStep}
@@ -882,7 +1008,7 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
                   </p>
                 ) : (
                   <p id={`vx-price-hint-${uid}`} className="vertex-field-hint">
-                    Range ${input.minPrice} to ${input.maxPrice} (step ${input.priceStep})
+                    {copy.priceHint(input.minPrice, input.maxPrice, input.priceStep)}
                   </p>
                 )}
               </div>
@@ -890,7 +1016,7 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
               <div className="vertex-field">
                 <div className="vertex-field-head">
                   <label className="vertex-label" htmlFor={`vx-quota-${uid}`}>
-                    Sales quota
+                    {copy.quotaLabel}
                   </label>
                   <input
                     id={`vx-quota-${uid}`}
@@ -909,7 +1035,7 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
                 <input
                   className="vertex-range"
                   type="range"
-                  aria-label="Sales quota slider"
+                  aria-label={copy.quotaSliderAria}
                   min={0}
                   max={maxQuota}
                   step={1}
@@ -924,7 +1050,7 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
                   </p>
                 ) : (
                   <p id={`vx-quota-hint-${uid}`} className="vertex-field-hint">
-                    {quotaRelationText(validDecision.quota, input.capacity)}
+                    {quotaRelationText(validDecision.quota, input.capacity, lang)}
                   </p>
                 )}
               </div>
@@ -938,16 +1064,14 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
               />
               <span className="vertex-switch-track" aria-hidden />
               <span className="vertex-switch-copy">
-                <span className="vertex-switch-title">Guard high show-up (93%)</span>
-                <span className="vertex-switch-sub">
-                  Keep bump risk ≤ {riskLimitPct} under stress
-                </span>
+                <span className="vertex-switch-title">{copy.stressTitle}</span>
+                <span className="vertex-switch-sub">{copy.stressSub(riskLimitPct)}</span>
               </span>
             </label>
 
             {optResult?.status === 'negative-profit' && (
               <p className="vertex-neg-notice" role="status">
-                Best estimated profit is negative ({fmtMoney(optResult.best.expectedProfit)}).
+                {copy.negNotice(fmtMoney(optResult.best.expectedProfit))}
               </p>
             )}
 
@@ -958,26 +1082,22 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
                 disabled={!canSnap}
                 onClick={handleSnapToOptimal}
               >
-                {!optAligned ? 'Calculating…' : matchesOptimal ? 'At Optimal Policy' : 'Find Optimal'}
+                {!optAligned ? copy.calculating : matchesOptimal ? copy.atOptimal : copy.findOptimal}
               </button>
-              <div className="vertex-actions-row">
+              {undoDecision !== null && (
                 <button
                   type="button"
                   className="vertex-btn"
-                  disabled={undoDecision === null}
                   onClick={handleUndo}
                 >
-                  Undo
+                  {copy.undo}
                 </button>
-                <button type="button" className="vertex-btn" onClick={handleReset}>
-                  Reset
-                </button>
-              </div>
+              )}
             </div>
           </aside>
         </div>
 
-        <section className="vertex-accordions" aria-label="Model and math details">
+        <section className="vertex-accordions" aria-label={copy.modelAria}>
           <div className="vertex-acc">
             <button
               type="button"
@@ -986,10 +1106,8 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
               aria-controls={`vx-model-${uid}`}
               onClick={() => setModelOpen((v) => !v)}
             >
-              <span>Model &amp; Math</span>
-              <span className="vertex-acc-summary">
-                Policy table · M = {context.samples.count.toLocaleString('en-US')} CRN · Exact Normal-Binomial
-              </span>
+              <span>{copy.modelTitle}</span>
+              <span className="vertex-acc-summary">{copy.modelSummary}</span>
               <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden className="vertex-acc-chev">
                 <path
                   d="m6 9 6 6 6-6"
@@ -1006,15 +1124,13 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
               <div className="vertex-model-group">
                 <div className="vertex-compare-head">
                   <h3 id={`vx-cmp-title-${uid}`} className="vertex-model-heading">
-                    Policy comparison
+                    {copy.compareTitle}
                   </h3>
-                  <span className="vertex-compare-mode">
-                    Active rule: {enforceStress ? `Base 88% & Stress 93% ≤ ${riskLimitPct}` : `Base 88% ≤ ${riskLimitPct}`}
-                  </span>
+                  <span className="vertex-compare-mode">{copy.activeRule(enforceStress, riskLimitPct)}</span>
                 </div>
 
                 <p className="vertex-insight">
-                  <span className="vertex-insight-tag">Decision insight</span>
+                  <span className="vertex-insight-tag">{copy.insightTag}</span>
                   <span>{decisionInsightText}</span>
                 </p>
 
@@ -1022,14 +1138,14 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
                   <table className="vertex-table">
                     <thead>
                       <tr>
-                        <th scope="col">Policy</th>
-                        <th scope="col">Price</th>
-                        <th scope="col">Quota</th>
-                        <th scope="col">Expected profit</th>
-                        <th scope="col">Score J</th>
-                        <th scope="col">Base risk (88%)</th>
-                        <th scope="col">Stress risk (93%)</th>
-                        <th scope="col">Status</th>
+                        <th scope="col">{copy.colPolicy}</th>
+                        <th scope="col">{copy.colPrice}</th>
+                        <th scope="col">{copy.colQuota}</th>
+                        <th scope="col">{copy.colProfit}</th>
+                        <th scope="col">{copy.colScore}</th>
+                        <th scope="col">{copy.colBaseRisk}</th>
+                        <th scope="col">{copy.colStressRisk}</th>
+                        <th scope="col">{copy.colStatus}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1038,11 +1154,11 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
                         if (!ev) {
                           return (
                             <tr key={row.id} className="vertex-policy-row">
-                              <th scope="row" data-label="Policy">
+                              <th scope="row" data-label={copy.colPolicy}>
                                 <span className="vertex-policy-name">{row.label}</span>
                               </th>
                               <td colSpan={7} className="vertex-policy-loading">
-                                Calculating…
+                                {copy.calculating}
                               </td>
                             </tr>
                           );
@@ -1052,25 +1168,25 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
                           baselineProfit !== null && row.id !== 'no-ob' ? ev.expectedProfit - baselineProfit : null;
                         return (
                           <tr key={row.id} className={`vertex-policy-row is-${row.id}`}>
-                            <th scope="row" data-label="Policy">
+                            <th scope="row" data-label={copy.colPolicy}>
                               <span className="vertex-policy-name">{row.label}</span>
                               {row.note && <span className="vertex-mini-tag">{row.note}</span>}
-                              {ev.quota === 0 && <span className="vertex-mini-tag">No ticket sales</span>}
+                              {ev.quota === 0 && <span className="vertex-mini-tag">{copy.noSalesTag}</span>}
                             </th>
-                            <td data-label="Price">${ev.price}</td>
-                            <td data-label="Quota">{ev.quota}</td>
-                            <td data-label="Expected profit">
+                            <td data-label={copy.colPrice}>${ev.price}</td>
+                            <td data-label={copy.colQuota}>{ev.quota}</td>
+                            <td data-label={copy.colProfit}>
                               <span>{fmtMoney(ev.expectedProfit)}</span>
                               {profitDelta !== null && (
-                                <span className="vertex-delta"> ({fmtSignedDelta(profitDelta)} vs no-OB)</span>
+                                <span className="vertex-delta"> ({fmtSignedDelta(profitDelta)} {copy.vsNoOb})</span>
                               )}
                             </td>
-                            <td data-label="Score J">{fmtMoney(ev.scoreJ)}</td>
-                            <td data-label="Base risk (88%)">
+                            <td data-label={copy.colScore}>{fmtMoney(ev.scoreJ)}</td>
+                            <td data-label={copy.colBaseRisk}>
                               {fmtPercent(ev.baseExactRisk)}{' '}
                               <span className="vertex-cell-muted">(sim {fmtPercent(ev.baseRisk)})</span>
                             </td>
-                            <td data-label="Stress risk (93%)">
+                            <td data-label={copy.colStressRisk}>
                               {ev.stressExactRisk !== null && ev.stressRisk !== null ? (
                                 <>
                                   {fmtPercent(ev.stressExactRisk)}{' '}
@@ -1080,10 +1196,10 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
                                 '—'
                               )}
                             </td>
-                            <td data-label="Status">
+                            <td data-label={copy.colStatus}>
                               <span className={ok ? 'vertex-badge is-ok' : 'vertex-badge is-over'}>
                                 <span aria-hidden>{ok ? '✓' : '!'}</span>
-                                {ok ? 'Safe' : 'Too risky'}
+                                {ok ? copy.safe : copy.tooRisky}
                               </span>
                             </td>
                           </tr>
@@ -1095,78 +1211,58 @@ export function VertexTool({ presetId }: { presetId?: string } = {}) {
               </div>
 
               <div className="vertex-model-group">
-                <h3 className="vertex-model-heading">Assumptions</h3>
+                <h3 className="vertex-model-heading">{copy.assumptionsTitle}</h3>
                 <dl className="vertex-dl">
                   <div>
-                    <dt>Demand</dt>
+                    <dt>{copy.demandLabel}</dt>
                     <dd>
-                      D = max(0, {input.demandIntercept} − {input.priceSensitivity}p + {input.demandStdDev}z); price $
-                      {input.minPrice}–${input.maxPrice} (step ${input.priceStep})
+                      D = max(0, {input.demandIntercept} − {input.priceSensitivity}p + {input.demandStdDev}z); ${input.minPrice}–${input.maxPrice} (step ${input.priceStep})
                     </dd>
                   </div>
                   <div>
-                    <dt>Costs &amp; penalties (USD)</dt>
+                    <dt>{copy.costsLabel}</dt>
                     <dd>
-                      Variable c = ${input.variableCost}, fixed F = ${input.fixedCost.toLocaleString('en-US')}, overflow
-                      b = ${input.overflowCost}, quadratic γ = ${input.quadraticPenalty}
+                      c = ${input.variableCost}, F = ${input.fixedCost.toLocaleString('en-US')}, b = ${input.overflowCost}, γ = ${input.quadraticPenalty}
                     </dd>
                   </div>
                   <div>
-                    <dt>Attendance &amp; quota</dt>
+                    <dt>{copy.attendanceLabel}</dt>
                     <dd>
-                      Capacity K = {input.capacity}, max overbooking {(input.maxOverbookingRate * 100).toFixed(0)}% (Q ≤{' '}
-                      {maxQuota}), base θ = {(input.showUpRate * 100).toFixed(0)}%, stress θ ={' '}
-                      {((input.stressShowUpRate ?? input.showUpRate) * 100).toFixed(0)}%
+                      K = {input.capacity}, max {(input.maxOverbookingRate * 100).toFixed(0)}% (Q ≤ {maxQuota}), θ = {(input.showUpRate * 100).toFixed(0)}% / {((input.stressShowUpRate ?? input.showUpRate) * 100).toFixed(0)}%
                     </dd>
                   </div>
                   <div>
-                    <dt>Risk preference</dt>
+                    <dt>{copy.riskPrefLabel}</dt>
                     <dd>
-                      Overflow limit αrisk = {riskLimitPct}, risk aversion λ = {input.riskAversion}
+                      α = {riskLimitPct}, λ = {input.riskAversion}
                     </dd>
                   </div>
                 </dl>
               </div>
 
               <div className="vertex-model-group">
-                <h3 className="vertex-model-heading">Calculation details</h3>
+                <h3 className="vertex-model-heading">{copy.calcDetailsTitle}</h3>
                 <dl className="vertex-dl">
                   <div>
-                    <dt>Active dispersion</dt>
+                    <dt>{copy.dispersionLabel}</dt>
                     <dd>
-                      Score J = {fmtMoney(activeEval.scoreJ)} · Profit std dev σΠ = {fmtMoney(activeEval.profitStdDev)}{' '}
-                      · E[S] = {activeEval.expectedSales.toFixed(2)} (trials E[⌊S⌋] ={' '}
-                      {activeEval.expectedAttendanceTrials.toFixed(2)}) · E[O] = {activeEval.expectedOverflow.toFixed(3)}
+                      J = {fmtMoney(activeEval.scoreJ)} · σ = {fmtMoney(activeEval.profitStdDev)} · E[S] = {activeEval.expectedSales.toFixed(2)} · E[O] = {activeEval.expectedOverflow.toFixed(3)}
                     </dd>
                   </div>
                   <div>
-                    <dt>Sales convention</dt>
+                    <dt>{copy.salesConvLabel}</dt>
+                    <dd>{input.salesConvention}</dd>
+                  </div>
+                  <div>
+                    <dt>{copy.riskVerifLabel}</dt>
                     <dd>
-                      {input.salesConvention} — continuous revenue p × min(D, Q), integer binomial attendance trials
-                      ⌊min(D, Q)⌋
+                      CRN {bindingIncidents.toLocaleString('en-US')}/{context.samples.count.toLocaleString('en-US')} · Normal-Binomial
                     </dd>
                   </div>
                   <div>
-                    <dt>Risk verification</dt>
+                    <dt>{copy.simSolverLabel}</dt>
                     <dd>
-                      Two-layer filter: empirical CRN ({bindingIncidents.toLocaleString('en-US')}/
-                      {context.samples.count.toLocaleString('en-US')} active · {activeEval.baseIncidents}/
-                      {context.samples.count} base
-                      {activeEval.stressIncidents !== null
-                        ? `, ${activeEval.stressIncidents}/${context.samples.count} stress`
-                        : ''}
-                      ) verified against exact Normal-Binomial tail
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Simulation &amp; solver</dt>
-                    <dd>
-                      M = {context.samples.count.toLocaleString('en-US')} · Seed {session.seed} · {PRNG_ALGORITHM} ·
-                      25×25 coarse + 3×3 local (
-                      {optResult
-                        ? `${optResult.evaluatedCount} unique pairs evaluated, ${optResult.feasibleCount} verified feasible`
-                        : 'evaluating…'}
-                      ) · Engine v{VERTEX_ENGINE_VERSION}
+                      M = {context.samples.count.toLocaleString('en-US')} · Seed {session.seed} · {PRNG_ALGORITHM} · v{VERTEX_ENGINE_VERSION}
                     </dd>
                   </div>
                 </dl>

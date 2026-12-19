@@ -197,6 +197,8 @@ export function noteMarkdownParts(markdown: string): { front: string; body: stri
 }
 
 export const BRANCH_HINT = '## Nama = cabang baru · baris di bawahnya = isinya · 2 spasi = anak';
+export const branchHint = (lang: 'en' | 'id' = 'id') =>
+  lang === 'en' ? '## Name = new branch · lines below = items · 2 spaces = child' : BRANCH_HINT;
 
 export interface MindNode {
   text: string;
@@ -235,20 +237,24 @@ export function parseMindmap(markdown: string): MindSection[] | null {
   return sections.length ? sections : null;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const STAMP_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 
-export function relativeTime(ts: string, now: Date): string {
+export function relativeTime(ts: string, now: Date, lang: 'en' | 'id' = 'id'): string {
   const m = STAMP_RE.exec(ts);
   if (!m) return '';
   const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
   const mins = Math.floor((now.getTime() - d.getTime()) / 60000);
-  if (mins < 1) return 'baru saja';
-  if (mins < 60) return `${mins} mnt lalu`;
-  if (mins < 24 * 60) return `${Math.floor(mins / 60)} jam lalu`;
+  if (mins < 1) return lang === 'en' ? 'just now' : 'baru saja';
+  if (mins < 60) return lang === 'en' ? `${mins}m ago` : `${mins} mnt lalu`;
+  if (mins < 24 * 60) return lang === 'en' ? `${Math.floor(mins / 60)}h ago` : `${Math.floor(mins / 60)} jam lalu`;
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  if (d.getFullYear() === yesterday.getFullYear() && d.getMonth() === yesterday.getMonth() && d.getDate() === yesterday.getDate()) return 'kemarin';
-  const day = `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  if (d.getFullYear() === yesterday.getFullYear() && d.getMonth() === yesterday.getMonth() && d.getDate() === yesterday.getDate()) {
+    return lang === 'en' ? 'yesterday' : 'kemarin';
+  }
+  const months = lang === 'en' ? MONTHS_EN : MONTHS_ID;
+  const day = `${d.getDate()} ${months[d.getMonth()]}`;
   return d.getFullYear() === now.getFullYear() ? day : `${day} ${d.getFullYear()}`;
 }
 
@@ -272,8 +278,19 @@ export const shouldSubmit = (e: { key: string; shiftKey: boolean; isComposing: b
 
 export const counterVisible = (length: number) => length >= MAX_IDEA * 0.8;
 
-export function fabState(engine: EngineStatus, pending: number): { visible: boolean; kind: EngineStatus; label: string } {
-  const label = engine === 'loading' ? 'Menyiapkan…' : engine === 'failed' ? 'Gagal dimuat · Coba lagi' : `Ubah ${pending} ide`;
+export function fabState(engine: EngineStatus, pending: number, lang: 'en' | 'id' = 'id'): { visible: boolean; kind: EngineStatus; label: string } {
+  const label =
+    lang === 'en'
+      ? engine === 'loading'
+        ? 'Preparing…'
+        : engine === 'failed'
+          ? 'Load failed · Retry'
+          : `Convert ${pending} ${pending === 1 ? 'idea' : 'ideas'}`
+      : engine === 'loading'
+        ? 'Menyiapkan…'
+        : engine === 'failed'
+          ? 'Gagal dimuat · Coba lagi'
+          : `Ubah ${pending} ide`;
   return { visible: pending > 0, kind: engine, label };
 }
 
@@ -316,10 +333,18 @@ export function planImport(vault: Note[], files: ImportFile[], results: ImportRe
 
 export const applyImport = (vault: Note[], plan: ImportPlan): Note[] => byTsDesc([...vault, ...plan.notes]);
 
-export const importSummary = (plan: ImportPlan): string => {
+export const importSummary = (plan: ImportPlan, lang: 'en' | 'id' = 'id'): string => {
   const total = plan.notes.length + plan.skipped.length;
-  if (!total) return 'Tidak ada file';
+  if (!total) return lang === 'en' ? 'No files' : 'Tidak ada file';
   const { ideavault, converted, skipped } = plan.counts;
+  if (lang === 'en') {
+    const parts = [
+      ideavault && `${ideavault} IdeaVault format`,
+      converted && `${converted} converted`,
+      skipped && `${skipped} skipped`,
+    ].filter(Boolean);
+    return `${total} ${total === 1 ? 'file' : 'files'}: ${parts.join(', ')}`;
+  }
   const parts = [
     ideavault && `${ideavault} format IdeaVault`,
     converted && `${converted} dikonversi`,

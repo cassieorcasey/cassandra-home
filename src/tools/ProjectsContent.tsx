@@ -1,6 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
-import { ProjectPreview } from '../components/os/ProjectPreview';
 import type { HomeLang } from '../lib/homeCopy';
 import { getLabCopy } from './labCopy';
 import { ProjectDetail } from './ProjectDetail';
@@ -32,9 +31,18 @@ export function ProjectsContent({
   const [pillar, setPillar] = useState<PillarId | 'all'>('all');
   const [current, setCurrent] = useState<Project | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const found = filterProjectsByPillar(searchProjects(projects, q), pillar);
-  const featured = projects[0];
-  const copy = getLabCopy(lang).projects;
+  const lab = getLabCopy(lang);
+  const copy = lab.projects;
+
+  const trimmed = q.trim().toLowerCase();
+  const matched = trimmed
+    ? projects.filter((p) => {
+        if (searchProjects([p], trimmed).length > 0) return true;
+        const item = lab.projectItems[p.id];
+        return `${item.tagline} ${item.domain} ${lab.pillars[p.pillar]}`.toLowerCase().includes(trimmed);
+      })
+    : projects;
+  const found = filterProjectsByPillar(matched, pillar);
 
   useEffect(() => {
     if (!current) searchRef.current?.focus({ preventScroll: true });
@@ -95,59 +103,30 @@ export function ProjectsContent({
                   aria-pressed={pillar === item.id}
                   onClick={() => setPillar(item.id)}
                 >
-                  {item.label}
+                  {lab.pillars[item.id]}
                 </button>
               ))}
             </div>
 
-            {!q.trim() && pillar === 'all' && (
-              <button type="button" className="pp-featured" onClick={() => setCurrent(featured)}>
-                <div className="pp-featured-copy">
-                  <span className="pp-featured-meta">
-                    {featured.year} · {featured.domain}
-                  </span>
-                  <span className="pp-featured-name">{featured.name}</span>
-                  <span className="pp-featured-outcome">{featured.outcomeTitle}</span>
-                  <span className="pp-pills" aria-hidden>
-                    {featured.highlights.map((h) => (
-                      <span key={h} className="pp-pill">
-                        {h}
-                      </span>
-                    ))}
-                  </span>
-                </div>
-                <div className="pp-featured-preview">
-                  <ProjectPreview project={featured} compact />
-                </div>
-              </button>
-            )}
-
-            <h2 className="pp-section">
-              {pillar === 'all' ? copy.allHeading : copy.pillarHeading(PILLARS.find((p) => p.id === pillar)?.label ?? '')}
-            </h2>
             {found.length ? (
               <ul className="pp-list">
-                {found.map((p) => (
-                  <li key={p.id}>
-                    <button type="button" className="pp-item" onClick={() => setCurrent(p)}>
-                      <ProjectTile id={p.id} size={48} />
-                      <span className="pp-item-copy">
-                        <span className="pp-item-head">
-                          <span className="pp-item-name">{p.name}</span>
-                          <span className="pp-item-domain">{p.domain}</span>
+                {found.map((p) => {
+                  const item = lab.projectItems[p.id];
+                  return (
+                    <li key={p.id}>
+                      <button type="button" className="pp-item" onClick={() => setCurrent(p)}>
+                        <ProjectTile id={p.id} size={44} />
+                        <span className="pp-item-copy">
+                          <span className="pp-item-head">
+                            <span className="pp-item-name">{p.name}</span>
+                            <span className="pp-item-domain">{item.domain}</span>
+                          </span>
+                          <span className="pp-item-tagline">{item.tagline}</span>
                         </span>
-                        <span className="pp-item-tagline">{p.tagline}</span>
-                        <span className="pp-pills" aria-hidden>
-                          {p.highlights.map((h) => (
-                            <span key={h} className="pp-pill">
-                              {h}
-                            </span>
-                          ))}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <p className="pp-empty">

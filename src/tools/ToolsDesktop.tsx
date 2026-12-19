@@ -826,6 +826,7 @@ function ToolWindowFor({
 
   const tool = runnableById(win.id);
   const catalogProject = getProjectById(tool.id);
+  const hasPresets = (tool.id === 'localkey' || tool.id === 'calculator' || tool.id === 'vertex') && !!catalogProject?.presets?.length;
   const instanceKey = `${tool.id}-${presetId ?? 'default'}-${resetKey}`;
 
   return (
@@ -836,24 +837,24 @@ function ToolWindowFor({
       titleIcon={<ProjectTile id={tool.id} size={18} />}
       workerStatus={runtime.status}
       onRetryWorker={runtime.retry}
-      presets={catalogProject?.presets}
+      presets={hasPresets ? catalogProject?.presets : undefined}
       activePresetId={presetId}
-      onSelectPreset={catalogProject?.presets?.length ? onSelectPreset : undefined}
+      onSelectPreset={hasPresets ? onSelectPreset : undefined}
       onReset={onReset}
       {...common}
       focusClose={tool.id === 'localkey' || tool.id === 'chop'}
     >
       <Suspense fallback={<div className="tw-loading">{labCopy.window.loading(tool.name)}</div>}>
         {tool.id === 'calculator' ? (
-          <LazyCalculatorTool key={instanceKey} presetId={presetId} />
+          <LazyCalculatorTool key={instanceKey} lang={lang} presetId={presetId} />
         ) : tool.id === 'ideavault' ? (
-          <LazyIdeaVaultTool key={instanceKey} inactive={inactive || inert || closing || minimized} />
+          <LazyIdeaVaultTool key={instanceKey} lang={lang} inactive={inactive || inert || closing || minimized} />
         ) : tool.id === 'chop' ? (
-          <LazyChopTool key={instanceKey} />
+          <LazyChopTool key={instanceKey} lang={lang} />
         ) : tool.id === 'vertex' ? (
-          <LazyVertexTool key={instanceKey} presetId={presetId} />
+          <LazyVertexTool key={instanceKey} lang={lang} presetId={presetId} />
         ) : (
-          <LazyLocalKeyTool key={instanceKey} presetId={presetId} />
+          <LazyLocalKeyTool key={instanceKey} lang={lang} presetId={presetId} />
         )}
       </Suspense>
     </ToolWindow>

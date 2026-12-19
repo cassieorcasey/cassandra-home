@@ -1,20 +1,36 @@
+import type { HomeLang } from '../../lib/homeCopy';
+
 export type WorkerState = 'idle' | 'loading' | 'ready' | 'error';
 
 interface Props {
   status: WorkerState;
+  lang?: HomeLang;
   label?: string;
   onRetry?: () => void;
 }
 
-const DEFAULT_LABELS: Record<WorkerState, string> = {
-  idle: 'Idle',
-  loading: 'Loading',
-  ready: 'Ready',
-  error: 'Error',
+const LABELS: Record<HomeLang, Record<WorkerState, string> & { retry: string; retryTitle: string }> = {
+  en: {
+    idle: 'Idle',
+    loading: 'Loading',
+    ready: 'Ready',
+    error: 'Error',
+    retry: 'Retry',
+    retryTitle: 'Failed to load — click to retry',
+  },
+  id: {
+    idle: 'Siaga',
+    loading: 'Memuat',
+    ready: 'Siap',
+    error: 'Gagal',
+    retry: 'Coba lagi',
+    retryTitle: 'Gagal memuat — klik untuk coba lagi',
+  },
 };
 
-export function WorkerStatusPill({ status, label, onRetry }: Props) {
-  const text = label ?? DEFAULT_LABELS[status];
+export function WorkerStatusPill({ status, lang = 'en', label, onRetry }: Props) {
+  const dict = LABELS[lang];
+  const text = label ?? dict[status];
   if (status === 'error' && onRetry) {
     return (
       <button
@@ -22,10 +38,12 @@ export function WorkerStatusPill({ status, label, onRetry }: Props) {
         className="worker-pill worker-pill--btn"
         data-status={status}
         onClick={onRetry}
-        title="Worker failed — click to retry"
+        title={dict.retryTitle}
       >
         <span className="worker-pill-dot" aria-hidden />
-        <span>{text} · Retry</span>
+        <span>
+          {text} · {dict.retry}
+        </span>
       </button>
     );
   }

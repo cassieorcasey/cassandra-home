@@ -1,10 +1,21 @@
 import type { HomeLang } from '../lib/homeCopy';
+import type { PillarId, ProjectId } from './projects';
 import type { Runnable, SubfolderId, WorkspaceFolder } from './tools';
+
+export interface ProjectCopyItem {
+  tagline: string;
+  summary: string;
+  domain: string;
+  format: string;
+}
 
 export interface LabCopy {
   folders: Record<WorkspaceFolder, string>;
   subfolders: Record<SubfolderId, { name: string; tagline: string }>;
   runnableTaglines: Record<Runnable['id'], string>;
+  pillars: Record<PillarId, string>;
+  projectItems: Record<ProjectId, ProjectCopyItem>;
+  presetLabels: Record<string, string>;
   clock: {
     ariaLabel: string;
     eyebrow: string;
@@ -32,6 +43,7 @@ export interface LabCopy {
     minimizeTitle: string;
     close: (title: string) => string;
     closeTitle: string;
+    presetAria: (title: string) => string;
   };
   projects: {
     windowTitle: string;
@@ -39,19 +51,17 @@ export interface LabCopy {
     searchPlaceholder: string;
     filterLabel: string;
     allCount: (count: number) => string;
-    allHeading: string;
-    pillarHeading: (label: string) => string;
     emptyQuery: (q: string) => string;
     emptyPillar: string;
     back: string;
     backAria: string;
-    architecture: string;
     version: string;
     language: string;
     format: string;
     runHere: string;
     openNewTab: string;
-    noWebDemo: string;
+    installTitle: string;
+    readmeTitle: string;
     copy: string;
     copied: string;
     copyAria: string;
@@ -70,15 +80,56 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
     subfolders: {
       media: {
         name: 'Media Tools',
-        tagline: 'Resize, stamp, and turn images into WebP.',
+        tagline: 'Resize, watermark, and save images as WebP.',
       },
     },
     runnableTaglines: {
-      localkey: 'Generate a strong password right here.',
-      calculator: 'A scientific calculator, worked out in Python.',
-      ideavault: 'Catch an idea, keep it as markdown.',
-      chop: 'Shrink images, add a mark, save as WebP.',
-      vertex: 'Explore ticket prices and overbooking risk.',
+      localkey: 'Generate a strong password offline.',
+      calculator: 'Scientific calculator powered by Python.',
+      ideavault: 'Jot ideas fast and turn them into Markdown.',
+      chop: 'Resize images, add a watermark, save as WebP.',
+      vertex: 'Test ticket prices and overbooking risk.',
+    },
+    pillars: {
+      focus: 'Focus',
+      system: 'System',
+      math: 'Math',
+    },
+    projectItems: {
+      localkey: {
+        tagline: 'Make strong passwords right in your browser.',
+        summary: 'Creates and checks passwords offline in your browser—no data ever leaves your device.',
+        domain: 'Security',
+        format: 'CLI & Web',
+      },
+      ideavault: {
+        tagline: 'Capture quick ideas and turn them into Markdown.',
+        summary: 'Write or dictate rough thoughts, save them locally, then turn them into clean Markdown notes and mind maps.',
+        domain: 'Notes',
+        format: 'CLI & Web',
+      },
+      calculator: {
+        tagline: 'Scientific calculator with its own safe parser.',
+        summary: 'Calculates math and trigonometry live as you type in Python, with Degree and Radian modes.',
+        domain: 'Math',
+        format: 'Library & Web',
+      },
+      chop: {
+        tagline: 'Resize images, add a watermark, and save as WebP.',
+        summary: 'Converts JPG, PNG, and BMP images to WebP locally on your device, with optional text or PNG watermarks.',
+        domain: 'Images',
+        format: 'CLI & Web',
+      },
+    },
+    presetLabels: {
+      'base-optimal': 'Normal 88% · Optimal',
+      'stress-peak': 'High 93% · Peak',
+      conservative: 'No Overbook',
+      'strong-16': '16 chars · Full',
+      'passphrase-24': '24 chars · Letters & digits',
+      'compact-12': '12 chars · Simple',
+      'trig-deg': 'Trig · Degrees',
+      'euler-rad': 'Math · Radians',
     },
     clock: {
       ariaLabel: 'Clock',
@@ -107,31 +158,30 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
       minimizeTitle: 'Minimize (Esc)',
       close: (title) => `Close ${title}`,
       closeTitle: 'Close',
+      presetAria: (title) => `${title} preset`,
     },
     projects: {
       windowTitle: 'Projects',
       searchLabel: 'Search projects',
-      searchPlaceholder: 'Search projects, domains, or tech…',
-      filterLabel: 'Filter projects by pillar',
+      searchPlaceholder: 'Search projects…',
+      filterLabel: 'Filter projects',
       allCount: (count) => `All (${count})`,
-      allHeading: 'All Projects',
-      pillarHeading: (label) => `${label} Pillar`,
       emptyQuery: (q) => `No project matches “${q}”.`,
-      emptyPillar: 'No projects in this pillar yet.',
+      emptyPillar: 'No projects here yet.',
       back: 'Back',
       backAria: 'Back to project list',
-      architecture: 'Architecture:',
       version: 'Version',
       language: 'Language',
       format: 'Format',
-      runHere: 'Run it here',
-      openNewTab: 'Open in a new tab',
-      noWebDemo: 'No web demo yet.',
+      runHere: 'Open tool',
+      openNewTab: 'Open web demo',
+      installTitle: 'Install locally',
+      readmeTitle: 'README',
       copy: 'Copy',
       copied: 'Copied',
       copyAria: 'Copy command',
       downloadZip: 'Download ZIP',
-      viewOnGithub: 'View on GitHub',
+      viewOnGithub: 'GitHub',
     },
   },
   id: {
@@ -143,15 +193,56 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
     subfolders: {
       media: {
         name: 'Alat Media',
-        tagline: 'Ubah ukuran, beri stempel, dan simpan gambar ke WebP.',
+        tagline: 'Ubah ukuran, beri tanda air, dan simpan ke WebP.',
       },
     },
     runnableTaglines: {
-      localkey: 'Buat kata sandi kuat langsung di sini.',
-      calculator: 'Kalkulator ilmiah yang dihitung dengan Python.',
-      ideavault: 'Tangkap ide cepat, simpan sebagai markdown.',
-      chop: 'Kecilkan gambar, beri tanda air, simpan sebagai WebP.',
-      vertex: 'Jelajahi harga tiket dan risiko overbooking.',
+      localkey: 'Buat kata sandi kuat secara offline.',
+      calculator: 'Kalkulator ilmiah berbasis Python.',
+      ideavault: 'Catat ide cepat lalu ubah jadi Markdown.',
+      chop: 'Kecilkan gambar, beri tanda air, simpan ke WebP.',
+      vertex: 'Simulasi harga tiket dan risiko overbooking.',
+    },
+    pillars: {
+      focus: 'Fokus',
+      system: 'Sistem',
+      math: 'Matematika',
+    },
+    projectItems: {
+      localkey: {
+        tagline: 'Buat kata sandi kuat langsung di browser.',
+        summary: 'Membuat dan mengecek kekuatan sandi secara offline di browser—data tidak pernah keluar dari perangkat.',
+        domain: 'Keamanan',
+        format: 'CLI & Web',
+      },
+      ideavault: {
+        tagline: 'Catat ide cepat lalu ubah jadi catatan Markdown.',
+        summary: 'Tulis atau dikte ide mentah, simpan lokal di perangkat, lalu ubah jadi catatan Markdown dan peta pikiran.',
+        domain: 'Catatan',
+        format: 'CLI & Web',
+      },
+      calculator: {
+        tagline: 'Kalkulator ilmiah dengan parser sendiri yang aman.',
+        summary: 'Menghitung matematika dan trigonometri langsung saat mengetik di Python, dengan mode Derajat dan Radian.',
+        domain: 'Matematika',
+        format: 'Library & Web',
+      },
+      chop: {
+        tagline: 'Kecilkan gambar, beri tanda air, dan simpan ke WebP.',
+        summary: 'Mengubah gambar JPG, PNG, dan BMP ke WebP langsung di perangkat, dengan pilihan tanda air teks atau PNG.',
+        domain: 'Gambar',
+        format: 'CLI & Web',
+      },
+    },
+    presetLabels: {
+      'base-optimal': 'Normal 88% · Optimal',
+      'stress-peak': 'Tinggi 93% · Ramai',
+      conservative: 'Tanpa Overbook',
+      'strong-16': '16 karakter · Lengkap',
+      'passphrase-24': '24 karakter · Huruf & angka',
+      'compact-12': '12 karakter · Ringkas',
+      'trig-deg': 'Trig · Derajat',
+      'euler-rad': 'Hitung · Radian',
     },
     clock: {
       ariaLabel: 'Jam',
@@ -180,31 +271,30 @@ export const LAB_COPY: Record<HomeLang, LabCopy> = {
       minimizeTitle: 'Kecilkan (Esc)',
       close: (title) => `Tutup ${title}`,
       closeTitle: 'Tutup',
+      presetAria: (title) => `Preset ${title}`,
     },
     projects: {
       windowTitle: 'Proyek',
       searchLabel: 'Cari proyek',
-      searchPlaceholder: 'Cari proyek, domain, atau teknologi…',
-      filterLabel: 'Saring proyek berdasarkan pilar',
+      searchPlaceholder: 'Cari proyek…',
+      filterLabel: 'Saring proyek',
       allCount: (count) => `Semua (${count})`,
-      allHeading: 'Semua Proyek',
-      pillarHeading: (label) => `Pilar ${label}`,
       emptyQuery: (q) => `Tidak ada proyek yang cocok dengan “${q}”.`,
-      emptyPillar: 'Belum ada proyek di pilar ini.',
+      emptyPillar: 'Belum ada proyek di sini.',
       back: 'Kembali',
       backAria: 'Kembali ke daftar proyek',
-      architecture: 'Arsitektur:',
       version: 'Versi',
       language: 'Bahasa',
       format: 'Format',
-      runHere: 'Jalankan di sini',
-      openNewTab: 'Buka di tab baru',
-      noWebDemo: 'Belum ada demo web.',
+      runHere: 'Buka alat',
+      openNewTab: 'Buka demo web',
+      installTitle: 'Pasang di komputer',
+      readmeTitle: 'README',
       copy: 'Salin',
       copied: 'Tersalin',
       copyAria: 'Salin perintah',
       downloadZip: 'Unduh ZIP',
-      viewOnGithub: 'Lihat di GitHub',
+      viewOnGithub: 'GitHub',
     },
   },
 };

@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import type { HomeLang } from '../lib/homeCopy';
 import {
   ACCEPT_ATTR,
   buildStoredZip,
-  CHOP_VERSION,
+  chopErrorMessages,
   clampOpacity,
   clampQuality,
   clampWidth,
@@ -11,7 +12,6 @@ import {
   isSupportedImage,
   OPACITY_MAX,
   OPACITY_MIN,
-  OPTION_ERROR_MESSAGES,
   outputWebpName,
   planChopBatch,
   QUALITY_MAX,
@@ -47,17 +47,164 @@ interface QueueItem {
   planReason?: string;
 }
 
-const WATERMARK_MODES: readonly { id: WatermarkMode; label: string }[] = [
-  { id: 'none', label: 'Off' },
-  { id: 'text', label: 'Text' },
-  { id: 'png', label: 'PNG' },
-];
-
-const EXISTING_POLICIES: readonly { id: ExistingPolicy; label: string }[] = [
-  { id: 'replace', label: 'Replace' },
-  { id: 'skip', label: 'Skip' },
-  { id: 'error', label: 'Error' },
-];
+const COPY = {
+  en: {
+    wmModes: [
+      { id: 'none' as WatermarkMode, label: 'Off' },
+      { id: 'text' as WatermarkMode, label: 'Text' },
+      { id: 'png' as WatermarkMode, label: 'PNG' },
+    ],
+    policies: [
+      { id: 'replace' as ExistingPolicy, label: 'Replace' },
+      { id: 'skip' as ExistingPolicy, label: 'Skip' },
+      { id: 'error' as ExistingPolicy, label: 'Error' },
+    ],
+    loadFailed: 'Could not load image engine.',
+    tryAgain: 'Try again',
+    dropAria: 'Image upload area',
+    pickFilesAria: 'Choose image files',
+    dropTitle: 'Drop images here',
+    dropSub: 'JPG, PNG, or BMP · stays on your device.',
+    chooseFiles: 'Choose files',
+    clear: (n: number) => `Clear (${n})`,
+    clearAria: 'Clear image queue',
+    skippedFiles: (n: number) => `Skipped ${n} unsupported ${n === 1 ? 'file' : 'files'}. Only JPG, PNG, and BMP work here.`,
+    settingsAria: 'WebP conversion settings',
+    maxWidth: 'Max width (px)',
+    maxWidthAria: 'Max width in pixels',
+    widthPresetsAria: 'Quick max width presets',
+    quality: 'WebP quality',
+    watermark: 'Watermark',
+    wmPlaceholder: 'Watermark text (e.g. Cassandra)',
+    wmTextAria: 'Watermark text',
+    wmPngAria: 'Choose transparent PNG watermark',
+    changePng: 'Change PNG',
+    choosePng: 'Choose PNG',
+    noPng: 'No PNG chosen',
+    removePng: 'Remove watermark PNG',
+    wmNotPng: 'Watermark file must be a .png file.',
+    wmReadFail: 'Could not read the selected PNG file.',
+    opacity: 'Opacity',
+    moreOptions: 'More options',
+    existingOutput: 'Existing output',
+    dryRun: 'Preview plan',
+    dryRunAria: 'Preview batch plan without converting',
+    processing: (done: number, total: number) => `Converting ${done}/${total}…`,
+    checkingPlan: 'Checking…',
+    convertIdle: 'Convert to WebP',
+    convertOne: 'Convert 1 image',
+    convertMany: (n: number) => `Convert ${n} images`,
+    progressAria: 'Image conversion progress',
+    dryRunSummaryAria: 'Dry run summary',
+    dryRunTitle: 'Plan preview',
+    planned: (n: number) => `${n} ready`,
+    skipped: (n: number) => `· ${n} skipped`,
+    conflicts: (n: number) => `${n} conflict`,
+    summaryAria: 'Batch result summary',
+    doneSummary: (ok: number, sk: number, fail: number) =>
+      `${ok} done${sk > 0 ? ` · ${sk} skipped` : ''}${fail > 0 ? ` · ${fail} failed` : ''}`,
+    savedBytes: (bytes: string, pct: number) => `Saved ${bytes} (${pct}%)`,
+    largerBytes: (bytes: string) => `${bytes} larger`,
+    downloadZip: (n: number) => `Download ZIP (${n})`,
+    downloadZipAria: 'Download all results as ZIP',
+    listAria: 'Image list',
+    previewAlt: (name: string) => `Preview ${name}`,
+    plannedTo: (name: string) => `Ready → ${name}`,
+    skippedReason: (r?: string) => `Skipped · ${r ?? 'Already exists'}`,
+    conflictReason: (r?: string) => `Conflict · ${r ?? 'Target conflict'}`,
+    skippedPrefix: 'Skipped · ',
+    smaller: (pct: number) => `${pct}% smaller`,
+    larger: (pct: number) => `${pct}% larger`,
+    convertError: 'Could not convert this file.',
+    readSourceError: 'Could not read source file.',
+    workerStopped: 'Stopped before finishing.',
+    working: 'Working…',
+    queued: 'Queued',
+    save: 'Save',
+    saveAria: (name: string) => `Download ${name}`,
+    saveTitle: 'Download WebP',
+    removeAria: (name: string) => `Remove ${name}`,
+    removeTitle: 'Remove',
+  },
+  id: {
+    wmModes: [
+      { id: 'none' as WatermarkMode, label: 'Mati' },
+      { id: 'text' as WatermarkMode, label: 'Teks' },
+      { id: 'png' as WatermarkMode, label: 'PNG' },
+    ],
+    policies: [
+      { id: 'replace' as ExistingPolicy, label: 'Timpa' },
+      { id: 'skip' as ExistingPolicy, label: 'Lewati' },
+      { id: 'error' as ExistingPolicy, label: 'Gagal' },
+    ],
+    loadFailed: 'Gagal memuat mesin gambar.',
+    tryAgain: 'Coba lagi',
+    dropAria: 'Area unggah gambar',
+    pickFilesAria: 'Pilih file gambar',
+    dropTitle: 'Tarik gambar ke sini',
+    dropSub: 'JPG, PNG, atau BMP · diproses di perangkatmu.',
+    chooseFiles: 'Pilih file',
+    clear: (n: number) => `Hapus (${n})`,
+    clearAria: 'Kosongkan antrean gambar',
+    skippedFiles: (n: number) => `${n} file dilewati. Hanya JPG, PNG, dan BMP yang didukung.`,
+    settingsAria: 'Pengaturan konversi WebP',
+    maxWidth: 'Lebar maks (px)',
+    maxWidthAria: 'Lebar maksimum piksel',
+    widthPresetsAria: 'Pilihan cepat lebar maksimum',
+    quality: 'Kualitas WebP',
+    watermark: 'Tanda air',
+    wmPlaceholder: 'Teks tanda air (mis. Cassandra)',
+    wmTextAria: 'Teks tanda air',
+    wmPngAria: 'Pilih file PNG tanda air',
+    changePng: 'Ganti PNG',
+    choosePng: 'Pilih PNG',
+    noPng: 'Belum ada PNG',
+    removePng: 'Hapus PNG tanda air',
+    wmNotPng: 'File tanda air harus berformat .png.',
+    wmReadFail: 'Gagal membaca file PNG yang dipilih.',
+    opacity: 'Opasitas',
+    moreOptions: 'Opsi lanjutan',
+    existingOutput: 'Jika hasil sudah ada',
+    dryRun: 'Cek rencana',
+    dryRunAria: 'Pratinjau rencana tanpa menjalankan konversi',
+    processing: (done: number, total: number) => `Mengubah ${done}/${total}…`,
+    checkingPlan: 'Memeriksa…',
+    convertIdle: 'Ubah ke WebP',
+    convertOne: 'Ubah 1 gambar',
+    convertMany: (n: number) => `Ubah ${n} gambar`,
+    progressAria: 'Progres konversi gambar',
+    dryRunSummaryAria: 'Ringkasan cek rencana',
+    dryRunTitle: 'Pratinjau rencana',
+    planned: (n: number) => `${n} siap`,
+    skipped: (n: number) => `· ${n} dilewati`,
+    conflicts: (n: number) => `${n} bentrok`,
+    summaryAria: 'Ringkasan hasil',
+    doneSummary: (ok: number, sk: number, fail: number) =>
+      `${ok} selesai${sk > 0 ? ` · ${sk} dilewati` : ''}${fail > 0 ? ` · ${fail} gagal` : ''}`,
+    savedBytes: (bytes: string, pct: number) => `Hemat ${bytes} (${pct}%)`,
+    largerBytes: (bytes: string) => `${bytes} lebih besar`,
+    downloadZip: (n: number) => `Unduh ZIP (${n})`,
+    downloadZipAria: 'Unduh semua hasil sebagai ZIP',
+    listAria: 'Daftar gambar',
+    previewAlt: (name: string) => `Pratinjau ${name}`,
+    plannedTo: (name: string) => `Siap → ${name}`,
+    skippedReason: (r?: string) => `Dilewati · ${r ?? 'Sudah ada'}`,
+    conflictReason: (r?: string) => `Bentrok · ${r ?? 'Nama file sama'}`,
+    skippedPrefix: 'Dilewati · ',
+    smaller: (pct: number) => `${pct}% lebih kecil`,
+    larger: (pct: number) => `${pct}% lebih besar`,
+    convertError: 'Gagal mengubah file ini.',
+    readSourceError: 'Gagal membaca file asal.',
+    workerStopped: 'Proses berhenti sebelum selesai.',
+    working: 'Memproses…',
+    queued: 'Antre',
+    save: 'Simpan',
+    saveAria: (name: string) => `Unduh ${name}`,
+    saveTitle: 'Unduh WebP',
+    removeAria: (name: string) => `Hapus ${name}`,
+    removeTitle: 'Hapus',
+  },
+} as const;
 
 function triggerDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -70,14 +217,16 @@ function triggerDownload(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function ChopTool() {
+export function ChopTool({ lang = 'en' }: { lang?: HomeLang } = {}) {
   const status = useSyncExternalStore(subscribeChopEngine, chopEngineStatus);
   useReportWorkerStatus('chop', status, retryChopEngine);
+  const copy = COPY[lang];
+  const errMessages = chopErrorMessages(lang);
   const uid = useId();
   const [opts, setOpts] = useState<ChopOptions>(DEFAULTS);
   const [widthText, setWidthText] = useState(String(DEFAULTS.maxWidth));
   const [wmPngBytes, setWmPngBytes] = useState<ArrayBuffer | null>(null);
-  const [wmReadError, setWmReadError] = useState<string | null>(null);
+  const [wmReadError, setWmReadError] = useState<'notPng' | 'readFail' | null>(null);
 
   const [items, setItems] = useState<QueueItem[]>([]);
   const [skippedCount, setSkippedCount] = useState(0);
@@ -193,7 +342,7 @@ export function ChopTool() {
     if (!file) return;
     setWmReadError(null);
     if (!file.name.toLowerCase().endsWith('.png')) {
-      setWmReadError('Watermark file must have a .png extension.');
+      setWmReadError('notPng');
       return;
     }
     try {
@@ -203,7 +352,7 @@ export function ChopTool() {
       setOpts((o) => ({ ...o, watermarkPngName: file.name }));
     } catch {
       if (!mountedRef.current) return;
-      setWmReadError('Could not read the selected PNG file.');
+      setWmReadError('readFail');
     }
   };
 
@@ -264,7 +413,7 @@ export function ChopTool() {
           return { ...it, status: 'skipped', error: undefined, planStatus: undefined, planReason: entry.reason };
         }
         if (entry.status === 'conflict') {
-          return { ...it, status: 'error', error: entry.reason ?? 'Target conflict', planStatus: undefined, planReason: undefined };
+          return { ...it, status: 'error', error: entry.reason ?? copy.conflictReason(), planStatus: undefined, planReason: undefined };
         }
         return {
           ...it,
@@ -291,7 +440,7 @@ export function ChopTool() {
         const bytes = await item.file.arrayBuffer();
         workerFiles.push({ fileId: item.id, name: item.file.name, bytes });
       } catch {
-        readFailures.set(item.id, 'Could not read source file.');
+        readFailures.set(item.id, copy.readSourceError);
       }
     }
 
@@ -322,9 +471,9 @@ export function ChopTool() {
           if (!mountedRef.current || myRun !== runIdRef.current) return;
           setDoneCount((c) => c + 1);
           if (ev.kind === 'done') {
-            const copy = new Uint8Array(ev.bytes.byteLength);
-            copy.set(ev.bytes);
-            const url = URL.createObjectURL(new Blob([copy], { type: 'image/webp' }));
+            const bytesCopy = new Uint8Array(ev.bytes.byteLength);
+            bytesCopy.set(ev.bytes);
+            const url = URL.createObjectURL(new Blob([bytesCopy], { type: 'image/webp' }));
             urlsRef.current.add(url);
             setItems((prev) =>
               prev.map((it) =>
@@ -362,7 +511,7 @@ export function ChopTool() {
       if (!mountedRef.current || myRun !== runIdRef.current) return;
       if (!completed) {
         setItems((prev) =>
-          prev.map((it) => (it.status === 'processing' ? { ...it, status: 'error', error: 'Worker stopped before finishing.' } : it)),
+          prev.map((it) => (it.status === 'processing' ? { ...it, status: 'error', error: copy.workerStopped } : it)),
         );
       }
     }
@@ -374,9 +523,9 @@ export function ChopTool() {
 
   const downloadOne = (item: QueueItem) => {
     if (!item.bytes) return;
-    const copy = new Uint8Array(item.bytes.byteLength);
-    copy.set(item.bytes);
-    triggerDownload(new Blob([copy], { type: 'image/webp' }), item.outputName);
+    const bytesCopy = new Uint8Array(item.bytes.byteLength);
+    bytesCopy.set(item.bytes);
+    triggerDownload(new Blob([bytesCopy], { type: 'image/webp' }), item.outputName);
   };
 
   const readyOutputs = items.filter((it) => (it.status === 'done' || it.status === 'skipped') && it.bytes);
@@ -397,9 +546,9 @@ export function ChopTool() {
   const downloadZip = () => {
     if (readyOutputs.length < 2) return;
     const archive = buildStoredZip(readyOutputs.map((it) => ({ name: it.outputName, data: it.bytes! })));
-    const copy = new Uint8Array(archive.byteLength);
-    copy.set(archive);
-    triggerDownload(new Blob([copy], { type: 'application/zip' }), 'chop-webp.zip');
+    const bytesCopy = new Uint8Array(archive.byteLength);
+    bytesCopy.set(archive);
+    triggerDownload(new Blob([bytesCopy], { type: 'application/zip' }), 'chop-webp.zip');
   };
 
   const qualityFill = `${((opts.quality - QUALITY_MIN) / (QUALITY_MAX - QUALITY_MIN)) * 100}%`;
@@ -408,39 +557,30 @@ export function ChopTool() {
 
   const actionLabel = running
     ? plannedTotal > 0
-      ? `Processing ${Math.min(doneCount + 1, plannedTotal)}/${plannedTotal}…`
-      : 'Checking plan…'
+      ? copy.processing(Math.min(doneCount + 1, plannedTotal), plannedTotal)
+      : copy.checkingPlan
     : items.length === 0
-      ? 'Chop images'
+      ? copy.convertIdle
       : items.length === 1
-        ? 'Chop 1 image'
-        : `Chop ${items.length} images`;
+        ? copy.convertOne
+        : copy.convertMany(items.length);
 
   return (
-    <div className="chop-scroll" lang="en">
+    <div className="chop-scroll" lang={lang}>
       <div className="chop">
-        <header className="chop-head">
-          <span className="chop-badge">{CHOP_VERSION}</span>
-          <div className={`chop-runtime is-${status}`} aria-live="polite">
+        {status === 'failed' && (
+          <div className="chop-runtime is-failed" role="alert">
             <span className="chop-dot" aria-hidden />
-            {status === 'loading' ? (
-              <span>Loading Python and Pillow…</span>
-            ) : status === 'ready' ? (
-              <span>Pillow is ready</span>
-            ) : (
-              <>
-                <span>Could not load Pillow.</span>
-                <button type="button" className="chop-retry" onClick={retryChopEngine}>
-                  Try again
-                </button>
-              </>
-            )}
+            <span>{copy.loadFailed}</span>
+            <button type="button" className="chop-retry" onClick={retryChopEngine}>
+              {copy.tryAgain}
+            </button>
           </div>
-        </header>
+        )}
 
         <section
           className={`chop-drop${dragOver ? ' is-dragover' : ''}${running ? ' is-busy' : ''}`}
-          aria-label="Area unggah gambar untuk Chop"
+          aria-label={copy.dropAria}
           onDragOver={(e) => {
             e.preventDefault();
             if (!running) setDragOver(true);
@@ -460,38 +600,38 @@ export function ChopTool() {
             accept={ACCEPT_ATTR}
             multiple
             className="sr-only"
-            aria-label="Pilih berkas gambar"
+            aria-label={copy.pickFilesAria}
             onChange={(e) => {
               if (e.target.files) addFiles(e.target.files);
               e.target.value = '';
             }}
           />
           <div className="chop-drop-copy">
-            <strong>Drop images here</strong>
-            <span>JPG, PNG, or BMP. Files stay on your device.</span>
+            <strong>{copy.dropTitle}</strong>
+            <span>{copy.dropSub}</span>
           </div>
           <div className="chop-drop-actions">
             <button type="button" className="chop-btn" disabled={running} onClick={() => fileInputRef.current?.click()}>
-              Choose files
+              {copy.chooseFiles}
             </button>
             {items.length > 0 && (
-              <button type="button" className="chop-btn is-ghost" disabled={running} onClick={clearQueue} aria-label="Kosongkan antrean gambar">
-                Clear ({items.length})
+              <button type="button" className="chop-btn is-ghost" disabled={running} onClick={clearQueue} aria-label={copy.clearAria}>
+                {copy.clear(items.length)}
               </button>
             )}
           </div>
           {skippedCount > 0 && (
             <p className="chop-note" role="status">
-              Skipped {skippedCount} unsupported {skippedCount === 1 ? 'file' : 'files'}. Only JPG, PNG, and BMP work here.
+              {copy.skippedFiles(skippedCount)}
             </p>
           )}
         </section>
 
-        <section className="chop-panel" aria-label="Pengaturan konversi WebP">
+        <section className="chop-panel" aria-label={copy.settingsAria}>
           <div className="chop-field">
             <div className="chop-row">
               <label className="chop-label" htmlFor={`${uid}-width`}>
-                Max width (px)
+                {copy.maxWidth}
               </label>
               <input
                 id={`${uid}-width`}
@@ -502,7 +642,7 @@ export function ChopTool() {
                 max={WIDTH_MAX}
                 value={widthText}
                 disabled={running}
-                aria-label="Lebar maksimum piksel"
+                aria-label={copy.maxWidthAria}
                 onChange={(e) => {
                   const val = e.target.value;
                   setWidthText(val);
@@ -518,7 +658,7 @@ export function ChopTool() {
                 }}
               />
             </div>
-            <div className="chop-presets" role="group" aria-label="Pilihan cepat lebar maksimum">
+            <div className="chop-presets" role="group" aria-label={copy.widthPresetsAria}>
               {WIDTH_PRESETS.map((preset) => (
                 <button
                   key={preset}
@@ -537,7 +677,7 @@ export function ChopTool() {
           <div className="chop-field">
             <div className="chop-row">
               <label className="chop-label" htmlFor={`${uid}-quality`}>
-                WebP quality
+                {copy.quality}
               </label>
               <span className="chop-val">{opts.quality}</span>
             </div>
@@ -557,10 +697,10 @@ export function ChopTool() {
           <div className="chop-field">
             <div className="chop-row">
               <span className="chop-label" id={`${uid}-wm-label`}>
-                Watermark
+                {copy.watermark}
               </span>
               <div className="chop-seg" role="group" aria-labelledby={`${uid}-wm-label`}>
-                {WATERMARK_MODES.map((m) => (
+                {copy.wmModes.map((m) => (
                   <button
                     key={m.id}
                     type="button"
@@ -580,8 +720,8 @@ export function ChopTool() {
                 rows={2}
                 value={opts.watermarkText}
                 disabled={running}
-                placeholder="Editorial Seal text (e.g. Cassandra)"
-                aria-label="Teks watermark Editorial Seal"
+                placeholder={copy.wmPlaceholder}
+                aria-label={copy.wmTextAria}
                 onChange={(e) => setOpts((o) => ({ ...o, watermarkText: e.target.value }))}
               />
             )}
@@ -593,20 +733,20 @@ export function ChopTool() {
                   type="file"
                   accept=".png,image/png"
                   className="sr-only"
-                  aria-label="Pilih berkas PNG watermark transparan"
+                  aria-label={copy.wmPngAria}
                   onChange={(e) => {
                     void pickWatermarkPng(e.target.files?.[0]);
                     e.target.value = '';
                   }}
                 />
                 <button type="button" className="chop-btn" disabled={running} onClick={() => wmInputRef.current?.click()}>
-                  {opts.watermarkPngName ? 'Change PNG' : 'Choose transparent PNG'}
+                  {opts.watermarkPngName ? copy.changePng : copy.choosePng}
                 </button>
                 <span className="chop-wm-name" title={opts.watermarkPngName ?? undefined}>
-                  {opts.watermarkPngName ?? 'No PNG chosen'}
+                  {opts.watermarkPngName ?? copy.noPng}
                 </span>
                 {opts.watermarkPngName && (
-                  <button type="button" className="chop-icon-btn" disabled={running} onClick={clearWatermarkPng} aria-label="Hapus PNG watermark" title="Hapus watermark">
+                  <button type="button" className="chop-icon-btn" disabled={running} onClick={clearWatermarkPng} aria-label={copy.removePng} title={copy.removePng}>
                     ×
                   </button>
                 )}
@@ -615,7 +755,7 @@ export function ChopTool() {
 
             {wmReadError && (
               <p className="chop-err" role="alert">
-                {wmReadError}
+                {wmReadError === 'notPng' ? copy.wmNotPng : copy.wmReadFail}
               </p>
             )}
 
@@ -623,7 +763,7 @@ export function ChopTool() {
               <div className="chop-sub-field">
                 <div className="chop-row">
                   <label className="chop-label" htmlFor={`${uid}-opacity`}>
-                    Opacity
+                    {copy.opacity}
                   </label>
                   <span className="chop-val">{opacityPct}%</span>
                 </div>
@@ -642,31 +782,43 @@ export function ChopTool() {
             )}
           </div>
 
-          <div className="chop-field">
-            <div className="chop-row">
-              <span className="chop-label" id={`${uid}-existing-label`}>
-                Existing output
-              </span>
-              <div className="chop-seg" role="group" aria-labelledby={`${uid}-existing-label`}>
-                {EXISTING_POLICIES.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    disabled={running}
-                    aria-pressed={opts.existingPolicy === p.id}
-                    onClick={() => setExistingPolicy(p.id)}
-                  >
-                    {p.label}
-                  </button>
-                ))}
+          <details className="chop-advanced">
+            <summary>{copy.moreOptions}</summary>
+            <div className="chop-advanced-body">
+              <div className="chop-row">
+                <span className="chop-label" id={`${uid}-existing-label`}>
+                  {copy.existingOutput}
+                </span>
+                <div className="chop-seg" role="group" aria-labelledby={`${uid}-existing-label`}>
+                  {copy.policies.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      disabled={running}
+                      aria-pressed={opts.existingPolicy === p.id}
+                      onClick={() => setExistingPolicy(p.id)}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
               </div>
+              <button
+                type="button"
+                className="chop-dry"
+                disabled={!canPlan}
+                onClick={runDryRun}
+                aria-label={copy.dryRunAria}
+              >
+                {copy.dryRun}
+              </button>
             </div>
-          </div>
+          </details>
         </section>
 
         {optionError && (
           <p className="chop-err" role="alert">
-            {OPTION_ERROR_MESSAGES[optionError]}
+            {errMessages[optionError]}
           </p>
         )}
 
@@ -674,59 +826,48 @@ export function ChopTool() {
           <button type="button" className="chop-go" disabled={!canRun} onClick={() => void runBatch()}>
             {actionLabel}
           </button>
-          <button
-            type="button"
-            className="chop-dry"
-            disabled={!canPlan}
-            onClick={runDryRun}
-            aria-label="Pratinjau rencana batch tanpa menjalankan konversi"
-          >
-            Dry run
-          </button>
         </div>
 
         {running && plannedTotal > 0 && (
-          <div className="chop-progress" role="progressbar" aria-label="Progres konversi gambar" aria-valuenow={doneCount} aria-valuemin={0} aria-valuemax={plannedTotal}>
+          <div className="chop-progress" role="progressbar" aria-label={copy.progressAria} aria-valuenow={doneCount} aria-valuemin={0} aria-valuemax={plannedTotal}>
             <span style={{ width: `${Math.round((doneCount / plannedTotal) * 100)}%` }} />
           </div>
         )}
 
         {dryPlan && (
-          <section className="chop-summary" aria-label="Ringkasan rencana dry run" role="status">
+          <section className="chop-summary" aria-label={copy.dryRunSummaryAria} role="status">
             <div className="chop-summary-meta">
-              <strong>Dry run</strong>
-              <span>{dryPlan.planned} planned</span>
-              {dryPlan.skipped > 0 && <span>· {dryPlan.skipped} skipped</span>}
-              {dryPlan.conflicts > 0 && <span className="chop-savings is-saved">{dryPlan.conflicts} conflict</span>}
+              <strong>{copy.dryRunTitle}</strong>
+              <span>{copy.planned(dryPlan.planned)}</span>
+              {dryPlan.skipped > 0 && <span>{copy.skipped(dryPlan.skipped)}</span>}
+              {dryPlan.conflicts > 0 && <span className="chop-savings is-saved">{copy.conflicts(dryPlan.conflicts)}</span>}
             </div>
           </section>
         )}
 
         {summary && !dryPlan && (
-          <section className="chop-summary" aria-label="Ringkasan hasil batch">
+          <section className="chop-summary" aria-label={copy.summaryAria}>
             <div className="chop-summary-meta">
-              <strong>
-                {summary.succeeded} done{summary.skipped > 0 ? ` · ${summary.skipped} skipped` : ''}{summary.failed > 0 ? ` · ${summary.failed} failed` : ''}
-              </strong>
+              <strong>{copy.doneSummary(summary.succeeded, summary.skipped, summary.failed)}</strong>
               <span>{(summary.elapsedMs / 1000).toFixed(2)}s</span>
               {summary.succeeded > 0 && (
                 <span className={`chop-savings${summary.savedBytes >= 0 ? ' is-saved' : ''}`}>
                   {summary.savedBytes >= 0
-                    ? `Saved ${formatBytes(summary.savedBytes)} (${Math.round(summary.savingsPercent)}%)`
-                    : `${formatBytes(-summary.savedBytes)} larger`}
+                    ? copy.savedBytes(formatBytes(summary.savedBytes), Math.round(summary.savingsPercent))
+                    : copy.largerBytes(formatBytes(-summary.savedBytes))}
                 </span>
               )}
             </div>
             {readyOutputs.length > 1 && (
-              <button type="button" className="chop-btn is-accent" onClick={downloadZip} aria-label="Unduh semua hasil sebagai arsip ZIP">
-                Download ZIP ({readyOutputs.length})
+              <button type="button" className="chop-btn is-accent" onClick={downloadZip} aria-label={copy.downloadZipAria}>
+                {copy.downloadZip(readyOutputs.length)}
               </button>
             )}
           </section>
         )}
 
         {items.length > 0 && (
-          <ul className="chop-list" aria-label="Daftar berkas gambar">
+          <ul className="chop-list" aria-label={copy.listAria}>
             {items.map((item) => {
               const delta =
                 (item.status === 'done' || item.status === 'skipped') && item.outputBytes !== undefined
@@ -736,7 +877,7 @@ export function ChopTool() {
                 <li key={item.id} className={`chop-item is-${item.status}${item.planStatus === 'conflict' ? ' is-error' : ''}`}>
                   <div className="chop-thumb" aria-hidden={!item.previewUrl}>
                     {item.previewUrl ? (
-                      <img src={item.previewUrl} alt={`Pratinjau ${item.outputName}`} />
+                      <img src={item.previewUrl} alt={copy.previewAlt(item.outputName)} />
                     ) : (
                       <span className="chop-thumb-ext">{item.file.name.split('.').pop()?.toUpperCase() || 'IMG'}</span>
                     )}
@@ -748,26 +889,26 @@ export function ChopTool() {
                     {item.planStatus ? (
                       <span className={item.planStatus === 'conflict' ? 'chop-item-err' : 'chop-item-meta'}>
                         {item.planStatus === 'planned'
-                          ? `Planned → ${item.outputName}`
+                          ? copy.plannedTo(item.outputName)
                           : item.planStatus === 'skipped'
-                            ? `Skipped · ${item.planReason ?? 'Output already exists'}`
-                            : `Conflict · ${item.planReason ?? 'Target conflict'}`}
+                            ? copy.skippedReason(item.planReason)
+                            : copy.conflictReason(item.planReason)}
                       </span>
                     ) : (item.status === 'done' || item.status === 'skipped') && item.outputBytes !== undefined ? (
                       <span className="chop-item-meta">
-                        {item.status === 'skipped' ? 'Skipped · ' : ''}
+                        {item.status === 'skipped' ? copy.skippedPrefix : ''}
                         {item.width}×{item.height} · {formatBytes(item.inputBytes)} → {formatBytes(item.outputBytes)}
                         {delta !== null && (
                           <em className={`chop-delta${delta >= 0 ? ' is-saved' : ''}`}>
-                            {delta >= 0 ? `${Math.round(delta)}% smaller` : `${Math.round(-delta)}% larger`}
+                            {delta >= 0 ? copy.smaller(Math.round(delta)) : copy.larger(Math.round(-delta))}
                           </em>
                         )}
                       </span>
                     ) : item.status === 'error' ? (
-                      <span className="chop-item-err">{item.error ?? 'Could not convert this file.'}</span>
+                      <span className="chop-item-err">{item.error ?? copy.convertError}</span>
                     ) : (
                       <span className="chop-item-meta">
-                        {formatBytes(item.inputBytes)} · {item.status === 'processing' ? 'Working…' : 'Queued'}
+                        {formatBytes(item.inputBytes)} · {item.status === 'processing' ? copy.working : copy.queued}
                       </span>
                     )}
                   </div>
@@ -777,10 +918,10 @@ export function ChopTool() {
                         type="button"
                         className="chop-save"
                         onClick={() => downloadOne(item)}
-                        aria-label={`Unduh ${item.outputName}`}
-                        title="Unduh WebP"
+                        aria-label={copy.saveAria(item.outputName)}
+                        title={copy.saveTitle}
                       >
-                        Save
+                        {copy.save}
                       </button>
                     ) : (
                       <button
@@ -788,8 +929,8 @@ export function ChopTool() {
                         className="chop-icon-btn"
                         disabled={running}
                         onClick={() => removeItem(item.id)}
-                        aria-label={`Hapus ${item.file.name} dari antrean`}
-                        title="Hapus dari antrean"
+                        aria-label={copy.removeAria(item.file.name)}
+                        title={copy.removeTitle}
                       >
                         ×
                       </button>

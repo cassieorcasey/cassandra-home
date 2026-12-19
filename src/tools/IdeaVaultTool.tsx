@@ -1,8 +1,8 @@
 import { useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { usePerfLite } from '../hooks/usePerfLite';
+import type { HomeLang } from '../lib/homeCopy';
 import {
-  BRANCH_HINT,
   DRAFT_KEY,
   INBOX_KEY,
   MAX_IDEA,
@@ -11,6 +11,7 @@ import {
   applyConversion,
   applyImport,
   boardItems,
+  branchHint,
   counterVisible,
   escAction,
   fabState,
@@ -52,17 +53,92 @@ import { useVoice } from './useVoice';
 import { EASE_SUITE } from './motion';
 import { useReportWorkerStatus } from './workerStatusBus';
 
-const FILTERS: { id: Filter; label: string }[] = [
-  { id: 'all', label: 'Semua' },
-  { id: 'pending', label: 'Belum diubah' },
-  { id: 'md', label: 'Markdown' },
-];
-const EMPTY: Record<Filter, string> = {
-  all: 'Catat ide pertamamu di atas.',
-  pending: 'Semua ide sudah diubah jadi markdown.',
-  md: 'Belum ada catatan markdown.',
-};
-const STORAGE_FAIL = 'Penyimpanan penuh atau diblokir';
+const COPY = {
+  en: {
+    filters: [
+      { id: 'all' as Filter, label: 'All' },
+      { id: 'pending' as Filter, label: 'Drafts' },
+      { id: 'md' as Filter, label: 'Markdown' },
+    ],
+    empty: {
+      all: 'Jot your first idea above.',
+      pending: 'All ideas are already Markdown.',
+      md: 'No Markdown notes yet.',
+    } as Record<Filter, string>,
+    storageFail: 'Storage full or blocked',
+    saved: 'Idea saved',
+    converted: (n: number) => `${n} ${n === 1 ? 'idea' : 'ideas'} converted to Markdown`,
+    importReadFail: 'Could not read Markdown files',
+    unreadable: 'unreadable',
+    ideaDeleted: 'Idea deleted',
+    noteDeleted: 'Note deleted',
+    undo: 'Undo',
+    copied: 'Copied',
+    copyFail: 'Could not copy',
+    downloaded: (name: string) => `${name} downloaded`,
+    gone: 'This card is no longer available (updated in another tab)',
+    ideaUpdated: 'Idea updated',
+    noteSaveFail: 'Could not save note',
+    noteUpdated: 'Note updated',
+    converting: 'Converting…',
+    convertRetry: 'Convert failed · Retry',
+    placeholder: 'Jot an idea…',
+    newIdeaAria: 'New idea',
+    saveIdeaAria: 'Save idea',
+    saveIdeaTitle: 'Save (Enter)',
+    filterAria: 'Filter cards',
+    readingMd: 'Reading Markdown files…',
+    uploadMd: 'Upload Markdown',
+    uploadTitle: 'Upload .md files or a folder',
+    mdFiles: '.md files',
+    oneFolder: 'Folder',
+    boardAria: 'Idea cards',
+    draftMeta: 'Draft',
+    fabWhy: 'Python is loading; you can still jot ideas.',
+  },
+  id: {
+    filters: [
+      { id: 'all' as Filter, label: 'Semua' },
+      { id: 'pending' as Filter, label: 'Belum diubah' },
+      { id: 'md' as Filter, label: 'Markdown' },
+    ],
+    empty: {
+      all: 'Catat ide pertamamu di atas.',
+      pending: 'Semua ide sudah diubah jadi markdown.',
+      md: 'Belum ada catatan markdown.',
+    } as Record<Filter, string>,
+    storageFail: 'Penyimpanan penuh atau diblokir',
+    saved: 'Ide tersimpan',
+    converted: (n: number) => `${n} ide diubah jadi markdown`,
+    importReadFail: 'Gagal membaca file markdown',
+    unreadable: 'tidak terbaca',
+    ideaDeleted: 'Ide dihapus',
+    noteDeleted: 'Catatan dihapus',
+    undo: 'Urungkan',
+    copied: 'Tersalin',
+    copyFail: 'Gagal menyalin',
+    downloaded: (name: string) => `${name} diunduh`,
+    gone: 'Kartu ini sudah tidak ada (diubah di tab lain)',
+    ideaUpdated: 'Ide diubah',
+    noteSaveFail: 'Gagal menyimpan catatan',
+    noteUpdated: 'Catatan diperbarui',
+    converting: 'Mengubah…',
+    convertRetry: 'Gagal mengubah · Coba lagi',
+    placeholder: 'Catat ide…',
+    newIdeaAria: 'Ide baru',
+    saveIdeaAria: 'Simpan ide',
+    saveIdeaTitle: 'Simpan (Enter)',
+    filterAria: 'Saring kartu',
+    readingMd: 'Membaca file markdown…',
+    uploadMd: 'Unggah markdown',
+    uploadTitle: 'Unggah file .md atau satu folder',
+    mdFiles: 'File .md',
+    oneFolder: 'Satu folder',
+    boardAria: 'Kartu ide',
+    draftMeta: 'Belum diubah',
+    fabWhy: 'Python sedang dimuat; ide tetap bisa dicatat.',
+  },
+} as const;
 
 // localStorage bisa melempar saat diakses (Safari privat); readKey/writeKey sendiri tidak melempar
 function storage(): Storage | null {
@@ -98,7 +174,9 @@ interface Snack {
   action?: { label: string; run(): void };
 }
 
-export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
+export function IdeaVaultTool({ lang = 'en', inactive }: { lang?: HomeLang; inactive: boolean }) {
+  const copy = COPY[lang];
+  const hint = branchHint(lang);
   const status = useSyncExternalStore(subscribeIdeaEngine, ideaEngineStatus);
   useReportWorkerStatus('ideavault', status, retryIdeaEngine);
   const reduced = !!useReducedMotion();
@@ -149,7 +227,7 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     }, 300);
   }, []);
 
-  const voice = useVoice(inputRef, updateText, inactive || !!sheet || !!importSheet || uploadMenu);
+  const voice = useVoice(inputRef, updateText, inactive || !!sheet || !!importSheet || uploadMenu, lang);
 
   useEffect(() => ensureIdeaEngine(), []);
   useEffect(() => {
@@ -329,8 +407,8 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
       textRef.current = '';
       setText('');
       save(DRAFT_KEY, '');
-      say('Ide tersimpan');
-    } else showSnack(STORAGE_FAIL);
+      say(copy.saved);
+    } else showSnack(copy.storageFail);
     inputRef.current?.focus();
   }
 
@@ -357,7 +435,7 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     // Tulis vault dulu baru inbox agar kegagalan di tengah tidak menghilangkan ide.
     const saved = s ? persistConversion(s, nextInbox, nextVault) : 'inbox-failed';
     if (saved === 'vault-failed') {
-      showSnack(STORAGE_FAIL);
+      showSnack(copy.storageFail);
       return;
     }
     prevVault.current = nextVault;
@@ -368,8 +446,8 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     setVault(nextVault);
     const doneIds = new Set(batch.map((i) => i.id));
     markFresh(next.vault.filter((n) => doneIds.has(n.id)).map((n) => n.id));
-    const msg = `${next.converted} ide diubah jadi markdown`;
-    showSnack(saved === 'ok' ? msg : STORAGE_FAIL);
+    const msg = copy.converted(next.converted);
+    showSnack(saved === 'ok' ? msg : copy.storageFail);
     say(msg);
   }
 
@@ -420,11 +498,11 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     const r = readable.length ? await importMarkdown(readable) : { ok: true as const, results: [] };
     setImporting(false);
     if (!r.ok || r.results.length !== readable.length) {
-      showSnack('Gagal membaca file markdown');
+      showSnack(copy.importReadFail);
       return;
     }
     let next = 0;
-    const results = read.map((x): ImportResult => (x.ok ? r.results[next++]! : { kind: 'skipped', reason: 'tidak terbaca' }));
+    const results = read.map((x): ImportResult => (x.ok ? r.results[next++]! : { kind: 'skipped', reason: copy.unreadable }));
     const plan = planImport(
       vaultRef.current,
       read.map((x) => x.file),
@@ -443,7 +521,7 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
   function saveImport(plan: ImportPlan) {
     if (!commitOrRevert(commitVault, vaultRef, setVault, applyImport(vaultRef.current, plan))) return;
     markFresh(plan.notes.map((n) => n.id));
-    const msg = importSummary(plan);
+    const msg = importSummary(plan, lang);
     showSnack(msg);
     say(msg);
     closeImport();
@@ -478,37 +556,37 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
           return;
         }
         const ok = commitInbox(list);
-        say('Ide dihapus');
-        showSnack(ok ? 'Ide dihapus' : STORAGE_FAIL, {
-          label: 'Urungkan',
+        say(copy.ideaDeleted);
+        showSnack(ok ? copy.ideaDeleted : copy.storageFail, {
+          label: copy.undo,
           run: () => {
             markFresh([removed.id]);
-            if (!commitInbox(restoreIdea(inboxRef.current, removed, index))) showSnack(STORAGE_FAIL);
+            if (!commitInbox(restoreIdea(inboxRef.current, removed, index))) showSnack(copy.storageFail);
           },
         });
       } else {
         const removed = item.note;
         const index = vaultRef.current.findIndex((n) => n.id === removed.id);
         const ok = commitVault(vaultRef.current.filter((n) => n.id !== removed.id));
-        say('Catatan dihapus');
-        showSnack(ok ? 'Catatan dihapus' : STORAGE_FAIL, {
-          label: 'Urungkan',
+        say(copy.noteDeleted);
+        showSnack(ok ? copy.noteDeleted : copy.storageFail, {
+          label: copy.undo,
           run: () => {
             markFresh([removed.id]);
-            if (!commitVault(restoreIdea(vaultRef.current, removed, index))) showSnack(STORAGE_FAIL);
+            if (!commitVault(restoreIdea(vaultRef.current, removed, index))) showSnack(copy.storageFail);
           },
         });
       }
     });
   }
 
-  async function copy(markdown: string) {
+  async function copyMarkdown(markdown: string) {
     try {
       await navigator.clipboard.writeText(markdown);
-      showSnack('Tersalin');
-      say('Tersalin');
+      showSnack(copy.copied);
+      say(copy.copied);
     } catch {
-      showSnack('Gagal menyalin');
+      showSnack(copy.copyFail);
     }
   }
 
@@ -519,34 +597,33 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     a.download = name;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    say(`${name} diunduh`);
+    say(copy.downloaded(name));
   }
 
   function showInSheet(key: string, item: BoardItem) {
     setSheet((s) => (s && keyOf(s.view.item) === key ? { ...s, view: { kind: 'card', item } } : s));
   }
-  const GONE = 'Kartu ini sudah tidak ada (dihapus atau diubah di tab lain)';
 
   function commitOrRevert<T>(commit: (next: T[]) => boolean, ref: { current: T[] }, set: (list: T[]) => void, next: T[]) {
     const prev = ref.current;
     if (commit(next)) return true;
     ref.current = prev;
     set(prev);
-    showSnack(STORAGE_FAIL);
+    showSnack(copy.storageFail);
     return false;
   }
 
-  function saveIdea(old: Idea, text: string): SaveResult {
-    const next = replaceIdea(inboxRef.current, old.id, text);
+  function saveIdea(old: Idea, nextText: string): SaveResult {
+    const next = replaceIdea(inboxRef.current, old.id, nextText);
     if (next === inboxRef.current) {
-      showSnack(GONE);
+      showSnack(copy.gone);
       return 'failed';
     }
     if (!commitOrRevert(commitInbox, inboxRef, setInbox, next)) return 'failed';
-    showInSheet(old.id, { kind: 'idea', idea: { ...old, text } });
-    say('Ide diubah');
-    showSnack('Ide diubah', {
-      label: 'Urungkan',
+    showInSheet(old.id, { kind: 'idea', idea: { ...old, text: nextText } });
+    say(copy.ideaUpdated);
+    showSnack(copy.ideaUpdated, {
+      label: copy.undo,
       run: () => {
         const back = replaceIdea(inboxRef.current, old.id, old.text);
         if (back !== inboxRef.current && commitOrRevert(commitInbox, inboxRef, setInbox, back)) showInSheet(old.id, { kind: 'idea', idea: old });
@@ -555,26 +632,26 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     return 'saved';
   }
 
-  async function saveNote(old: Note, text: string): Promise<SaveResult> {
+  async function saveNote(old: Note, nextText: string): Promise<SaveResult> {
     const meta = noteSource(old.markdown);
     if (!meta) return 'failed';
-    const r = await renderNote(text, meta.created);
+    const r = await renderNote(nextText, meta.created);
     if (!r.ok) {
-      showSnack('Gagal menyimpan catatan');
+      showSnack(copy.noteSaveFail);
       return 'failed';
     }
     // dicek setelah Python selesai: catatan bisa dihapus selagi menunggu
     const next = replaceNote(vaultRef.current, old.id, r.note);
     if (next === vaultRef.current) {
-      showSnack(GONE);
+      showSnack(copy.gone);
       return 'failed';
     }
     if (!commitOrRevert(commitVault, vaultRef, setVault, next)) return 'failed';
     const updated = next.find((n) => n.id === old.id)!;
     showInSheet(old.id, { kind: 'note', note: updated });
-    say('Catatan diperbarui');
-    showSnack('Catatan diperbarui', {
-      label: 'Urungkan',
+    say(copy.noteUpdated);
+    showSnack(copy.noteUpdated, {
+      label: copy.undo,
       run: () => {
         const back = replaceNote(vaultRef.current, old.id, old);
         if (back !== vaultRef.current && commitOrRevert(commitVault, vaultRef, setVault, back)) showInSheet(old.id, { kind: 'note', note: old });
@@ -591,12 +668,12 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
     setFabSmall(d > 0 && top > 24);
   }
 
-  const fab = fabState(status, pending);
+  const fab = fabState(status, pending, lang);
   const fabKind = converting ? 'busy' : status === 'ready' && convertFailed ? 'failed' : fab.kind;
-  const fabLabel = converting ? 'Mengubah…' : status === 'ready' && convertFailed ? 'Gagal mengubah · Coba lagi' : fab.label;
+  const fabLabel = converting ? copy.converting : status === 'ready' && convertFailed ? copy.convertRetry : fab.label;
 
   return (
-    <div ref={rootRef} className="iv" style={ivStyle() as React.CSSProperties} data-lite={lite || undefined}>
+    <div ref={rootRef} className="iv" lang={lang} style={ivStyle() as React.CSSProperties} data-lite={lite || undefined}>
       <div className="iv-main" onKeyDownCapture={voice.shortcut} inert={sheet || importSheet ? true : undefined}>
         <form
           className={
@@ -617,8 +694,8 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
             rows={1}
             value={text}
             maxLength={MAX_IDEA}
-            placeholder="Catat ide…"
-            aria-label="Ide baru"
+            placeholder={copy.placeholder}
+            aria-label={copy.newIdeaAria}
             aria-describedby={counterVisible(text.length) ? 'iv-hint iv-counter' : 'iv-hint'}
             enterKeyHint="enter"
             onChange={(e) => updateText(e.target.value)}
@@ -637,7 +714,7 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
                 {text.length}/{MAX_IDEA}
               </span>
             )}
-            <button type="submit" className="iv-send iv-state" disabled={voice.active || !text.trim()} aria-label="Simpan ide" title="Simpan (Enter)">
+            <button type="submit" className="iv-send iv-state" disabled={voice.active || !text.trim()} aria-label={copy.saveIdeaAria} title={copy.saveIdeaTitle}>
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
                 <path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
@@ -645,13 +722,13 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
           </div>
         </form>
         <p id="iv-hint" className={voice.open ? 'iv-hint is-suppressed' : 'iv-hint'}>
-          {BRANCH_HINT}
+          {hint}
         </p>
 
         {voice.panel}
         <div className="iv-filterbar">
-          <div className="iv-filters" role="group" aria-label="Saring kartu">
-            {FILTERS.map((f) => (
+          <div className="iv-filters" role="group" aria-label={copy.filterAria}>
+            {copy.filters.map((f) => (
               <button key={f.id} type="button" className="iv-chip iv-state" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
                 {filter === f.id && <ChipCheck />}
                 {f.label}
@@ -662,8 +739,8 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
             <button
               type="button"
               className="iv-icon-btn iv-state"
-              aria-label={importing ? 'Membaca file markdown…' : 'Unggah markdown'}
-              title="Unggah file .md atau satu folder"
+              aria-label={importing ? copy.readingMd : copy.uploadMd}
+              title={copy.uploadTitle}
               aria-haspopup="menu"
               aria-expanded={uploadMenu}
               aria-disabled={status !== 'ready' || importing || undefined}
@@ -680,13 +757,13 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
               )}
             </button>
             {uploadMenu && (
-              <div className="iv-menu" role="menu" aria-label="Unggah markdown">
+              <div className="iv-menu" role="menu" aria-label={copy.uploadMd}>
                 <button type="button" role="menuitem" className="iv-menu-item iv-state" onClick={() => fileInput.current?.click()}>
-                  File .md
+                  {copy.mdFiles}
                 </button>
                 {canPickFolder && (
                   <button type="button" role="menuitem" className="iv-menu-item iv-state" onClick={() => folderInput.current?.click()}>
-                    Satu folder
+                    {copy.oneFolder}
                   </button>
                 )}
               </div>
@@ -724,10 +801,10 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
                 <path d="M11.5 19.5a7.5 7.5 0 1 1 9 0c-.9.7-1.5 1.7-1.5 2.8v.2h-6v-.2c0-1.1-.6-2.1-1.5-2.8Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
                 <path d="M13 26h6M14 29h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
               </svg>
-              <p>{EMPTY[filter]}</p>
+              <p>{copy.empty[filter]}</p>
             </div>
           ) : (
-            <ul ref={boardRef} className="iv-board" aria-label="Kartu ide">
+            <ul ref={boardRef} className="iv-board" aria-label={copy.boardAria}>
               {items.map((b) => {
                 const key = keyOf(b);
                 return (
@@ -759,7 +836,7 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
                             </span>
                           )}
                           <span className="iv-card-meta">
-                            <span className="iv-badge">.md</span> {relativeTime(b.note.ts, now)}
+                            <span className="iv-badge">.md</span> {relativeTime(b.note.ts, now, lang)}
                           </span>
                         </>
                       ) : (
@@ -775,7 +852,9 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
                               ),
                             )}
                           </span>
-                          <span className="iv-card-meta">Belum diubah · {relativeTime(b.idea.ts, now)}</span>
+                          <span className="iv-card-meta">
+                            {copy.draftMeta} · {relativeTime(b.idea.ts, now, lang)}
+                          </span>
                         </>
                       )}
                     </button>
@@ -811,7 +890,7 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
           </button>
         )}
         <span id="iv-fab-why" className="sr-only">
-          Python sedang dimuat; ide tetap bisa dicatat.
+          {copy.fabWhy}
         </span>
       </div>
 
@@ -821,12 +900,13 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
 
       {sheet && (
         <IdeaSheet
+          lang={lang}
           item={sheet.view.item}
           closing={sheet.closing}
           onClose={closeSheet}
           onExited={sheetExited}
           onDelete={() => remove(sheet.view.item)}
-          onCopy={(md) => void copy(md)}
+          onCopy={(md) => void copyMarkdown(md)}
           onDownload={download}
           onSave={async (edited) => {
             const item = sheet.view.item;
@@ -834,7 +914,7 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
           }}
           onDirtyChange={onDirtyChange}
           held={held}
-          hint={BRANCH_HINT}
+          hint={hint}
           engine={status}
           onRetryEngine={retryIdeaEngine}
         />
@@ -842,6 +922,7 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
 
       {importSheet && (
         <ImportSheet
+          lang={lang}
           plan={importSheet.plan}
           closing={importSheet.closing}
           saving={false}

@@ -208,23 +208,23 @@ export function ToolWindow({
       <header className={movable ? 'tw-head is-movable' : 'tw-head'} onPointerDown={begin('move')} {...track}>
         <div className="tw-head-left">
           {titleIcon && <span className="tw-head-icon" aria-hidden>{titleIcon}</span>}
-          <span className="tw-title" lang="en">
+          <span className="tw-title" lang={lang}>
             {title}
           </span>
-          {workerStatus && <WorkerStatusPill status={workerStatus} onRetry={onRetryWorker} />}
+          {workerStatus && <WorkerStatusPill status={workerStatus} lang={lang} onRetry={onRetryWorker} />}
         </div>
 
         <div className="tw-head-controls">
           {presets && presets.length > 0 && onSelectPreset && (
             <select
               className="tw-preset-select"
-              aria-label={`${title} preset`}
+              aria-label={winCopy.presetAria(title)}
               value={activePresetId ?? presets[0].id}
               onChange={(e) => onSelectPreset(e.target.value)}
             >
               {presets.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.label}
+                  {getLabCopy(lang).presetLabels[p.id] ?? p.label}
                 </option>
               ))}
             </select>

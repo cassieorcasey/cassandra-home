@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getPresetById } from '../config/catalog';
-import { ANGLE_KEY, KEYS, MAX_INPUT, MESSAGES, deleteBack, fullInput, insertKey, insertText, parseAngle, smartParen, type Angle, type CalcErrorCode, type Edit, type KeyId } from './calculator';
+import type { HomeLang } from '../lib/homeCopy';
+import { ANGLE_KEY, KEYS, MAX_INPUT, calcMessages, deleteBack, fullInput, insertKey, insertText, parseAngle, smartParen, type Angle, type CalcErrorCode, type Edit, type KeyId } from './calculator';
 import { calcEngineStatus, ensureCalcEngine, evaluateExpr, retryCalcEngine, subscribeCalcEngine } from './calculatorEngine';
 import { useReportWorkerStatus } from './workerStatusBus';
 
@@ -20,13 +21,52 @@ interface Live {
 const MAIN: Action[] = ['clear', 'paren', 'percent', 'divide', 'd7', 'd8', 'd9', 'times', 'd4', 'd5', 'd6', 'minus', 'd1', 'd2', 'd3', 'plus', 'd0', 'dot', 'back', 'enter'];
 const SCI_ROW: Action[] = ['sqrt', 'pi', 'power', 'fact'];
 const SCI_PANEL: Action[] = ['sin', 'cos', 'tan', 'ln', 'log', 'asin', 'acos', 'atan', 'expE', 'e', 'abs', 'root', 'round', 'ans', 'comma', 'mean', 'stdev', 'stdevp', 'nPr', 'nCr'];
-const ACTIONS: Record<'back' | 'enter' | 'clear' | 'paren', { label: string; aria: string }> = {
-  back: { label: '⌫', aria: 'Hapus' },
-  enter: { label: '=', aria: 'Hitung' },
-  clear: { label: 'AC', aria: 'Hapus semua' },
-  paren: { label: '()', aria: 'Kurung buka atau tutup' },
-};
 const LABELS: Partial<Record<KeyId, string>> = { power: '^' };
+
+const COPY = {
+  en: {
+    actions: {
+      back: { label: '⌫', aria: 'Delete' },
+      enter: { label: '=', aria: 'Calculate' },
+      clear: { label: 'AC', aria: 'Clear all' },
+      paren: { label: '()', aria: 'Parentheses' },
+    },
+    exprLabel: 'Expression',
+    liveLabel: 'Preview result',
+    insertTitle: 'Insert result',
+    insertAria: (expr: string, display: string) => `${expr} equals ${display}. Insert result`,
+    loading: 'Loading Python…',
+    failed: "Couldn't load Python.",
+    retry: 'Try again',
+    degAria: 'Angle unit: degrees. Switch to radians',
+    radAria: 'Angle unit: radians. Switch to degrees',
+    degTitle: 'Degrees (click for radians)',
+    radTitle: 'Radians (click for degrees)',
+    sciClose: 'Hide scientific functions',
+    sciOpen: 'Show scientific functions',
+  },
+  id: {
+    actions: {
+      back: { label: '⌫', aria: 'Hapus' },
+      enter: { label: '=', aria: 'Hitung' },
+      clear: { label: 'AC', aria: 'Hapus semua' },
+      paren: { label: '()', aria: 'Kurung buka atau tutup' },
+    },
+    exprLabel: 'Ekspresi',
+    liveLabel: 'Hasil sementara',
+    insertTitle: 'Sisipkan ke masukan',
+    insertAria: (expr: string, display: string) => `${expr} sama dengan ${display}. Sisipkan hasilnya`,
+    loading: 'Memuat Python…',
+    failed: 'Gagal memuat Python.',
+    retry: 'Coba lagi',
+    degAria: 'Satuan sudut: derajat. Ganti ke radian',
+    radAria: 'Satuan sudut: radian. Ganti ke derajat',
+    degTitle: 'Derajat (ketuk untuk radian)',
+    radTitle: 'Radian (ketuk untuk derajat)',
+    sciClose: 'Tutup fungsi ilmiah',
+    sciOpen: 'Buka fungsi ilmiah',
+  },
+} as const;
 
 function savedAngle(): Angle {
   try {
@@ -51,9 +91,11 @@ const kindOf = (a: Action) =>
               ? 'aux'
               : 'fn';
 
-export function CalculatorTool({ presetId }: { presetId?: string } = {}) {
+export function CalculatorTool({ lang = 'en', presetId }: { lang?: HomeLang; presetId?: string } = {}) {
   const status = useSyncExternalStore(subscribeCalcEngine, calcEngineStatus);
   useReportWorkerStatus('calculator', status, retryCalcEngine);
+  const copy = COPY[lang];
+  const messages = calcMessages(lang);
   const initialPreset = presetId ? getPresetById('calculator', presetId) : undefined;
   const [text, setText] = useState(() =>
     typeof initialPreset?.params.expr === 'string' ? initialPreset.params.expr : '',
@@ -166,7 +208,7 @@ export function CalculatorTool({ presetId }: { presetId?: string } = {}) {
   };
 
   const key = (a: Action) => {
-    const meta = a in ACTIONS ? ACTIONS[a as keyof typeof ACTIONS] : { aria: KEYS[a as KeyId].aria, label: LABELS[a as KeyId] ?? KEYS[a as KeyId].label };
+    const meta = a in copy.actions ? copy.actions[a as keyof typeof copy.actions] : { aria: KEYS[a as KeyId].aria, label: LABELS[a as KeyId] ?? KEYS[a as KeyId].label };
     return (
       <button
         key={a}
@@ -192,11 +234,11 @@ export function CalculatorTool({ presetId }: { presetId?: string } = {}) {
 
   return (
     <div className="calc-scroll">
-      <div className="calc" lang="en" data-sci={sciOpen || undefined}>
+      <div className="calc" lang={lang} data-sci={sciOpen || undefined}>
         <div className="calc-screen">
           <p className="calc-last" aria-live="polite">
             {last && (
-              <button type="button" onClick={insertLast} aria-label={`${last.expr} sama dengan ${last.display}. Sisipkan hasilnya`} title="Sisipkan ke masukan">
+              <button type="button" onClick={insertLast} aria-label={copy.insertAria(last.expr, last.display)} title={copy.insertTitle}>
                 {last.expr} = {last.display}
               </button>
             )}
@@ -212,7 +254,7 @@ export function CalculatorTool({ presetId }: { presetId?: string } = {}) {
             spellCheck={false}
             maxLength={MAX_INPUT}
             value={text}
-            aria-label="Ekspresi"
+            aria-label={copy.exprLabel}
             aria-invalid={!!error}
             aria-describedby="calc-status"
             onChange={(e) => apply({ text: e.target.value, caret: e.target.selectionStart ?? e.target.value.length })}
@@ -223,19 +265,19 @@ export function CalculatorTool({ presetId }: { presetId?: string } = {}) {
               }
             }}
           />
-          <output className="calc-live" aria-label="Hasil sementara">
+          <output className="calc-live" aria-label={copy.liveLabel}>
             {liveDisplay}
           </output>
           <p id="calc-status" className={error ? 'calc-status is-error' : 'calc-status'} role={error ? 'alert' : undefined}>
             {error ? (
-              MESSAGES[error]
+              messages[error]
             ) : status === 'loading' ? (
-              'Loading Python…'
+              copy.loading
             ) : status === 'failed' ? (
               <>
-                Couldn't load Python.{' '}
+                {copy.failed}{' '}
                 <button type="button" className="lk-retry" onClick={retryCalcEngine}>
-                  Try again
+                  {copy.retry}
                 </button>
               </>
             ) : null}
@@ -248,8 +290,8 @@ export function CalculatorTool({ presetId }: { presetId?: string } = {}) {
             type="button"
             className="calc-angle"
             onClick={() => setAngle(angle === 'deg' ? 'rad' : 'deg')}
-            aria-label={angle === 'deg' ? 'Satuan sudut: derajat. Ganti ke radian' : 'Satuan sudut: radian. Ganti ke derajat'}
-            title={angle === 'deg' ? 'Derajat (ketuk untuk radian)' : 'Radian (ketuk untuk derajat)'}
+            aria-label={angle === 'deg' ? copy.degAria : copy.radAria}
+            title={angle === 'deg' ? copy.degTitle : copy.radTitle}
           >
             {angle.toUpperCase()}
           </button>
@@ -258,8 +300,8 @@ export function CalculatorTool({ presetId }: { presetId?: string } = {}) {
             className="calc-expand"
             aria-expanded={sciOpen}
             aria-controls="calc-sci-panel"
-            aria-label={sciOpen ? 'Tutup fungsi ilmiah' : 'Buka fungsi ilmiah'}
-            title={sciOpen ? 'Tutup fungsi ilmiah' : 'Fungsi ilmiah lainnya'}
+            aria-label={sciOpen ? copy.sciClose : copy.sciOpen}
+            title={sciOpen ? copy.sciClose : copy.sciOpen}
             onClick={() => setSciOpen((o) => !o)}
           >
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>

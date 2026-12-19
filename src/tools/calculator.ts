@@ -10,6 +10,16 @@ export const MESSAGES: Record<CalcErrorCode, string> = {
   other: 'Something went wrong.',
 };
 
+export const MESSAGES_ID: Record<CalcErrorCode, string> = {
+  syntax: 'Periksa kembali ekspresinya.',
+  domain: 'Tidak terdefinisi untuk angka ini.',
+  too_big: 'Angka terlalu besar.',
+  no_ans: 'Belum ada hasil sebelumnya.',
+  other: 'Terjadi kesalahan.',
+};
+
+export const calcMessages = (lang: 'en' | 'id'): Record<CalcErrorCode, string> => (lang === 'id' ? MESSAGES_ID : MESSAGES);
+
 export const CORE_URL = 'https://cassieorcasey.github.io/calculator/py/calculator/';
 export const CORE_FILES = ['__init__.py', 'parser.py', 'evaluate.py'] as const;
 
