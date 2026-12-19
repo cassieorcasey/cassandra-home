@@ -600,7 +600,7 @@ export function IdeaVaultTool({ inactive }: { inactive: boolean }) {
       <div className="iv-main" onKeyDownCapture={voice.shortcut} inert={sheet || importSheet ? true : undefined}>
         <form
           className={
-            voice.active
+            voice.recording
               ? 'iv-composer is-open is-listening'
               : text || voice.open
                 ? 'iv-composer is-open'

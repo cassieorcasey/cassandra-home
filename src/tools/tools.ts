@@ -56,7 +56,7 @@ export const runnables: readonly Runnable[] = [
   {
     id: 'ideavault',
     name: 'IdeaVault',
-    version: 'Neuron 1.0',
+    version: 'Neuron 1.5',
     tagline: 'Catch an idea, keep it as markdown.',
     folder: 'tools',
     size: { w: 460, h: 680 },

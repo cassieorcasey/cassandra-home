@@ -1,4 +1,4 @@
-/* Dikte suara IdeaVault (Neuron 1.0) — serasi dengan palet Material 3 mist blue IdeaVault */
+/* Dikte suara IdeaVault (Neuron 1.5) — serasi dengan palet Material 3 mist blue IdeaVault */
 
 .iv-composer.is-listening {
   outline: 2px solid var(--iv-error);
@@ -229,6 +229,18 @@
   font: inherit;
   font-size: 13px;
   cursor: pointer;
+}
+
+.iv-voice-cta:disabled,
+.iv-voice-text-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.iv-voice-command {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .iv-voice-cta {
   padding: 0 16px;

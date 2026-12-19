@@ -3,8 +3,12 @@ import './voice.css';
 import { MAX_IDEA } from './ideavault';
 import { ChipCheck } from './IdeaSheet';
 import { dictate, insertSpeech, language, LANG_KEY, speechEngine, type Language, type Phase } from './voice';
+import { dictateLocal, localVoiceSupported } from './localVoice';
+import { appendVoiceCommand, voiceCommand } from './voiceStructure';
 
 const Engine = window.isSecureContext ? speechEngine(window as Parameters<typeof speechEngine>[0]) : undefined;
+const LOCAL = localVoiceSupported();
+type Backend = 'browser' | 'local';
 const LABELS: Record<Phase, string> = {
   request: 'Menunggu izin mikrofon…',
   listening: 'Mendengarkan',
@@ -43,6 +47,9 @@ function useDuration(listening: boolean) {
 
 export function useVoice(input: RefObject<HTMLTextAreaElement | null>, setText: (value: string) => void, blocked: boolean) {
   const [lang, setLang] = useState<Language>(initialLanguage);
+  const [backend, setBackend] = useState<Backend>(Engine ? 'browser' : 'local');
+  const [structure, setStructure] = useState(false);
+  const [pending, setPending] = useState<string | null>(null);
   const [setup, setSetup] = useState(false);
   const [phase, setPhase] = useState<Phase | null>(null);
   const [preview, setPreview] = useState('');
@@ -52,7 +59,7 @@ export function useVoice(input: RefObject<HTMLTextAreaElement | null>, setText: 
   const duration = useDuration(phase === 'listening');
   const mic = useRef<HTMLButtonElement>(null);
   const session = useRef<ReturnType<typeof dictate> | null>(null);
-  const informed = useRef(false);
+  const informed = useRef(new Set<Backend>());
   const cursor = useRef<number | null>(null);
   const transcript = useRef<HTMLDivElement>(null);
   const copyTimer = useRef(0);
@@ -91,11 +98,12 @@ export function useVoice(input: RefObject<HTMLTextAreaElement | null>, setText: 
     setPhase(null);
     setPreview('');
     setMessage('');
+    setPending(null);
     input.current?.focus();
   }
 
   useEffect(() => {
-    if (blocked || (!phase && !setup)) return;
+    if (blocked || (!phase && !setup && pending === null)) return;
     const escape = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !e.defaultPrevented && !e.isComposing) {
         e.preventDefault();
@@ -115,11 +123,7 @@ export function useVoice(input: RefObject<HTMLTextAreaElement | null>, setText: 
     }
   }
 
-  function finish(final: string, error: string) {
-    session.current = null;
-    setPhase(null);
-    setPreview('');
-    setMessage(error);
+  function insertFinal(final: string) {
     const ta = input.current;
     if (!ta || !final) return;
     // Pakai teks dan posisi terbaru agar ketikan selama dikte tidak tertimpa.
@@ -134,37 +138,56 @@ export function useVoice(input: RefObject<HTMLTextAreaElement | null>, setText: 
     if (!document.hidden && !ta.closest('[inert]') && ta.form?.contains(document.activeElement)) ta.focus();
   }
 
+  function finish(final: string, error: string) {
+    session.current = null;
+    setPhase(null);
+    setPreview('');
+    setMessage(error);
+    if (structure && final) setPending(final);
+    else insertFinal(final);
+  }
+
+  function applyStructure() {
+    if (blocked || pending === null || !input.current) return;
+    const command = voiceCommand(pending);
+    if (!command) return;
+    const next = appendVoiceCommand(input.current.value, command, MAX_IDEA);
+    if ('error' in next) { setMessage(next.error); return; }
+    cursor.current = next.cursor;
+    setText(next.value);
+    setPending(null);
+    setMessage('');
+    input.current.focus();
+  }
+
   function toggle() {
-    if (blocked || overflow) return;
+    if (blocked || overflow || pending !== null) return;
     if (session.current) {
       if (phase === 'request') cancel();
       else session.current.stop();
       return;
     }
-    if (!Engine) {
-      setMessage('Dikte memerlukan HTTPS dan peramban yang mendukung pengenalan suara. Kamu tetap bisa mengetik.');
+    if (!Engine && !LOCAL) {
+      setMessage('Dikte memerlukan HTTPS dan peramban yang mendukung perekaman atau pengenalan suara. Kamu tetap bisa mengetik.');
       return;
     }
     setMessage('');
-    if (!informed.current && !setup) {
+    if (!informed.current.has(backend) && !setup) {
       setSetup(true);
       return;
     }
     if (setup) mic.current?.focus();
-    informed.current = true;
+    informed.current.add(backend);
     setSetup(false);
     setPhase('request');
     try {
-      const engine = new Engine();
-      const next = dictate(
-        engine,
-        lang,
-        (state, value) => {
-          setPhase(state);
-          setPreview(value);
-        },
-        finish,
-      );
+      const update = (state: Phase, value: string) => {
+        setPhase(state);
+        setPreview(value);
+      };
+      const next = backend === 'local' && LOCAL ? dictateLocal(lang, update, finish)
+        : backend === 'browser' && Engine ? dictate(new Engine(), lang, update, finish) : null;
+      if (!next) { finish('', 'Mesin dikte ini tidak tersedia. Pilih mesin lain atau tetap mengetik.'); return; }
       if (next.active) session.current = next;
     } catch {
       finish('', 'Mikrofon tidak dapat dimulai.');
@@ -205,18 +228,19 @@ export function useVoice(input: RefObject<HTMLTextAreaElement | null>, setText: 
 
   const shortLang = lang === 'id-ID' ? 'ID' : 'EN';
   const label = phase === 'request' ? 'Batalkan permintaan' : phase ? 'Hentikan dikte' : 'Mulai dikte';
-  const open = !!(setup || phase || message || overflow);
-  const mode = phase ? phase : overflow ? 'overflow' : message ? 'error' : setup ? 'setup' : undefined;
+  const open = !!(setup || phase || message || overflow || pending !== null);
+  const mode = phase ? phase : overflow ? 'overflow' : pending !== null ? 'review' : message ? 'error' : setup ? 'setup' : undefined;
+  const command = pending === null ? null : voiceCommand(pending);
 
   const controls = (
     <div className="iv-voice-controls">
-      {Engine && !phase && !overflow && (
+      {(Engine || LOCAL) && !phase && !overflow && pending === null && (
         <button
           type="button"
           className="iv-lang iv-state"
-          aria-label="Pengaturan bahasa dikte"
+          aria-label="Pengaturan dikte"
           aria-expanded={setup}
-          title={`Bahasa dikte: ${lang === 'id-ID' ? 'Indonesia' : 'English (US)'}`}
+          title={`Pengaturan dikte · ${shortLang} · ${backend === 'local' ? 'Whisper lokal' : 'Peramban'}`}
           onClick={() => {
             setMessage('');
             setSetup((s) => !s);
@@ -234,7 +258,7 @@ export function useVoice(input: RefObject<HTMLTextAreaElement | null>, setText: 
         title={`${label} (Alt+Shift+V)`}
         aria-keyshortcuts="Alt+Shift+V"
         aria-pressed={!!phase}
-        aria-disabled={phase === 'processing' || !!overflow || undefined}
+        aria-disabled={phase === 'processing' || !!overflow || pending !== null || undefined}
         onClick={toggle}
       >
         {phase === 'processing' ? (
@@ -262,7 +286,7 @@ export function useVoice(input: RefObject<HTMLTextAreaElement | null>, setText: 
           <div className="iv-voice-head">
             <div className="iv-voice-title-row">
               <span className="iv-voice-title">Dikte suara</span>
-              <span className="iv-badge">Neuron 1.0</span>
+              <span className="iv-badge">Neuron 1.5</span>
             </div>
             <button type="button" className="iv-voice-text-btn iv-state" onClick={cancel}>
               Batal
@@ -282,8 +306,17 @@ export function useVoice(input: RefObject<HTMLTextAreaElement | null>, setText: 
               </button>
             ))}
           </div>
+          <div className="iv-voice-langs" role="group" aria-label="Mesin dikte">
+            {Engine && <button type="button" className="iv-chip iv-state" aria-pressed={backend === 'browser'} onClick={() => setBackend('browser')}>Peramban</button>}
+            {LOCAL && <button type="button" className="iv-chip iv-state" aria-pressed={backend === 'local'} onClick={() => setBackend('local')}>Whisper lokal</button>}
+          </div>
+          <div className="iv-voice-langs" role="group" aria-label="Mode dikte">
+            <button type="button" className="iv-chip iv-state" aria-pressed={!structure} onClick={() => setStructure(false)}>Teks biasa</button>
+            <button type="button" className="iv-chip iv-state" aria-pressed={structure} onClick={() => setStructure(true)}>Struktur</button>
+          </div>
+          {structure && <p className="iv-voice-note">{lang === 'id-ID' ? 'Satu perintah: judul, cabang, poin, atau subpoin, diikuti isinya.' : 'Satu perintah: title, branch, point, atau subpoint, diikuti isinya.'} Periksa hasil sebelum ditambahkan ke akhir draf.</p>}
           <p className="iv-voice-note">
-            Peramban dapat mengirim suara ke layanan daring. IdeaVault tidak menyimpan audio; teks final masuk ke draf lokal.
+            {backend === 'local' ? 'Eksperimental: Whisper memproses audio di perangkat (maks. 30 detik). Unduhan awal model dan runtime dapat besar dan memerlukan internet. Audio tidak disimpan atau dikirim; model dapat tersimpan dalam cache peramban.' : 'Peramban dapat mengirim suara ke layanan daring. IdeaVault tidak menyimpan audio; teks final masuk ke draf lokal.'}
           </p>
           <div className="iv-voice-actions">
             <button type="button" className="iv-voice-cta iv-state" onClick={toggle}>
@@ -308,10 +341,10 @@ export function useVoice(input: RefObject<HTMLTextAreaElement | null>, setText: 
                 </svg>
               )}
               <span role="status" className="iv-voice-status">
-                {LABELS[phase]}
+                {backend === 'local' && phase === 'processing' ? preview || 'Menyiapkan transkripsi lokal…' : LABELS[phase]}
               </span>
               <span className="iv-voice-pill" aria-hidden>
-                {shortLang}
+                {shortLang}{structure ? ' · Struktur' : ''}{backend === 'local' ? ' · Lokal' : ''}
               </span>
               {phase === 'listening' && duration}
             </div>
@@ -326,11 +359,27 @@ export function useVoice(input: RefObject<HTMLTextAreaElement | null>, setText: 
               </button>
             </div>
           </div>
-          {(preview || phase === 'listening') && (
+          {(phase === 'listening' || (backend === 'browser' && preview)) && (
             <div className={preview ? 'iv-transcript' : 'iv-transcript is-empty'} ref={transcript}>
-              {preview || 'Mulai berbicara…'}
+              {preview || (backend === 'local' ? 'Merekam hingga 30 detik…' : 'Mulai berbicara…')}
             </div>
           )}
+        </>
+      )}
+
+      {pending !== null && !phase && (
+        <>
+          <div className="iv-voice-head">
+            <span className="iv-voice-title">Periksa perintah struktur</span>
+            <button type="button" className="iv-voice-text-btn iv-state" onClick={cancel}>Batal</button>
+          </div>
+          <textarea className="iv-voice-recovery" rows={2} aria-label="Perintah suara" value={pending} onChange={(e) => { setPending(e.target.value); setMessage(''); }} />
+          <p className="iv-voice-note">{command ? 'Ditambahkan ke akhir draf:' : 'Perintah tidak dikenali. Sunting atau sisipkan sebagai teks biasa.'}</p>
+          {command && <pre className="iv-transcript iv-voice-command">{command.line}</pre>}
+          <div className="iv-voice-actions">
+            <button type="button" className="iv-voice-cta iv-state" disabled={!command} onClick={applyStructure}>Terapkan</button>
+            <button type="button" className="iv-voice-text-btn iv-state" disabled={!pending.trim()} onClick={() => { setPending(null); setMessage(''); insertFinal(pending.trim()); }}>Sisipkan teks</button>
+          </div>
         </>
       )}
 
@@ -376,5 +425,5 @@ export function useVoice(input: RefObject<HTMLTextAreaElement | null>, setText: 
     </div>
   );
 
-  return { controls, panel, shortcut, active: !!phase, open };
+  return { controls, panel, shortcut, active: !!phase || pending !== null, recording: !!phase, open };
 }

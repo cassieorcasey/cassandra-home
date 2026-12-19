@@ -174,13 +174,13 @@ test('each tool and catalog project carries its official named version', () => {
   expect(runnables.map((r) => [r.id, r.version])).toEqual([
     ['localkey', 'Chiper 0.1.0'],
     ['calculator', 'Sigma 0.1.0'],
-    ['ideavault', 'Neuron 1.0'],
+    ['ideavault', 'Neuron 1.5'],
     ['chop', 'Slice 0.2.5'],
     ['vertex', 'Vector 0.1.0'],
   ]);
   expect(projects.map((p) => [p.id, p.version])).toEqual([
     ['localkey', 'Chiper 0.1.0'],
-    ['ideavault', 'Neuron 1.0'],
+    ['ideavault', 'Neuron 1.5'],
     ['calculator', 'Sigma 0.1.0'],
     ['chop', 'Slice 0.2.5'],
   ]);

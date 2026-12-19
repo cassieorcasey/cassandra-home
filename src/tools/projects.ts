@@ -90,7 +90,7 @@ export const projects: readonly Project[] = [
     previewImage: null,
     repo: 'cassieorcasey/ideavault',
     branch: 'main',
-    version: 'Neuron 1.0',
+    version: 'Neuron 1.5',
     language: 'Python 3.9+',
     format: 'CLI + Web Tool',
     demoUrl: null,

@@ -106,8 +106,8 @@ export const CURRENTLY_BUILDING: readonly CurrentlyBuildingItem[] = [
   },
   {
     id: 'build-ideavault',
-    title: 'IdeaVault · Neuron 1.0',
-    status: 'Offline voice capture & Markdown graph',
+    title: 'IdeaVault · Neuron 1.5',
+    status: 'Voice structure & experimental local transcription',
     projectId: 'ideavault',
     presetId: 'research',
   },

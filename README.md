@@ -82,7 +82,7 @@ The second desktop has a large running clock. Click the date to switch between W
 IdeaVault details:
 
 - Lines that start with `## ` open branches, so one note can become a small tree. The board draws each idea as a little tree.
-- Optional browser voice capture (`Neuron 1.0`, `Alt+Shift+V`) supports Indonesian (`ID`) and English (`EN`) dictation into the local draft without storing audio.
+- Optional voice capture (`Neuron 1.5`, `Alt+Shift+V`) supports Indonesian (`ID`) and English (`EN`). Structure mode reviews one spoken title, branch, point or subpoint before appending Markdown to the draft. Experimental Whisper Tiny runs locally through a worker (30-second recordings, no audio upload). The runtime and model require an initial network download and may be cached; offline availability is not guaranteed. Browser dictation remains available on supported browsers.
 - You can upload a markdown file. A summary appears before you save it.
 - Ideas and notes can be edited from the detail sheet. Notes saved before editing existed do not keep their original text, so those cannot be edited.
 - The Markdown view shows only the note body. Frontmatter is left out of copies and downloads.
@@ -224,7 +224,7 @@ Desktop kedua punya jam besar yang berjalan. Klik tanggalnya untuk berganti anta
 Rincian IdeaVault:
 
 - Baris yang diawali `## ` membuka cabang, jadi satu catatan bisa menjadi pohon kecil. Papan menggambar tiap ide sebagai pohon mungil.
-- Dikte suara opsional (`Neuron 1.0`, `Alt+Shift+V`) mendukung bahasa Indonesia (`ID`) dan Inggris (`EN`) langsung ke draf lokal tanpa menyimpan audio.
+- Dikte suara opsional (`Neuron 1.5`, `Alt+Shift+V`) mendukung bahasa Indonesia (`ID`) dan Inggris (`EN`). Mode Struktur meninjau satu perintah judul, cabang, poin atau subpoin sebelum menambahkan Markdown ke draf. Whisper Tiny lokal eksperimental memakai worker (rekaman 30 detik, tanpa unggah audio). Runtime dan model perlu unduhan awal dan bisa masuk cache; akses luring tidak dijamin. Dikte peramban tetap tersedia jika didukung.
 - Kamu bisa mengunggah file markdown. Ringkasannya muncul sebelum disimpan.
 - Ide dan catatan bisa diedit dari lembar detail. Catatan yang disimpan sebelum fitur edit ada tidak menyimpan teks aslinya, jadi tidak bisa diedit.
 - Tampilan Markdown hanya menunjukkan isi catatan. Frontmatter tidak ikut tersalin atau terunduh.
