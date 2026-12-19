@@ -101,8 +101,8 @@ export function SuiteHome({
 
   return (
     <div className="suite-home" data-active-tool={activeTool} lang={lang}>
+      <BackgroundCanvas activeTool={activeTool} reduced={reduced} />
       <section className="suite-hero-band" aria-labelledby="suite-title">
-        <BackgroundCanvas />
         <div className="suite-wrap">
           <HeroDossier
             lang={lang}
